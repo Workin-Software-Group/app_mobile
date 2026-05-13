@@ -1,0 +1,56 @@
+class ProposalModel {
+  final String id;
+  final String solicitacaoId;
+  final String prestadorId;
+  final String? prestadorNome;
+  final String? prestadorFoto;
+  final double? prestadorNota;
+  final double valor;
+  final int prazoDias;
+  final String mensagem;
+  final String status;
+  final int rodadaNegociacao;
+  final String? propostaPaiId;
+  final DateTime? criadoEm;
+
+  const ProposalModel({
+    required this.id,
+    required this.solicitacaoId,
+    required this.prestadorId,
+    this.prestadorNome,
+    this.prestadorFoto,
+    this.prestadorNota,
+    required this.valor,
+    required this.prazoDias,
+    required this.mensagem,
+    required this.status,
+    this.rodadaNegociacao = 1,
+    this.propostaPaiId,
+    this.criadoEm,
+  });
+
+  factory ProposalModel.fromJson(Map<String, dynamic> json) {
+    final prestador = json['prestador'] as Map<String, dynamic>?;
+    return ProposalModel(
+      id: json['id'] ?? '',
+      solicitacaoId: json['solicitacao_id'] ?? '',
+      prestadorId: prestador?['id'] ?? json['prestador_id'] ?? '',
+      prestadorNome: prestador?['nome'],
+      prestadorFoto: prestador?['foto_perfil'],
+      prestadorNota: prestador?['avaliacao']?.toDouble(),
+      valor: (json['valor'] ?? 0).toDouble(),
+      prazoDias: json['prazo_dias'] ?? 0,
+      mensagem: json['mensagem'] ?? '',
+      status: json['status'] ?? '',
+      rodadaNegociacao: json['rodada_negociacao'] ?? 1,
+      propostaPaiId: json['proposta_pai_id'],
+      criadoEm: json['criado_em'] != null ? DateTime.tryParse(json['criado_em']) : null,
+    );
+  }
+
+  String get prazoLabel {
+    if (prazoDias == 0) return 'hoje';
+    if (prazoDias == 1) return 'amanhã';
+    return 'em $prazoDias dias';
+  }
+}

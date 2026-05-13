@@ -1,0 +1,76 @@
+import 'package:flutter/material.dart';
+import '../constants/app_colors.dart';
+import '../utils/formatters.dart';
+
+class StatusChip extends StatelessWidget {
+  final String status;
+  final double fontSize;
+
+  const StatusChip({super.key, required this.status, this.fontSize = 11});
+
+  @override
+  Widget build(BuildContext context) {
+    final (color, bg) = _getColors(status);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        AppFormatters.statusLabel(status),
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
+      ),
+    );
+  }
+
+  (Color, Color) _getColors(String status) {
+    return switch (status) {
+      'AGENDADO' => (AppColors.statusAgendado, AppColors.infoLight),
+      'EM_ANDAMENTO' => (AppColors.statusEmAndamento, AppColors.warningLight),
+      'CONCLUIDO' => (AppColors.statusConcluido, AppColors.successLight),
+      'FINALIZADO' => (AppColors.statusConcluido, AppColors.successLight),
+      'CANCELADO' => (AppColors.statusCancelado, AppColors.errorLight),
+      'EM_DISPUTA' => (AppColors.error, AppColors.errorLight),
+      'ABERTA' => (AppColors.info, AppColors.infoLight),
+      'EM_NEGOCIACAO' => (AppColors.warning, AppColors.warningLight),
+      'FECHADA' => (AppColors.textSecondary, AppColors.surfaceVariant),
+      'ENVIADA' => (AppColors.info, AppColors.infoLight),
+      'ACEITA' => (AppColors.success, AppColors.successLight),
+      'RECUSADA' => (AppColors.error, AppColors.errorLight),
+      'CONTRAPROPOSTA' => (AppColors.warning, AppColors.warningLight),
+      'AGUARDANDO_PAGAMENTO' => (AppColors.statusPendente, const Color(0xFFF5EEF8)),
+      'PENDENTE' => (AppColors.statusPendente, const Color(0xFFF5EEF8)),
+      'APROVADO' => (AppColors.success, AppColors.successLight),
+      'RECUSADO' => (AppColors.error, AppColors.errorLight),
+      _ => (AppColors.textSecondary, AppColors.surfaceVariant),
+    };
+  }
+}
+
+class UrgencyChip extends StatelessWidget {
+  final String urgency;
+
+  const UrgencyChip({super.key, required this.urgency});
+
+  @override
+  Widget build(BuildContext context) {
+    final (color, bg, label) = switch (urgency) {
+      'ALTA' => (AppColors.error, AppColors.errorLight, 'Urgente'),
+      'MEDIA' => (AppColors.warning, AppColors.warningLight, 'Média'),
+      _ => (AppColors.textSecondary, AppColors.surfaceVariant, 'Baixa'),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
+      child: Text(
+        label,
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color),
+      ),
+    );
+  }
+}

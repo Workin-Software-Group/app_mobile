@@ -1,0 +1,191 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import '../constants/app_colors.dart';
+
+class ClientShell extends StatelessWidget {
+  final Widget child;
+  const ClientShell({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final location = GoRouterState.of(context).uri.path;
+    final index = _indexForPath(location);
+    return Scaffold(
+      body: child,
+      bottomNavigationBar: _FloatingNav(
+        index: index,
+        isProvider: false,
+        onTap: (i) => _navigate(context, i),
+      ),
+    );
+  }
+
+  int _indexForPath(String path) {
+    if (path == '/search') return 1;
+    if (path.startsWith('/client/orders') || path.startsWith('/client/proposals')) return 2;
+    if (path.startsWith('/messages') || path.startsWith('/chat')) return 3;
+    if (path.startsWith('/profile')) return 4;
+    return 0;
+  }
+
+  void _navigate(BuildContext context, int index) {
+    switch (index) {
+      case 0: context.go('/client');
+      case 1: context.go('/search');
+      case 2: context.go('/client/orders');
+      case 3: context.go('/messages');
+      case 4: context.go('/profile');
+    }
+  }
+}
+
+class ProviderShell extends StatelessWidget {
+  final Widget child;
+  const ProviderShell({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final location = GoRouterState.of(context).uri.path;
+    final index = _indexForPath(location);
+    return Scaffold(
+      body: child,
+      bottomNavigationBar: _FloatingNav(
+        index: index,
+        isProvider: true,
+        onTap: (i) => _navigate(context, i),
+      ),
+    );
+  }
+
+  int _indexForPath(String path) {
+    if (path.startsWith('/provider/requests')) return 1;
+    if (path.startsWith('/provider/orders')) return 2;
+    if (path.startsWith('/messages') || path.startsWith('/chat')) return 3;
+    if (path.startsWith('/provider/profile')) return 4;
+    return 0;
+  }
+
+  void _navigate(BuildContext context, int index) {
+    switch (index) {
+      case 0: context.go('/provider');
+      case 1: context.go('/provider/requests');
+      case 2: context.go('/provider/orders');
+      case 3: context.go('/messages');
+      case 4: context.go('/provider/profile');
+    }
+  }
+}
+
+// ── Floating pill navigation bar ───────────────────────────────────────────
+class _FloatingNav extends StatelessWidget {
+  final int index;
+  final bool isProvider;
+  final void Function(int) onTap;
+
+  const _FloatingNav({
+    required this.index,
+    required this.isProvider,
+    required this.onTap,
+  });
+
+  static const _clientItems = [
+    _NavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
+    _NavItem(Icons.search_outlined, Icons.search_rounded, 'Buscar'),
+    _NavItem(Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'OS'),
+    _NavItem(Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'Chat'),
+    _NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'Perfil'),
+  ];
+
+  static const _providerItems = [
+    _NavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
+    _NavItem(Icons.list_alt_outlined, Icons.list_alt_rounded, 'Pedidos'),
+    _NavItem(Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Minhas OS'),
+    _NavItem(Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'Chat'),
+    _NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'Perfil'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final items = isProvider ? _providerItems : _clientItems;
+    final bottom = MediaQuery.of(context).padding.bottom;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, (bottom > 0 ? bottom : 16)),
+      child: Container(
+        height: 64,
+        decoration: BoxDecoration(
+          color: AppColors.dark,
+          borderRadius: BorderRadius.circular(32),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.25),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+            ),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.1),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          children: items.asMap().entries.map((entry) {
+            final i = entry.key;
+            final item = entry.value;
+            final selected = i == index;
+
+            return Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onTap(i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: selected ? AppColors.primary : Colors.transparent,
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 200),
+                        child: Icon(
+                          selected ? item.activeIcon : item.icon,
+                          key: ValueKey(selected),
+                          size: 22,
+                          color: selected ? Colors.white : Colors.white54,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      AnimatedDefaultTextStyle(
+                        duration: const Duration(milliseconds: 200),
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                          color: selected ? Colors.white : Colors.white38,
+                          letterSpacing: 0.2,
+                        ),
+                        child: Text(item.label),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavItem {
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+
+  const _NavItem(this.icon, this.activeIcon, this.label);
+}

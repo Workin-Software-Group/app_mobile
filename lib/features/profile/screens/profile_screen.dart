@@ -1,0 +1,659 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../core/constants/app_colors.dart';
+import '../../auth/providers/auth_provider.dart';
+
+class ProfileScreen extends ConsumerStatefulWidget {
+  final bool isProvider;
+  const ProfileScreen({super.key, this.isProvider = false});
+
+  @override
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  bool _notifEnabled = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final user = ref.watch(currentUserProvider);
+    final topPad = MediaQuery.of(context).padding.top;
+
+    if (user == null) {
+      return const Scaffold(
+        backgroundColor: Colors.white,
+        body: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: RefreshIndicator(
+        color: AppColors.primary,
+        onRefresh: () async => ref.invalidate(authProvider),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.only(bottom: 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(height: topPad),
+
+              // ── Top title row ─────────────────────────────────────────
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 16, 16),
+                child: Row(
+                  children: [
+                    const Text(
+                      'Minha conta',
+                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A)),
+                    ),
+                    const Spacer(),
+                    GestureDetector(
+                      onTap: () => context.push('/notifications'),
+                      child: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF5F5F5),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(Icons.notifications_outlined, size: 20, color: Color(0xFF1A1A1A)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // ── User card (dark gradient) ─────────────────────────────
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: _UserCard(user: user, isProvider: widget.isProvider),
+              ),
+
+              const SizedBox(height: 24),
+
+              // ── Conta ────────────────────────────────────────────────
+              _Section(
+                title: 'Conta',
+                items: [
+                  _Item(
+                    icon: Icons.person_outline_rounded,
+                    title: 'Dados pessoais',
+                    subtitle: 'Nome, telefone, foto',
+                    onTap: () => context.push('/profile/edit'),
+                  ),
+                  _Item(
+                    icon: Icons.location_on_outlined,
+                    title: 'Meus endereços',
+                    subtitle: '3 cadastrados',
+                    onTap: () => context.push('/profile/addresses'),
+                  ),
+                  _Item(
+                    icon: Icons.lock_outline_rounded,
+                    title: 'Segurança & senha',
+                    subtitle: 'Última alteração há 2 meses',
+                    onTap: () => context.push('/profile/security'),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 20),
+
+              // ── Role-specific sections ─────────────────────────────────
+              if (widget.isProvider) ...[
+                _Section(
+                  title: 'Atuação profissional',
+                  trailing: GestureDetector(
+                    onTap: () => context.push('/providers/${user.id}'),
+                    child: const Text('Ver perfil público', style: TextStyle(fontSize: 13, color: AppColors.primary, fontWeight: FontWeight.w600)),
+                  ),
+                  items: [
+                    _Item(
+                      icon: Icons.work_outline_rounded,
+                      title: 'Perfil profissional',
+                      subtitle: 'Bio, especialidades, área',
+                      onTap: () => context.push('/provider/professional-profile'),
+                    ),
+                    _Item(
+                      icon: Icons.calendar_today_outlined,
+                      title: 'Agenda & disponibilidade',
+                      subtitle: 'Configure seus horários',
+                      onTap: () => context.push('/provider/schedule'),
+                    ),
+                    _Item(
+                      icon: Icons.verified_user_outlined,
+                      title: 'Verificação KYC',
+                      subtitle: 'Identidade e documentos',
+                      badge: _KycBadge(verified: user.isVerificado),
+                      onTap: () => context.push('/onboarding/kyc'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                _Section(
+                  title: 'Financeiro',
+                  items: [
+                    _Item(
+                      icon: Icons.account_balance_wallet_outlined,
+                      title: 'Carteira',
+                      subtitle: 'Saldo, saques e extrato',
+                      onTap: () => context.push('/wallet'),
+                    ),
+                  ],
+                ),
+              ] else ...[
+                _Section(
+                  title: 'Minhas contratações',
+                  items: [
+                    _Item(
+                      icon: Icons.receipt_long_outlined,
+                      title: 'Minhas solicitações',
+                      subtitle: '2 ativas · 14 históricas',
+                      onTap: () => context.push('/client/orders'),
+                    ),
+                    _Item(
+                      icon: Icons.star_outline_rounded,
+                      title: 'Avaliações que enviei',
+                      subtitle: '11 prestadores avaliados',
+                      onTap: () {},
+                    ),
+                    _Item(
+                      icon: Icons.credit_card_outlined,
+                      title: 'Formas de pagamento',
+                      subtitle: 'Cartão · final 4421 · PIX',
+                      onTap: () {},
+                    ),
+                  ],
+                ),
+              ],
+
+              const SizedBox(height: 20),
+
+              // ── Preferências ──────────────────────────────────────────
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 8),
+                      child: Text('Preferências', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                    ),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFEEEEEE)),
+                      ),
+                      child: Column(
+                        children: [
+                          _ToggleItem(
+                            icon: Icons.notifications_outlined,
+                            title: 'Notificações',
+                            subtitle: 'Avisos de OS, mensagens e promoções',
+                            value: _notifEnabled,
+                            onChanged: (v) => setState(() => _notifEnabled = v),
+                          ),
+                          const Divider(height: 1, indent: 56),
+                          _NavItem(
+                            icon: Icons.help_outline_rounded,
+                            title: 'Central de ajuda',
+                            onTap: () {},
+                          ),
+                          const Divider(height: 1, indent: 56),
+                          _NavItem(
+                            icon: Icons.info_outline_rounded,
+                            title: 'Sobre o Workin',
+                            trailing: const Text('v1.0.0', style: TextStyle(fontSize: 12, color: AppColors.textTertiary)),
+                            onTap: () {},
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 24),
+
+              // ── Logout ─────────────────────────────────────────────────
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: _LogoutButton(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── User card ─────────────────────────────────────────────────────────────────
+class _UserCard extends StatelessWidget {
+  final dynamic user;
+  final bool isProvider;
+  const _UserCard({required this.user, required this.isProvider});
+
+  String _initials(String nome) {
+    final parts = nome.trim().split(' ');
+    if (parts.length >= 2) return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+    return nome.substring(0, nome.length.clamp(0, 2)).toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final completion = user.isVerificado ? 90 : 80;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF1C0B2E), Color(0xFF2D0A4E)],
+        ),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Avatar + info row
+          Row(
+            children: [
+              // Avatar with + button
+              Stack(
+                children: [
+                  CircleAvatar(
+                    radius: 30,
+                    backgroundColor: AppColors.primary,
+                    backgroundImage: user.fotoPerfil != null ? NetworkImage(user.fotoPerfil!) : null,
+                    child: user.fotoPerfil == null
+                        ? Text(_initials(user.nome), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white))
+                        : null,
+                  ),
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: GestureDetector(
+                      onTap: () => context.push('/profile/edit'),
+                      child: Container(
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: const Color(0xFF1C0B2E), width: 2),
+                        ),
+                        child: const Icon(Icons.add_rounded, size: 13, color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 14),
+
+              // Name + email + badge
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      user.nome,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      user.email,
+                      style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.65)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 8),
+                    // Role badge
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        isProvider ? 'PRESTADOR' : 'CLIENTE',
+                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // Progress bar row
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'PERFIL · $completion% COMPLETO',
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white.withValues(alpha: 0.65), letterSpacing: 0.4),
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: completion / 100,
+                        minHeight: 5,
+                        backgroundColor: Colors.white.withValues(alpha: 0.15),
+                        valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 14),
+              GestureDetector(
+                onTap: () => context.push('/profile/edit'),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text('Completar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Section ───────────────────────────────────────────────────────────────────
+class _Section extends StatelessWidget {
+  final String title;
+  final Widget? trailing;
+  final List<_Item> items;
+  const _Section({required this.title, this.trailing, required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              if (trailing != null) ...[const Spacer(), trailing!],
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFEEEEEE)),
+            ),
+            child: Column(
+              children: List.generate(items.length * 2 - 1, (i) {
+                if (i.isOdd) return const Divider(height: 1, indent: 56);
+                final item = items[i ~/ 2];
+                final isFirst = i == 0;
+                final isLast = i == items.length * 2 - 2;
+                return _MenuRow(
+                  icon: item.icon,
+                  title: item.title,
+                  subtitle: item.subtitle,
+                  badge: item.badge,
+                  onTap: item.onTap,
+                  isFirst: isFirst,
+                  isLast: isLast,
+                );
+              }),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Item {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Widget? badge;
+  final VoidCallback onTap;
+  const _Item({required this.icon, required this.title, required this.subtitle, this.badge, required this.onTap});
+}
+
+// ── Menu row ──────────────────────────────────────────────────────────────────
+class _MenuRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Widget? badge;
+  final VoidCallback onTap;
+  final bool isFirst;
+  final bool isLast;
+
+  const _MenuRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.badge,
+    required this.onTap,
+    required this.isFirst,
+    required this.isLast,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.only(
+        topLeft: Radius.circular(isFirst ? 16 : 0),
+        topRight: Radius.circular(isFirst ? 16 : 0),
+        bottomLeft: Radius.circular(isLast ? 16 : 0),
+        bottomRight: Radius.circular(isLast ? 16 : 0),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5F5F5),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, size: 18, color: AppColors.textSecondary),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF1A1A1A))),
+                  Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                ],
+              ),
+            ),
+            if (badge != null) badge!
+            else const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.textTertiary),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Toggle item ───────────────────────────────────────────────────────────────
+class _ToggleItem extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _ToggleItem({required this.icon, required this.title, required this.subtitle, required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(color: const Color(0xFFF5F5F5), borderRadius: BorderRadius.circular(10)),
+            child: Icon(icon, size: 18, color: AppColors.textSecondary),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+              ],
+            ),
+          ),
+          Switch(
+            value: value,
+            onChanged: onChanged,
+            activeTrackColor: AppColors.primary,
+            activeThumbColor: Colors.white,
+            inactiveThumbColor: Colors.white,
+            inactiveTrackColor: const Color(0xFFDDDDDD),
+            trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Nav item (no toggle) ──────────────────────────────────────────────────────
+class _NavItem extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final Widget? trailing;
+  final VoidCallback onTap;
+
+  const _NavItem({required this.icon, required this.title, this.trailing, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(color: const Color(0xFFF5F5F5), borderRadius: BorderRadius.circular(10)),
+              child: Icon(icon, size: 18, color: AppColors.textSecondary),
+            ),
+            const SizedBox(width: 14),
+            Expanded(child: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+            trailing ?? const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.textTertiary),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── KYC badge ─────────────────────────────────────────────────────────────────
+class _KycBadge extends StatelessWidget {
+  final bool verified;
+  const _KycBadge({required this.verified});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: verified ? const Color(0xFFD5F5E3) : const Color(0xFFFEF9E7),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            verified ? Icons.check_circle_rounded : Icons.hourglass_empty_rounded,
+            size: 11,
+            color: verified ? AppColors.success : AppColors.warning,
+          ),
+          const SizedBox(width: 3),
+          Text(
+            verified ? 'APROVADO' : 'PENDENTE',
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: verified ? AppColors.success : AppColors.warning, letterSpacing: 0.3),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Logout ────────────────────────────────────────────────────────────────────
+class _LogoutButton extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return GestureDetector(
+      onTap: () async {
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: const Text('Sair da conta', style: TextStyle(fontWeight: FontWeight.w700)),
+            content: const Text('Tem certeza que deseja sair?'),
+            actions: [
+              TextButton(onPressed: () => ctx.pop(false), child: const Text('Cancelar')),
+              ElevatedButton(
+                onPressed: () => ctx.pop(true),
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.error, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                child: const Text('Sair'),
+              ),
+            ],
+          ),
+        );
+        if (ok == true) {
+          await ref.read(authProvider.notifier).logout();
+          if (context.mounted) context.go('/login');
+        }
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFDEDEC),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.error.withValues(alpha: 0.2)),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.logout_rounded, size: 18, color: AppColors.error),
+            const SizedBox(width: 8),
+            Text('Sair da conta', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.error)),
+          ],
+        ),
+      ),
+    );
+  }
+}

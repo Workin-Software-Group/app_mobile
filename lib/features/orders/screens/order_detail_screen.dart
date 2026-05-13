@@ -1,0 +1,517 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../core/constants/app_colors.dart';
+import '../../../core/network/api_client.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/status_chip.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../models/order_model.dart';
+
+final orderDetailProvider = FutureProvider.family<OrderModel, String>((ref, id) async {
+  final res = await ApiClient.dio.get('/orders/$id');
+  final data = res.data['data'] ?? res.data;
+  return OrderModel.fromJson(data['order'] ?? data);
+});
+
+class OrderDetailScreen extends ConsumerWidget {
+  final String orderId;
+  final bool isProvider;
+
+  const OrderDetailScreen({super.key, required this.orderId, this.isProvider = false});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final orderAsync = ref.watch(orderDetailProvider(orderId));
+
+    return Scaffold(
+      backgroundColor: AppColors.surface,
+      appBar: AppBar(
+        backgroundColor: AppColors.surface,
+        leading: BackButton(onPressed: () => context.pop()),
+        title: const Text('Detalhes da OS', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+        actions: [
+          orderAsync.when(
+            loading: () => const SizedBox(),
+            error: (_, __) => const SizedBox(),
+            data: (order) => PopupMenuButton<String>(
+              icon: const Icon(Icons.more_horiz_rounded),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              onSelected: (v) {
+                if (v == 'disputa') {
+                  context.push(
+                    '/open-dispute/${order.id}?codigoOs=${order.codigoOs}&valor=${order.valorFinal}&prestadorNome=${Uri.encodeComponent(order.prestadorNome ?? '')}',
+                  );
+                } else if (v == 'cancelar') {
+                  // cancelar OS
+                }
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(
+                  value: 'disputa',
+                  child: Row(children: [
+                    Icon(Icons.gavel_rounded, size: 18, color: AppColors.error),
+                    SizedBox(width: 10),
+                    Text('Abrir disputa', style: TextStyle(color: AppColors.error)),
+                  ]),
+                ),
+                const PopupMenuItem(
+                  value: 'cancelar',
+                  child: Row(children: [
+                    Icon(Icons.cancel_outlined, size: 18, color: AppColors.textSecondary),
+                    SizedBox(width: 10),
+                    Text('Cancelar OS'),
+                  ]),
+                ),
+              ],
+            ),
+          ),
+        ],
+        bottom: const PreferredSize(preferredSize: Size.fromHeight(1), child: Divider(height: 1)),
+      ),
+      body: orderAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
+        error: (e, _) => Center(child: Text('Erro: $e')),
+        data: (order) => _OrderDetailBody(order: order, isProvider: isProvider),
+      ),
+    );
+  }
+}
+
+class _OrderDetailBody extends StatelessWidget {
+  final OrderModel order;
+  final bool isProvider;
+
+  const _OrderDetailBody({required this.order, required this.isProvider});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ── Código + status ────────────────────────
+                Row(
+                  children: [
+                    Text(
+                      order.codigoOs,
+                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                    ),
+                    const Spacer(),
+                    StatusChip(status: order.status),
+                  ],
+                ),
+                const SizedBox(height: 10),
+
+                // ── Título do serviço ─────────────────────
+                Text(
+                  order.servicoTitulo ?? 'Serviço',
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.3, height: 1.2),
+                ),
+                const SizedBox(height: 16),
+
+                // ── Card do prestador/cliente ─────────────
+                _PersonCard(
+                  name: isProvider ? (order.clienteNome ?? 'Cliente') : (order.prestadorNome ?? 'Prestador'),
+                  photo: isProvider ? order.clienteFoto : order.prestadorFoto,
+                  subtitle: isProvider ? 'Cliente' : '4.9 · Eletricista',
+                  chatId: order.chatId,
+                  otherName: isProvider ? (order.clienteNome ?? 'Cliente') : (order.prestadorNome ?? 'Prestador'),
+                  otherPhoto: isProvider ? order.clienteFoto : order.prestadorFoto,
+                  codigoOs: order.codigoOs,
+                ),
+                const SizedBox(height: 16),
+
+                // ── Métricas ──────────────────────────────
+                _MetricsRow(order: order),
+                const SizedBox(height: 20),
+
+                // ── Acompanhamento / timeline ─────────────
+                const Text('Acompanhamento', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 14),
+                _Timeline(status: order.status, order: order),
+                const SizedBox(height: 20),
+
+                // ── Endereço ──────────────────────────────
+                if (order.enderecoRua != null) _AddressCard(order: order),
+              ],
+            ),
+          ),
+        ),
+
+        // ── Botão de ação ─────────────────────────────────
+        _ActionButton(order: order, isProvider: isProvider),
+      ],
+    );
+  }
+}
+
+// ── Card do prestador ─────────────────────────────────────────────────────
+class _PersonCard extends StatelessWidget {
+  final String name, subtitle;
+  final String? photo, chatId, otherName, otherPhoto, codigoOs;
+
+  const _PersonCard({
+    required this.name,
+    required this.subtitle,
+    this.photo,
+    this.chatId,
+    this.otherName,
+    this.otherPhoto,
+    this.codigoOs,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          AppAvatar(name: name, imageUrl: photo, radius: 22),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+              ],
+            ),
+          ),
+          // Botão chat
+          if (chatId != null)
+            GestureDetector(
+              onTap: () => context.push(
+                '/chat/$chatId',
+                extra: {'otherName': otherName, 'otherPhoto': otherPhoto, 'codigoOs': codigoOs ?? ''},
+              ),
+              child: Container(
+                width: 38,
+                height: 38,
+                margin: const EdgeInsets.only(right: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: const Icon(Icons.chat_bubble_outline_rounded, size: 18, color: AppColors.textSecondary),
+              ),
+            ),
+          // Botão ligar
+          Container(
+            width: 38,
+            height: 38,
+            decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+            child: const Icon(Icons.phone_rounded, size: 18, color: AppColors.dark),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Métricas (valor / agendado / duração) ─────────────────────────────────
+class _MetricsRow extends StatelessWidget {
+  final OrderModel order;
+
+  const _MetricsRow({required this.order});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        _MetricBox(
+          label: 'VALOR',
+          value: AppFormatters.currency(order.valorFinal),
+        ),
+        const SizedBox(width: 8),
+        _MetricBox(
+          label: 'AGENDADO',
+          value: order.dataAgendada != null
+              ? 'Hoje · ${AppFormatters.time(order.dataAgendada!)}'
+              : '—',
+        ),
+        const SizedBox(width: 8),
+        _MetricBox(label: 'DURAÇÃO', value: '~1h'),
+      ],
+    );
+  }
+}
+
+class _MetricBox extends StatelessWidget {
+  final String label, value;
+
+  const _MetricBox({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.background,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: const TextStyle(fontSize: 9, color: AppColors.textTertiary, letterSpacing: 0.6, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 3),
+            Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Timeline de acompanhamento ────────────────────────────────────────────
+class _Timeline extends StatelessWidget {
+  final String status;
+  final OrderModel order;
+
+  const _Timeline({required this.status, required this.order});
+
+  static const _steps = [
+    ('Pagamento confirmado', 'ontem 15:42'),
+    ('Serviço agendado', 'ontem 15:43 · Pago OS'),
+    ('Prestador chegou ao local', 'agora'),
+    ('Serviço em execução', 'est. mais em 1h'),
+    ('Aprovar conclusão', 'aguardando'),
+  ];
+
+  int get _activeIndex => switch (status) {
+    'AGUARDANDO_PAGAMENTO' => 0,
+    'AGENDADO' => 1,
+    'EM_ANDAMENTO' => 2,
+    'CONCLUIDO' => 3,
+    'FINALIZADO' => 5,
+    _ => 0,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final active = _activeIndex;
+    return Column(
+      children: List.generate(_steps.length, (i) {
+        final done = i < active;
+        final current = i == active;
+        final pending = i > active;
+        final isLast = i == _steps.length - 1;
+
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Linha vertical + círculo
+            SizedBox(
+              width: 24,
+              child: Column(
+                children: [
+                  // Circulo indicador
+                  Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: done
+                          ? AppColors.success
+                          : current
+                              ? AppColors.primary
+                              : AppColors.border,
+                    ),
+                    child: done
+                        ? const Icon(Icons.check_rounded, size: 13, color: Colors.white)
+                        : current
+                            ? Container(
+                                margin: const EdgeInsets.all(5),
+                                decoration: const BoxDecoration(
+                                  color: AppColors.dark,
+                                  shape: BoxShape.circle,
+                                ),
+                              )
+                            : null,
+                  ),
+                  // Linha
+                  if (!isLast)
+                    Container(
+                      width: 2,
+                      height: 36,
+                      color: done ? AppColors.success.withValues(alpha: 0.3) : AppColors.border,
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            // Texto
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(top: 2, bottom: isLast ? 0 : 28),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _steps[i].$1,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: current ? FontWeight.w700 : FontWeight.w400,
+                          color: pending ? AppColors.textTertiary : AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      _steps[i].$2,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: current ? AppColors.primary : AppColors.textTertiary,
+                        fontWeight: current ? FontWeight.w600 : FontWeight.w400,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      }),
+    );
+  }
+}
+
+// ── Card de endereço ──────────────────────────────────────────────────────
+class _AddressCard extends StatelessWidget {
+  final OrderModel order;
+
+  const _AddressCard({required this.order});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.dark,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.location_on_rounded, color: AppColors.primary, size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${order.enderecoRua ?? ''}, ${order.enderecoNumero ?? ''}',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                ),
+                Text(
+                  '${order.enderecoBairro ?? ''} · ${order.enderecoCidade ?? ''}, ${order.enderecoEstado ?? ''}',
+                  style: const TextStyle(color: Colors.white60, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          GestureDetector(
+            onTap: () {},
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Text('Rota', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.dark)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Botão de ação (rodapé) ────────────────────────────────────────────────
+class _ActionButton extends StatefulWidget {
+  final OrderModel order;
+  final bool isProvider;
+
+  const _ActionButton({required this.order, required this.isProvider});
+
+  @override
+  State<_ActionButton> createState() => _ActionButtonState();
+}
+
+class _ActionButtonState extends State<_ActionButton> {
+  bool _loading = false;
+
+  Future<void> _act(String endpoint) async {
+    setState(() => _loading = true);
+    try {
+      await ApiClient.dio.patch('/orders/${widget.order.id}/$endpoint');
+      if (mounted) {
+        if (endpoint == 'complete') {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Serviço marcado como concluído!')));
+        } else if (endpoint == 'approve') {
+          context.push('/review/${widget.order.id}?prestadorId=${widget.order.prestadorId}&prestadorNome=${Uri.encodeComponent(widget.order.prestadorNome ?? '')}&titulo=${Uri.encodeComponent(widget.order.servicoTitulo ?? '')}&codigoOs=${widget.order.codigoOs}');
+        }
+        context.pop();
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+    } finally {
+      setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, endpoint) = _buttonConfig();
+    if (label == null) return const SizedBox();
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(20, 14, 20, MediaQuery.of(context).padding.bottom + 14),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: SizedBox(
+        width: double.infinity,
+        child: ElevatedButton(
+          onPressed: _loading ? null : () => _act(endpoint!),
+          style: ElevatedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          child: _loading
+              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.dark))
+              : Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        ),
+      ),
+    );
+  }
+
+  (String?, String?) _buttonConfig() {
+    if (widget.isProvider) {
+      return switch (widget.order.status) {
+        'AGENDADO' => ('Marcar chegada ao local ✓', 'start'),
+        'EM_ANDAMENTO' => ('Marcar como concluído ✓', 'complete'),
+        _ => (null, null),
+      };
+    } else {
+      return switch (widget.order.status) {
+        'CONCLUIDO' => ('Aprovar conclusão ✓', 'approve'),
+        _ => (null, null),
+      };
+    }
+  }
+}
