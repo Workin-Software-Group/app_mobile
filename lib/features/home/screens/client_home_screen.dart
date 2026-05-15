@@ -52,10 +52,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                 child: Row(
                   children: [
                     // Hamburger
-                    _IconBtn(
-                      icon: Icons.menu_rounded,
-                      onTap: () {},
-                    ),
+                    _IconBtn(icon: Icons.menu_rounded, onTap: () {}),
                     const SizedBox(width: 10),
                     // Search bar
                     Expanded(
@@ -68,20 +65,35 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(22),
                             boxShadow: [
-                              BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 8, offset: const Offset(0, 2)),
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.08),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
                             ],
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.search_rounded, size: 18, color: Colors.grey.shade400),
+                              Icon(
+                                Icons.search_rounded,
+                                size: 18,
+                                color: Colors.grey.shade400,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
                                   'O que você precisa hoje?',
-                                  style: TextStyle(fontSize: 13, color: Colors.grey.shade400),
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: Colors.grey.shade400,
+                                  ),
                                 ),
                               ),
-                              Icon(Icons.tune_rounded, size: 16, color: Colors.grey.shade400),
+                              Icon(
+                                Icons.tune_rounded,
+                                size: 16,
+                                color: Colors.grey.shade400,
+                              ),
                             ],
                           ),
                         ),
@@ -97,12 +109,22 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                         decoration: BoxDecoration(
                           color: AppColors.primary,
                           shape: BoxShape.circle,
-                          boxShadow: [BoxShadow(color: AppColors.primary.withValues(alpha: 0.4), blurRadius: 8, offset: const Offset(0, 2))],
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primary.withValues(alpha: 0.4),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
                         ),
                         child: Center(
                           child: Text(
                             _initials(user?.nome ?? 'U'),
-                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white),
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ),
@@ -129,15 +151,30 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                       },
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 180),
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 7,
+                        ),
                         decoration: BoxDecoration(
-                          color: selected ? AppColors.primary : const Color(0xFF1C1C1E),
+                          color: selected
+                              ? AppColors.primary
+                              : const Color(0xFF1C1C1E),
                           borderRadius: BorderRadius.circular(20),
-                          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 6, offset: const Offset(0, 2))],
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.18),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
                         ),
                         child: Text(
                           '${_cats[i].$1} ${_cats[i].$2}',
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     );
@@ -161,16 +198,24 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
               const Spacer(),
 
               // ── Bottom panel ────────────────────────────────────
-              homeAsync.when(
-                loading: () => _BottomPanel(providers: const [], activeOrders: const [], proposals: 0),
-                error: (_, _) => _BottomPanel(providers: const [], activeOrders: const [], proposals: 0),
-                data: (d) => _BottomPanel(
-                  providers: d.featuredProviders,
-                  activeOrders: d.activeOrders,
-                  proposals: d.pendingProposals.length,
-                ),
-              ),
             ],
+          ),
+          homeAsync.when(
+            loading: () => const _DraggableBottomPanel(
+              providers: [],
+              activeOrders: [],
+              proposals: 0,
+            ),
+            error: (_, _) => const _DraggableBottomPanel(
+              providers: [],
+              activeOrders: [],
+              proposals: 0,
+            ),
+            data: (d) => _DraggableBottomPanel(
+              providers: d.featuredProviders,
+              activeOrders: d.activeOrders,
+              proposals: d.pendingProposals.length,
+            ),
           ),
         ],
       ),
@@ -179,7 +224,8 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
 
   String _initials(String nome) {
     final parts = nome.trim().split(' ');
-    if (parts.length >= 2) return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+    if (parts.length >= 2)
+      return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
     return nome.substring(0, nome.length.clamp(0, 2)).toUpperCase();
   }
 }
@@ -200,7 +246,13 @@ class _IconBtn extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 8, offset: const Offset(0, 2))],
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.08),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
         child: Icon(icon, size: 20, color: AppColors.textPrimary),
       ),
@@ -222,7 +274,13 @@ class _ActiveOsBanner extends StatelessWidget {
         decoration: BoxDecoration(
           color: const Color(0xFF1C1C2E),
           borderRadius: BorderRadius.circular(16),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 12, offset: const Offset(0, 4))],
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.25),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -233,8 +291,15 @@ class _ActiveOsBanner extends StatelessWidget {
                 Container(
                   width: 34,
                   height: 34,
-                  decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(10)),
-                  child: const Icon(Icons.bolt_rounded, color: Colors.white, size: 18),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.bolt_rounded,
+                    color: Colors.white,
+                    size: 18,
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -244,28 +309,53 @@ class _ActiveOsBanner extends StatelessWidget {
                       Row(
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(color: AppColors.warning.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(4)),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.warning.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
                             child: Text(
                               AppFormatters.statusLabel(order.status),
-                              style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.warning, letterSpacing: 0.3),
+                              style: const TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.warning,
+                                letterSpacing: 0.3,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 6),
-                          Text(order.codigoOs, style: const TextStyle(fontSize: 10, color: Colors.white38)),
+                          Text(
+                            order.codigoOs,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: Colors.white38,
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 2),
                       Text(
                         order.servicoTitulo ?? 'Serviço em andamento',
-                        style: const TextStyle(fontSize: 13, color: Colors.white, fontWeight: FontWeight.w600),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right_rounded, color: Colors.white38, size: 20),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: Colors.white38,
+                  size: 20,
+                ),
               ],
             ),
             if (order.valorFinal > 0) ...[
@@ -273,15 +363,24 @@ class _ActiveOsBanner extends StatelessWidget {
               Align(
                 alignment: Alignment.centerRight,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.success.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.success.withValues(alpha: 0.3)),
+                    border: Border.all(
+                      color: AppColors.success.withValues(alpha: 0.3),
+                    ),
                   ),
                   child: Text(
                     '+ ${AppFormatters.currency(order.valorFinal)}',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.success),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.success,
+                    ),
                   ),
                 ),
               ),
@@ -294,12 +393,84 @@ class _ActiveOsBanner extends StatelessWidget {
 }
 
 // ── Bottom panel ──────────────────────────────────────────────────────────────
-class _BottomPanel extends StatelessWidget {
+class _DraggableBottomPanel extends StatefulWidget {
   final List<ProviderModel> providers;
   final List<OrderModel> activeOrders;
   final int proposals;
 
-  const _BottomPanel({required this.providers, required this.activeOrders, required this.proposals});
+  const _DraggableBottomPanel({
+    required this.providers,
+    required this.activeOrders,
+    required this.proposals,
+  });
+
+  @override
+  State<_DraggableBottomPanel> createState() => _DraggableBottomPanelState();
+}
+
+class _DraggableBottomPanelState extends State<_DraggableBottomPanel> {
+  static const double _collapsedHeight = 82;
+  static const double _baseExpandedHeight = 270;
+
+  double _hiddenOffset = 0;
+  bool _isDragging = false;
+
+  double get _expandedHeight =>
+      _baseExpandedHeight + (widget.proposals > 0 ? 56 : 0);
+  double get _maxHiddenOffset => _expandedHeight - _collapsedHeight;
+
+  void _handleDragUpdate(DragUpdateDetails details) {
+    setState(() {
+      _isDragging = true;
+      _hiddenOffset = (_hiddenOffset + details.delta.dy)
+          .clamp(0, _maxHiddenOffset)
+          .toDouble();
+    });
+  }
+
+  void _handleDragEnd(DragEndDetails details) {
+    final shouldCollapse =
+        details.velocity.pixelsPerSecond.dy > 350 ||
+        _hiddenOffset > _maxHiddenOffset / 2;
+    setState(() {
+      _isDragging = false;
+      _hiddenOffset = shouldCollapse ? _maxHiddenOffset : 0;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedPositioned(
+      duration: _isDragging ? Duration.zero : const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+      left: 0,
+      right: 0,
+      bottom: -_hiddenOffset,
+      height: _expandedHeight,
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onVerticalDragUpdate: _handleDragUpdate,
+        onVerticalDragEnd: _handleDragEnd,
+        child: _BottomPanelContent(
+          providers: widget.providers,
+          activeOrders: widget.activeOrders,
+          proposals: widget.proposals,
+        ),
+      ),
+    );
+  }
+}
+
+class _BottomPanelContent extends StatelessWidget {
+  final List<ProviderModel> providers;
+  final List<OrderModel> activeOrders;
+  final int proposals;
+
+  const _BottomPanelContent({
+    required this.providers,
+    required this.activeOrders,
+    required this.proposals,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -307,10 +478,15 @@ class _BottomPanel extends StatelessWidget {
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 20, offset: Offset(0, -4))],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black12,
+            blurRadius: 20,
+            offset: Offset(0, -4),
+          ),
+        ],
       ),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Handle
@@ -319,13 +495,12 @@ class _BottomPanel extends StatelessWidget {
               margin: const EdgeInsets.only(top: 10, bottom: 14),
               width: 36,
               height: 4,
-              decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(2)),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade200,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
           ),
-
-          // Proposals banner
-          if (proposals > 0)
-            _ProposalsBanner(count: proposals),
 
           // Nearby header
           Padding(
@@ -339,19 +514,30 @@ class _BottomPanel extends StatelessWidget {
                     children: [
                       const Text(
                         'Perto de você agora',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Row(
                         children: [
                           Container(
-                            width: 7, height: 7,
-                            decoration: const BoxDecoration(color: AppColors.success, shape: BoxShape.circle),
+                            width: 7,
+                            height: 7,
+                            decoration: const BoxDecoration(
+                              color: AppColors.success,
+                              shape: BoxShape.circle,
+                            ),
                           ),
                           const SizedBox(width: 5),
                           Text(
                             '${providers.isNotEmpty ? providers.length : 12} prestadores ativos · raio 3 km',
-                            style: const TextStyle(fontSize: 12, color: AppColors.success, fontWeight: FontWeight.w500),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.success,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ],
                       ),
@@ -360,27 +546,34 @@ class _BottomPanel extends StatelessWidget {
                 ),
                 GestureDetector(
                   onTap: () => context.push('/search'),
-                  child: const Text('Ver tudo →', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                  child: const Text(
+                    'Ver tudo →',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
 
+          // Proposals banner
+          if (proposals > 0) _ProposalsBanner(count: proposals),
+
           // Provider cards
-          SizedBox(
-            height: 168,
+          Expanded(
             child: providers.isEmpty
-                ? _DemoProviderList()
+                ? const _DemoProviderList()
                 : ListView.separated(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                     itemCount: providers.length,
                     separatorBuilder: (_, _) => const SizedBox(width: 12),
-                    itemBuilder: (_, i) => _ProviderCard(provider: providers[i]),
+                    itemBuilder: (_, i) =>
+                        _ProviderCard(provider: providers[i]),
                   ),
           ),
-
-          const SizedBox(height: 10),
         ],
       ),
     );
@@ -389,10 +582,39 @@ class _BottomPanel extends StatelessWidget {
 
 // ── Demo provider list (when API returns empty) ────────────────────────────────
 class _DemoProviderList extends StatelessWidget {
+  const _DemoProviderList();
+
   static const _demos = [
-    _DemoProvider(initials: 'CM', color: Color(0xFF8A05BE), name: 'Carlos Mendes', profession: 'Eletricista', rating: 4.9, reviews: 128, distance: '1.2 km', price: 'R\$ 89'),
-    _DemoProvider(initials: 'ML', color: Color(0xFF1ABC9C), name: 'Mariana Lima', profession: 'Encanadora', rating: 5.0, reviews: 64, distance: '0.8 km', price: 'R\$ 120'),
-    _DemoProvider(initials: 'RS', color: Color(0xFF3498DB), name: 'Rafael Silva', profession: 'Reformas', rating: 4.7, reviews: 91, distance: '2.3 km', price: 'R\$ 150'),
+    _DemoProvider(
+      initials: 'CM',
+      color: Color(0xFF8A05BE),
+      name: 'Carlos Mendes',
+      profession: 'Eletricista',
+      rating: 4.9,
+      reviews: 128,
+      distance: '1.2 km',
+      price: 'R\$ 89',
+    ),
+    _DemoProvider(
+      initials: 'ML',
+      color: Color(0xFF1ABC9C),
+      name: 'Mariana Lima',
+      profession: 'Encanadora',
+      rating: 5.0,
+      reviews: 64,
+      distance: '0.8 km',
+      price: 'R\$ 120',
+    ),
+    _DemoProvider(
+      initials: 'RS',
+      color: Color(0xFF3498DB),
+      name: 'Rafael Silva',
+      profession: 'Reformas',
+      rating: 4.7,
+      reviews: 91,
+      distance: '2.3 km',
+      price: 'R\$ 150',
+    ),
   ];
 
   @override
@@ -412,7 +634,16 @@ class _DemoProvider {
   final Color color;
   final double rating;
   final int reviews;
-  const _DemoProvider({required this.initials, required this.color, required this.name, required this.profession, required this.rating, required this.reviews, required this.distance, required this.price}) : color_ = '';
+  const _DemoProvider({
+    required this.initials,
+    required this.color,
+    required this.name,
+    required this.profession,
+    required this.rating,
+    required this.reviews,
+    required this.distance,
+    required this.price,
+  }) : color_ = '';
 }
 
 class _DemoProviderCard extends StatelessWidget {
@@ -430,7 +661,13 @@ class _DemoProviderCard extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: const Color(0xFFEEEEEE)),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 8, offset: const Offset(0, 2))],
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -441,15 +678,36 @@ class _DemoProviderCard extends StatelessWidget {
                 CircleAvatar(
                   radius: 22,
                   backgroundColor: demo.color,
-                  child: Text(demo.initials, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.white)),
+                  child: Text(
+                    demo.initials,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(demo.name.split(' ').first, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis),
-                      Text(demo.profession, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary), overflow: TextOverflow.ellipsis),
+                      Text(
+                        demo.name.split(' ').first,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        demo.profession,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ],
                   ),
                 ),
@@ -459,12 +717,34 @@ class _DemoProviderCard extends StatelessWidget {
             // Rating + distance
             Row(
               children: [
-                const Icon(Icons.star_rounded, size: 13, color: AppColors.warning),
+                const Icon(
+                  Icons.star_rounded,
+                  size: 13,
+                  color: AppColors.warning,
+                ),
                 const SizedBox(width: 2),
-                Text('${demo.rating.toStringAsFixed(1)} ', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                Text('(${demo.reviews})', style: const TextStyle(fontSize: 11, color: AppColors.textTertiary)),
+                Text(
+                  '${demo.rating.toStringAsFixed(1)} ',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  '(${demo.reviews})',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textTertiary,
+                  ),
+                ),
                 const Spacer(),
-                Text(demo.distance, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                Text(
+                  demo.distance,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
               ],
             ),
             const Spacer(),
@@ -475,16 +755,37 @@ class _DemoProviderCard extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('A PARTIR DE', style: TextStyle(fontSize: 9, color: AppColors.textTertiary, letterSpacing: 0.3, fontWeight: FontWeight.w600)),
-                    Text(demo.price, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                    const Text(
+                      'A PARTIR DE',
+                      style: TextStyle(
+                        fontSize: 9,
+                        color: AppColors.textTertiary,
+                        letterSpacing: 0.3,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      demo.price,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ],
                 ),
                 const Spacer(),
                 Container(
                   width: 32,
                   height: 32,
-                  decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
-                  child: const Icon(Icons.arrow_forward_rounded, size: 16, color: Colors.white),
+                  decoration: const BoxDecoration(
+                    color: AppColors.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 16,
+                    color: Colors.white,
+                  ),
                 ),
               ],
             ),
@@ -511,21 +812,47 @@ class _ProviderCard extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: const Color(0xFFEEEEEE)),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 8, offset: const Offset(0, 2))],
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                AppAvatar(name: provider.nome, imageUrl: provider.fotoPerfil, radius: 22),
+                AppAvatar(
+                  name: provider.nome,
+                  imageUrl: provider.fotoPerfil,
+                  radius: 22,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(provider.nome.split(' ').first, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis),
-                      Text(provider.categorias.isNotEmpty ? provider.categorias.first : '', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary), overflow: TextOverflow.ellipsis),
+                      Text(
+                        provider.nome.split(' ').first,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        provider.categorias.isNotEmpty
+                            ? provider.categorias.first
+                            : '',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ],
                   ),
                 ),
@@ -534,13 +861,35 @@ class _ProviderCard extends StatelessWidget {
             const SizedBox(height: 8),
             Row(
               children: [
-                const Icon(Icons.star_rounded, size: 13, color: AppColors.warning),
+                const Icon(
+                  Icons.star_rounded,
+                  size: 13,
+                  color: AppColors.warning,
+                ),
                 const SizedBox(width: 2),
-                Text('${provider.avaliacao.toStringAsFixed(1)} ', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                Text('(${provider.totalAvaliacoes})', style: const TextStyle(fontSize: 11, color: AppColors.textTertiary)),
+                Text(
+                  '${provider.avaliacao.toStringAsFixed(1)} ',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  '(${provider.totalAvaliacoes})',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textTertiary,
+                  ),
+                ),
                 const Spacer(),
                 if (provider.distanciaKm != null)
-                  Text(provider.distanciaLabel, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                  Text(
+                    provider.distanciaLabel,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
               ],
             ),
             const Spacer(),
@@ -550,10 +899,23 @@ class _ProviderCard extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('A PARTIR DE', style: TextStyle(fontSize: 9, color: AppColors.textTertiary, letterSpacing: 0.3, fontWeight: FontWeight.w600)),
+                    const Text(
+                      'A PARTIR DE',
+                      style: TextStyle(
+                        fontSize: 9,
+                        color: AppColors.textTertiary,
+                        letterSpacing: 0.3,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     Text(
-                      provider.precoFrom != null ? AppFormatters.currency(provider.precoFrom!) : 'Consultar',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                      provider.precoFrom != null
+                          ? AppFormatters.currency(provider.precoFrom!)
+                          : 'Consultar',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ],
                 ),
@@ -561,8 +923,15 @@ class _ProviderCard extends StatelessWidget {
                 Container(
                   width: 32,
                   height: 32,
-                  decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
-                  child: const Icon(Icons.arrow_forward_rounded, size: 16, color: Colors.white),
+                  decoration: const BoxDecoration(
+                    color: AppColors.primary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 16,
+                    color: Colors.white,
+                  ),
                 ),
               ],
             ),
@@ -592,15 +961,27 @@ class _ProposalsBanner extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const Icon(Icons.pending_actions_rounded, color: AppColors.primary, size: 18),
+            const Icon(
+              Icons.pending_actions_rounded,
+              color: AppColors.primary,
+              size: 18,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 '$count proposta${count > 1 ? 's' : ''} aguardando sua resposta',
-                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.primary),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                  color: AppColors.primary,
+                ),
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: AppColors.primary, size: 18),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.primary,
+              size: 18,
+            ),
           ],
         ),
       ),
@@ -662,11 +1043,31 @@ class _MapPainter extends CustomPainter {
       ..strokeWidth = 12
       ..strokeCap = StrokeCap.round;
 
-    canvas.drawLine(Offset(0, size.height * 0.42), Offset(size.width, size.height * 0.36), road);
-    canvas.drawLine(Offset(size.width * 0.38, 0), Offset(size.width * 0.44, size.height * 0.65), road);
-    canvas.drawLine(Offset(0, size.height * 0.66), Offset(size.width * 0.65, size.height * 0.18), thin);
-    canvas.drawLine(Offset(size.width * 0.62, 0), Offset(size.width * 0.68, size.height * 0.5), thin);
-    canvas.drawLine(Offset(0, size.height * 0.22), Offset(size.width * 0.38, size.height * 0.26), thin);
+    canvas.drawLine(
+      Offset(0, size.height * 0.42),
+      Offset(size.width, size.height * 0.36),
+      road,
+    );
+    canvas.drawLine(
+      Offset(size.width * 0.38, 0),
+      Offset(size.width * 0.44, size.height * 0.65),
+      road,
+    );
+    canvas.drawLine(
+      Offset(0, size.height * 0.66),
+      Offset(size.width * 0.65, size.height * 0.18),
+      thin,
+    );
+    canvas.drawLine(
+      Offset(size.width * 0.62, 0),
+      Offset(size.width * 0.68, size.height * 0.5),
+      thin,
+    );
+    canvas.drawLine(
+      Offset(0, size.height * 0.22),
+      Offset(size.width * 0.38, size.height * 0.26),
+      thin,
+    );
   }
 
   @override
@@ -684,9 +1085,22 @@ class _PriceMarker extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 8, offset: const Offset(0, 2))],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.12),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
-      child: Text(price, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A))),
+      child: Text(
+        price,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFF1A1A1A),
+        ),
+      ),
     );
   }
 }
@@ -705,10 +1119,23 @@ class _MapAvatar extends StatelessWidget {
         color: color,
         shape: BoxShape.circle,
         border: Border.all(color: Colors.white, width: 2.5),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 6, offset: const Offset(0, 2))],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.2),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Center(
-        child: Text(initials, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+        child: Text(
+          initials,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
       ),
     );
   }
