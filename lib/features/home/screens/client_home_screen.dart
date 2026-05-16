@@ -79,9 +79,9 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                           child: Row(
                             children: [
                               Icon(
-                                Icons.search_rounded,
-                                size: 18,
-                                color: Colors.grey.shade400,
+                                Icons.auto_awesome_rounded,
+                                size: 20,
+                                color: AppColors.primary,
                               ),
                               const SizedBox(width: 8),
                               Expanded(
@@ -89,14 +89,21 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                                   'O que você precisa hoje?',
                                   style: TextStyle(
                                     fontSize: 13,
-                                    color: Colors.grey.shade400,
+                                    color: Colors.grey.shade600,
                                   ),
                                 ),
                               ),
-                              Icon(
-                                Icons.tune_rounded,
-                                size: 16,
-                                color: Colors.grey.shade400,
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => context.push('/search?filters=1'),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(8),
+                                  child: Icon(
+                                    Icons.tune_rounded,
+                                    size: 20,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
@@ -383,7 +390,7 @@ class _HomeBottomSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DraggableScrollableSheet(
-      initialChildSize: 0.34,
+      initialChildSize: 0.18,
       minChildSize: 0.18,
       maxChildSize: 0.72,
       snap: true,

@@ -32,7 +32,6 @@ import '../widgets/app_shell.dart';
 import '../../features/discovery/screens/search_screen.dart';
 import '_search_screen_placeholder.dart';
 import '_kyc_screen_placeholder.dart';
-import '_schedule_screen_placeholder.dart';
 import '../../features/schedule/screens/schedule_screen.dart' as sched;
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -43,21 +42,42 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/', builder: (_, __) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
       GoRoute(path: '/register', builder: (_, __) => const RegisterScreen()),
-      GoRoute(path: '/forgot-password', builder: (_, __) => const ForgotPasswordScreen()),
-      GoRoute(path: '/role-selection', builder: (_, __) => const RoleSelectionScreen()),
+      GoRoute(
+        path: '/forgot-password',
+        builder: (_, __) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: '/role-selection',
+        builder: (_, __) => const RoleSelectionScreen(),
+      ),
 
       // Client shell
       ShellRoute(
         builder: (_, __, child) => ClientShell(child: child),
         routes: [
-          GoRoute(path: '/client', builder: (_, __) => const ClientHomeScreen()),
+          GoRoute(
+            path: '/client',
+            builder: (_, __) => const ClientHomeScreen(),
+          ),
           GoRoute(
             path: '/search',
-            builder: (_, state) => SearchScreen(initialQuery: state.uri.queryParameters['q']),
+            builder: (_, state) => SearchScreen(
+              initialQuery: state.uri.queryParameters['q'],
+              openFiltersOnStart: state.uri.queryParameters['filters'] == '1',
+            ),
           ),
-          GoRoute(path: '/client/orders', builder: (_, __) => const OrdersListScreen(isProvider: false)),
-          GoRoute(path: '/messages', builder: (_, __) => const ChatsListScreen()),
-          GoRoute(path: '/profile', builder: (_, __) => const ProfileScreen(isProvider: false)),
+          GoRoute(
+            path: '/client/orders',
+            builder: (_, __) => const OrdersListScreen(isProvider: false),
+          ),
+          GoRoute(
+            path: '/messages',
+            builder: (_, __) => const ChatsListScreen(),
+          ),
+          GoRoute(
+            path: '/profile',
+            builder: (_, __) => const ProfileScreen(isProvider: false),
+          ),
         ],
       ),
 
@@ -65,26 +85,48 @@ final routerProvider = Provider<GoRouter>((ref) {
       ShellRoute(
         builder: (_, __, child) => ProviderShell(child: child),
         routes: [
-          GoRoute(path: '/provider', builder: (_, __) => const ProviderHomeScreen()),
-          GoRoute(path: '/provider/requests', builder: (_, __) => const SearchPlaceholderScreen()),
-          GoRoute(path: '/provider/orders', builder: (_, __) => const OrdersListScreen(isProvider: true)),
-          GoRoute(path: '/provider/messages', builder: (_, __) => const ChatsListScreen()),
-          GoRoute(path: '/provider/profile', builder: (_, __) => const ProfileScreen(isProvider: true)),
+          GoRoute(
+            path: '/provider',
+            builder: (_, __) => const ProviderHomeScreen(),
+          ),
+          GoRoute(
+            path: '/provider/requests',
+            builder: (_, __) => const SearchPlaceholderScreen(),
+          ),
+          GoRoute(
+            path: '/provider/orders',
+            builder: (_, __) => const OrdersListScreen(isProvider: true),
+          ),
+          GoRoute(
+            path: '/provider/messages',
+            builder: (_, __) => const ChatsListScreen(),
+          ),
+          GoRoute(
+            path: '/provider/profile',
+            builder: (_, __) => const ProfileScreen(isProvider: true),
+          ),
         ],
       ),
 
       // Shared routes (no shell)
       GoRoute(
         path: '/providers/:id',
-        builder: (_, state) => ProviderProfileScreen(providerId: state.pathParameters['id']!),
+        builder: (_, state) =>
+            ProviderProfileScreen(providerId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/client/orders/:id',
-        builder: (_, state) => OrderDetailScreen(orderId: state.pathParameters['id']!, isProvider: false),
+        builder: (_, state) => OrderDetailScreen(
+          orderId: state.pathParameters['id']!,
+          isProvider: false,
+        ),
       ),
       GoRoute(
         path: '/provider/orders/:id',
-        builder: (_, state) => OrderDetailScreen(orderId: state.pathParameters['id']!, isProvider: true),
+        builder: (_, state) => OrderDetailScreen(
+          orderId: state.pathParameters['id']!,
+          isProvider: true,
+        ),
       ),
       GoRoute(
         path: '/proposals/:id/negotiate',
@@ -107,30 +149,47 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(path: '/wallet', builder: (_, __) => const WalletScreen()),
-      GoRoute(path: '/notifications', builder: (_, __) => const NotificationsScreen()),
-      GoRoute(path: '/client/requests/new', builder: (_, __) => const CreateRequestScreen()),
+      GoRoute(
+        path: '/notifications',
+        builder: (_, __) => const NotificationsScreen(),
+      ),
+      GoRoute(
+        path: '/client/requests/new',
+        builder: (_, __) => const CreateRequestScreen(),
+      ),
       GoRoute(
         path: '/payment/:proposalId',
         builder: (_, state) => PaymentScreen(
           proposalId: state.pathParameters['proposalId']!,
-          valor: double.tryParse(state.uri.queryParameters['valor'] ?? '0') ?? 0,
-          titulo: Uri.decodeComponent(state.uri.queryParameters['titulo'] ?? 'Serviço'),
+          valor:
+              double.tryParse(state.uri.queryParameters['valor'] ?? '0') ?? 0,
+          titulo: Uri.decodeComponent(
+            state.uri.queryParameters['titulo'] ?? 'Serviço',
+          ),
         ),
       ),
       GoRoute(
         path: '/review/:ordemId',
         builder: (_, state) => ReviewScreen(
           ordemServicoId: state.pathParameters['ordemId']!,
-          prestadorNome: Uri.decodeComponent(state.uri.queryParameters['prestadorNome'] ?? 'Prestador'),
+          prestadorNome: Uri.decodeComponent(
+            state.uri.queryParameters['prestadorNome'] ?? 'Prestador',
+          ),
           prestadorFoto: state.uri.queryParameters['prestadorFoto'],
-          titulo: Uri.decodeComponent(state.uri.queryParameters['titulo'] ?? 'Serviço'),
+          titulo: Uri.decodeComponent(
+            state.uri.queryParameters['titulo'] ?? 'Serviço',
+          ),
           codigoOs: state.uri.queryParameters['codigoOs'] ?? '',
         ),
       ),
-      GoRoute(path: '/provider/schedule', builder: (_, __) => const sched.ScheduleScreen()),
+      GoRoute(
+        path: '/provider/schedule',
+        builder: (_, __) => const sched.ScheduleScreen(),
+      ),
       GoRoute(
         path: '/disputes/:id',
-        builder: (_, state) => DisputeDetailScreen(disputeId: state.pathParameters['id']!),
+        builder: (_, state) =>
+            DisputeDetailScreen(disputeId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/disputes',
@@ -142,16 +201,36 @@ final routerProvider = Provider<GoRouter>((ref) {
           ordemServicoId: state.pathParameters['osId']!,
           codigoOs: state.uri.queryParameters['codigoOs'] ?? '',
           valorOs: state.uri.queryParameters['valor'] ?? '0',
-          prestadorNome: Uri.decodeComponent(state.uri.queryParameters['prestadorNome'] ?? 'Prestador'),
+          prestadorNome: Uri.decodeComponent(
+            state.uri.queryParameters['prestadorNome'] ?? 'Prestador',
+          ),
           prestadorFoto: state.uri.queryParameters['prestadorFoto'],
         ),
       ),
-      GoRoute(path: '/profile/edit', builder: (_, __) => const EditProfileScreen()),
-      GoRoute(path: '/provider/professional-profile', builder: (_, __) => const ProfessionalProfileScreen()),
-      GoRoute(path: '/provider/professional-profile/onboarding', builder: (_, __) => const ProfessionalProfileScreen(isOnboarding: true)),
-      GoRoute(path: '/profile/addresses', builder: (_, __) => const AddressesScreen()),
-      GoRoute(path: '/profile/security', builder: (_, __) => const SecurityScreen()),
-      GoRoute(path: '/onboarding/kyc', builder: (_, __) => const KycPlaceholderScreen()),
+      GoRoute(
+        path: '/profile/edit',
+        builder: (_, __) => const EditProfileScreen(),
+      ),
+      GoRoute(
+        path: '/provider/professional-profile',
+        builder: (_, __) => const ProfessionalProfileScreen(),
+      ),
+      GoRoute(
+        path: '/provider/professional-profile/onboarding',
+        builder: (_, __) => const ProfessionalProfileScreen(isOnboarding: true),
+      ),
+      GoRoute(
+        path: '/profile/addresses',
+        builder: (_, __) => const AddressesScreen(),
+      ),
+      GoRoute(
+        path: '/profile/security',
+        builder: (_, __) => const SecurityScreen(),
+      ),
+      GoRoute(
+        path: '/onboarding/kyc',
+        builder: (_, __) => const KycPlaceholderScreen(),
+      ),
       GoRoute(
         path: '/payment-success',
         builder: (ctx, state) => SuccessScreen(
