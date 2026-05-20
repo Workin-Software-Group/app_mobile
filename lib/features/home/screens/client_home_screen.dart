@@ -154,29 +154,21 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                     // Avatar
                     GestureDetector(
                       onTap: () => context.push('/profile'),
-                      child: Container(
-                        width: 44,
-                        height: 44,
+                      child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: AppColors.primary,
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.primary.withValues(alpha: 0.4),
+                              color: AppColors.primary.withValues(alpha: 0.35),
                               blurRadius: 8,
                               offset: const Offset(0, 2),
                             ),
                           ],
                         ),
-                        child: Center(
-                          child: Text(
-                            _initials(user?.nome ?? 'U'),
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
+                        child: AppAvatar(
+                          name: user?.nome ?? 'Usuario',
+                          imageUrl: user?.fotoPerfil,
+                          radius: 22,
                         ),
                       ),
                     ),
@@ -223,14 +215,6 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
         ],
       ),
     );
-  }
-
-  String _initials(String nome) {
-    final parts = nome.trim().split(' ');
-    if (parts.length >= 2) {
-      return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
-    }
-    return nome.substring(0, nome.length.clamp(0, 2)).toUpperCase();
   }
 
   void _onSearchChanged() {

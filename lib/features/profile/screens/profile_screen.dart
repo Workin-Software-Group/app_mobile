@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/widgets/app_avatar.dart';
+import '../../auth/models/user_model.dart';
 import '../../auth/providers/auth_provider.dart';
+import 'addresses_screen.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   final bool isProvider;
@@ -18,12 +21,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
+    final addressesCount = ref
+        .watch(addressesProvider)
+        .maybeWhen(data: (addresses) => addresses.length, orElse: () => null);
     final topPad = MediaQuery.of(context).padding.top;
 
     if (user == null) {
       return const Scaffold(
         backgroundColor: Colors.white,
-        body: Center(child: CircularProgressIndicator(color: AppColors.primary)),
+        body: Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
       );
     }
 
@@ -31,7 +39,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       backgroundColor: Colors.white,
       body: RefreshIndicator(
         color: AppColors.primary,
-        onRefresh: () async => ref.invalidate(authProvider),
+        onRefresh: () async {
+          ref.invalidate(authProvider);
+          ref.invalidate(addressesProvider);
+        },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.only(bottom: 32),
@@ -47,7 +58,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   children: [
                     const Text(
                       'Minha conta',
-                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A)),
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF1A1A1A),
+                      ),
                     ),
                     const Spacer(),
                     GestureDetector(
@@ -59,7 +74,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           color: const Color(0xFFF5F5F5),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(Icons.notifications_outlined, size: 20, color: Color(0xFF1A1A1A)),
+                        child: const Icon(
+                          Icons.notifications_outlined,
+                          size: 20,
+                          color: Color(0xFF1A1A1A),
+                        ),
                       ),
                     ),
                   ],
@@ -69,7 +88,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               // ── User card (dark gradient) ─────────────────────────────
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _UserCard(user: user, isProvider: widget.isProvider),
+                child: _UserCard(
+                  user: user,
+                  isProvider: widget.isProvider,
+                  addressesCount: addressesCount,
+                ),
               ),
 
               const SizedBox(height: 24),
@@ -87,7 +110,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   _Item(
                     icon: Icons.location_on_outlined,
                     title: 'Meus endereços',
-                    subtitle: '3 cadastrados',
+                    subtitle: addressesCount == null
+                        ? 'Carregando...'
+                        : '$addressesCount cadastrado${addressesCount == 1 ? '' : 's'}',
                     onTap: () => context.push('/profile/addresses'),
                   ),
                   _Item(
@@ -107,14 +132,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   title: 'Atuação profissional',
                   trailing: GestureDetector(
                     onTap: () => context.push('/providers/${user.id}'),
-                    child: const Text('Ver perfil público', style: TextStyle(fontSize: 13, color: AppColors.primary, fontWeight: FontWeight.w600)),
+                    child: const Text(
+                      'Ver perfil público',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                   items: [
                     _Item(
                       icon: Icons.work_outline_rounded,
                       title: 'Perfil profissional',
                       subtitle: 'Bio, especialidades, área',
-                      onTap: () => context.push('/provider/professional-profile'),
+                      onTap: () =>
+                          context.push('/provider/professional-profile'),
                     ),
                     _Item(
                       icon: Icons.calendar_today_outlined,
@@ -157,13 +190,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       icon: Icons.star_outline_rounded,
                       title: 'Avaliações que enviei',
                       subtitle: '11 prestadores avaliados',
-                      onTap: () {},
+                      onTap: () => _showComingSoon('Avaliações'),
                     ),
                     _Item(
                       icon: Icons.credit_card_outlined,
                       title: 'Formas de pagamento',
                       subtitle: 'Cartão · final 4421 · PIX',
-                      onTap: () {},
+                      onTap: () => _showComingSoon('Formas de pagamento'),
                     ),
                   ],
                 ),
@@ -179,7 +212,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   children: [
                     const Padding(
                       padding: EdgeInsets.only(bottom: 8),
-                      child: Text('Preferências', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                      child: Text(
+                        'Preferências',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                     Container(
                       decoration: BoxDecoration(
@@ -200,14 +239,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           _NavItem(
                             icon: Icons.help_outline_rounded,
                             title: 'Central de ajuda',
-                            onTap: () {},
+                            onTap: () => _showComingSoon('Central de ajuda'),
                           ),
                           const Divider(height: 1, indent: 56),
                           _NavItem(
                             icon: Icons.info_outline_rounded,
                             title: 'Sobre o Workin',
-                            trailing: const Text('v1.0.0', style: TextStyle(fontSize: 12, color: AppColors.textTertiary)),
-                            onTap: () {},
+                            trailing: const Text(
+                              'v1.0.0',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textTertiary,
+                              ),
+                            ),
+                            onTap: () => _showComingSoon('Sobre o Workin'),
                           ),
                         ],
                       ),
@@ -229,23 +274,62 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
     );
   }
+
+  void _showComingSoon(String feature) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$feature em breve.'),
+        backgroundColor: AppColors.textPrimary,
+      ),
+    );
+  }
 }
 
 // ── User card ─────────────────────────────────────────────────────────────────
 class _UserCard extends StatelessWidget {
-  final dynamic user;
+  final UserModel user;
   final bool isProvider;
-  const _UserCard({required this.user, required this.isProvider});
+  final int? addressesCount;
 
-  String _initials(String nome) {
-    final parts = nome.trim().split(' ');
-    if (parts.length >= 2) return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
-    return nome.substring(0, nome.length.clamp(0, 2)).toUpperCase();
+  const _UserCard({
+    required this.user,
+    required this.isProvider,
+    required this.addressesCount,
+  });
+
+  int get _completion {
+    var score = 0;
+    if (user.nome.trim().isNotEmpty) score += 20;
+    if (user.email.trim().isNotEmpty) score += 20;
+    if ((user.telefone ?? '').trim().isNotEmpty) score += 20;
+    if ((user.fotoPerfil ?? '').trim().isNotEmpty) score += 20;
+
+    if (isProvider) {
+      if (user.isVerificado) score += 20;
+    } else {
+      if ((addressesCount ?? 0) > 0) score += 20;
+    }
+
+    return score.clamp(0, 100);
+  }
+
+  String get _nextRoute {
+    if ((user.telefone ?? '').trim().isEmpty ||
+        (user.fotoPerfil ?? '').trim().isEmpty) {
+      return '/profile/edit';
+    }
+    if (!isProvider && (addressesCount ?? 0) == 0) {
+      return '/profile/addresses';
+    }
+    if (isProvider && !user.isVerificado) {
+      return '/onboarding/kyc';
+    }
+    return '/profile/edit';
   }
 
   @override
   Widget build(BuildContext context) {
-    final completion = user.isVerificado ? 90 : 80;
+    final completion = _completion;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -266,13 +350,10 @@ class _UserCard extends StatelessWidget {
               // Avatar with + button
               Stack(
                 children: [
-                  CircleAvatar(
+                  AppAvatar(
+                    name: user.nome,
+                    imageUrl: user.fotoPerfil,
                     radius: 30,
-                    backgroundColor: AppColors.primary,
-                    backgroundImage: user.fotoPerfil != null ? NetworkImage(user.fotoPerfil!) : null,
-                    child: user.fotoPerfil == null
-                        ? Text(_initials(user.nome), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white))
-                        : null,
                   ),
                   Positioned(
                     right: 0,
@@ -285,9 +366,16 @@ class _UserCard extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: AppColors.primary,
                           shape: BoxShape.circle,
-                          border: Border.all(color: const Color(0xFF1C0B2E), width: 2),
+                          border: Border.all(
+                            color: const Color(0xFF1C0B2E),
+                            width: 2,
+                          ),
                         ),
-                        child: const Icon(Icons.add_rounded, size: 13, color: Colors.white),
+                        child: const Icon(
+                          Icons.add_rounded,
+                          size: 13,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
@@ -302,28 +390,43 @@ class _UserCard extends StatelessWidget {
                   children: [
                     Text(
                       user.nome,
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
                     Text(
                       user.email,
-                      style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.65)),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.white.withValues(alpha: 0.65),
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 8),
                     // Role badge
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.primary,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
                         isProvider ? 'PRESTADOR' : 'CLIENTE',
-                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.5),
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: 0.5,
+                        ),
                       ),
                     ),
                   ],
@@ -342,7 +445,12 @@ class _UserCard extends StatelessWidget {
                   children: [
                     Text(
                       'PERFIL · $completion% COMPLETO',
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white.withValues(alpha: 0.65), letterSpacing: 0.4),
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white.withValues(alpha: 0.65),
+                        letterSpacing: 0.4,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     ClipRRect(
@@ -351,7 +459,9 @@ class _UserCard extends StatelessWidget {
                         value: completion / 100,
                         minHeight: 5,
                         backgroundColor: Colors.white.withValues(alpha: 0.15),
-                        valueColor: const AlwaysStoppedAnimation<Color>(AppColors.primary),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          AppColors.primary,
+                        ),
                       ),
                     ),
                   ],
@@ -359,14 +469,24 @@ class _UserCard extends StatelessWidget {
               ),
               const SizedBox(width: 14),
               GestureDetector(
-                onTap: () => context.push('/profile/edit'),
+                onTap: () => context.push(_nextRoute),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 7,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.primary,
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Text('Completar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+                  child: const Text(
+                    'Completar',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -393,7 +513,13 @@ class _Section extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               if (trailing != null) ...[const Spacer(), trailing!],
             ],
           ),
@@ -434,7 +560,13 @@ class _Item {
   final String subtitle;
   final Widget? badge;
   final VoidCallback onTap;
-  const _Item({required this.icon, required this.title, required this.subtitle, this.badge, required this.onTap});
+  const _Item({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.badge,
+    required this.onTap,
+  });
 }
 
 // ── Menu row ──────────────────────────────────────────────────────────────────
@@ -485,13 +617,32 @@ class _MenuRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF1A1A1A))),
-                  Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF1A1A1A),
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
                 ],
               ),
             ),
-            if (badge != null) badge!
-            else const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.textTertiary),
+            if (badge != null)
+              badge!
+            else
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: AppColors.textTertiary,
+              ),
           ],
         ),
       ),
@@ -507,7 +658,13 @@ class _ToggleItem extends StatelessWidget {
   final bool value;
   final ValueChanged<bool> onChanged;
 
-  const _ToggleItem({required this.icon, required this.title, required this.subtitle, required this.value, required this.onChanged});
+  const _ToggleItem({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -518,7 +675,10 @@ class _ToggleItem extends StatelessWidget {
           Container(
             width: 36,
             height: 36,
-            decoration: BoxDecoration(color: const Color(0xFFF5F5F5), borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF5F5F5),
+              borderRadius: BorderRadius.circular(10),
+            ),
             child: Icon(icon, size: 18, color: AppColors.textSecondary),
           ),
           const SizedBox(width: 14),
@@ -526,8 +686,20 @@ class _ToggleItem extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
               ],
             ),
           ),
@@ -553,7 +725,12 @@ class _NavItem extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback onTap;
 
-  const _NavItem({required this.icon, required this.title, this.trailing, required this.onTap});
+  const _NavItem({
+    required this.icon,
+    required this.title,
+    this.trailing,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -566,12 +743,28 @@ class _NavItem extends StatelessWidget {
             Container(
               width: 36,
               height: 36,
-              decoration: BoxDecoration(color: const Color(0xFFF5F5F5), borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5F5F5),
+                borderRadius: BorderRadius.circular(10),
+              ),
               child: Icon(icon, size: 18, color: AppColors.textSecondary),
             ),
             const SizedBox(width: 14),
-            Expanded(child: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
-            trailing ?? const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.textTertiary),
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            trailing ??
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: AppColors.textTertiary,
+                ),
           ],
         ),
       ),
@@ -596,14 +789,21 @@ class _KycBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(
-            verified ? Icons.check_circle_rounded : Icons.hourglass_empty_rounded,
+            verified
+                ? Icons.check_circle_rounded
+                : Icons.hourglass_empty_rounded,
             size: 11,
             color: verified ? AppColors.success : AppColors.warning,
           ),
           const SizedBox(width: 3),
           Text(
             verified ? 'APROVADO' : 'PENDENTE',
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: verified ? AppColors.success : AppColors.warning, letterSpacing: 0.3),
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: verified ? AppColors.success : AppColors.warning,
+              letterSpacing: 0.3,
+            ),
           ),
         ],
       ),
@@ -620,14 +820,28 @@ class _LogoutButton extends ConsumerWidget {
         final ok = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            title: const Text('Sair da conta', style: TextStyle(fontWeight: FontWeight.w700)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            title: const Text(
+              'Sair da conta',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
             content: const Text('Tem certeza que deseja sair?'),
             actions: [
-              TextButton(onPressed: () => ctx.pop(false), child: const Text('Cancelar')),
+              TextButton(
+                onPressed: () => ctx.pop(false),
+                child: const Text('Cancelar'),
+              ),
               ElevatedButton(
                 onPressed: () => ctx.pop(true),
-                style: ElevatedButton.styleFrom(backgroundColor: AppColors.error, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.error,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
                 child: const Text('Sair'),
               ),
             ],
@@ -650,7 +864,14 @@ class _LogoutButton extends ConsumerWidget {
           children: [
             Icon(Icons.logout_rounded, size: 18, color: AppColors.error),
             const SizedBox(width: 8),
-            Text('Sair da conta', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.error)),
+            Text(
+              'Sair da conta',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: AppColors.error,
+              ),
+            ),
           ],
         ),
       ),
