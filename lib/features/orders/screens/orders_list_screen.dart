@@ -10,13 +10,21 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
 import '../models/order_model.dart';
 
-final ordersProvider = FutureProvider.family<List<OrderModel>, String>((ref, status) async {
-  final params = status.isNotEmpty ? {'status': status} : <String, dynamic>{};
-  final res = await ApiClient.dio.get('/orders', queryParameters: params);
-  final data = res.data['data'] ?? res.data;
-  final list = data['orders'] ?? data;
-  return (list as List<dynamic>).map((e) => OrderModel.fromJson(e as Map<String, dynamic>)).toList();
-});
+final ordersProvider =
+    FutureProvider.family<List<OrderModel>, ({bool isProvider, String status})>(
+      (ref, filter) async {
+        final params = <String, dynamic>{
+          'role': filter.isProvider ? 'provider' : 'client',
+          if (filter.status.isNotEmpty) 'status': filter.status,
+        };
+        final res = await ApiClient.dio.get('/orders', queryParameters: params);
+        final data = res.data['data'] ?? res.data;
+        final list = data is Map ? data['orders'] ?? data['data'] ?? [] : data;
+        return (list as List<dynamic>)
+            .map((e) => OrderModel.fromJson(e as Map<String, dynamic>))
+            .toList();
+      },
+    );
 
 class OrdersListScreen extends ConsumerStatefulWidget {
   final bool isProvider;
@@ -27,10 +35,14 @@ class OrdersListScreen extends ConsumerStatefulWidget {
   ConsumerState<OrdersListScreen> createState() => _OrdersListScreenState();
 }
 
-class _OrdersListScreenState extends ConsumerState<OrdersListScreen> with SingleTickerProviderStateMixin {
+class _OrdersListScreenState extends ConsumerState<OrdersListScreen>
+    with SingleTickerProviderStateMixin {
   late TabController _tab;
   final tabs = [
-    ('Ativos', 'AGENDADO,EM_ANDAMENTO'),
+    (
+      'Ativos',
+      'AGUARDANDO_PAGAMENTO,AGENDADO,EM_ANDAMENTO,CONCLUIDO,EM_DISPUTA',
+    ),
     ('Concluídos', 'FINALIZADO'),
     ('Cancelados', 'CANCELADO'),
   ];
@@ -61,7 +73,10 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> with Single
                   child: GestureDetector(
                     onTap: () => context.push('/client/requests/new'),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.primary,
                         borderRadius: BorderRadius.circular(20),
@@ -69,9 +84,20 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> with Single
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.add_rounded, size: 16, color: AppColors.dark),
+                          Icon(
+                            Icons.add_rounded,
+                            size: 16,
+                            color: AppColors.dark,
+                          ),
                           SizedBox(width: 4),
-                          Text('Nova', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.dark)),
+                          Text(
+                            'Nova',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.dark,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -91,19 +117,21 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> with Single
       body: TabBarView(
         controller: _tab,
         children: tabs.map((t) {
-          final asyncOrders = ref.watch(ordersProvider(t.$2));
+          final filter = (isProvider: widget.isProvider, status: t.$2);
+          final asyncOrders = ref.watch(ordersProvider(filter));
           return asyncOrders.when(
             loading: () => ListView.separated(
               padding: const EdgeInsets.all(16),
               itemCount: 4,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (_, __) => const OrderCardSkeleton(),
+              separatorBuilder: (context, index) => const SizedBox(height: 10),
+              itemBuilder: (context, index) => const OrderCardSkeleton(),
             ),
             error: (e, _) => Center(
               child: ErrorState(
-                subtitle: 'Não conseguimos carregar suas ordens de serviço. Verifique sua conexão.',
-                errorCode: 'NETWORK_TIMEOUT_408',
-                onRetry: () => ref.invalidate(ordersProvider(t.$2)),
+                subtitle:
+                    'Não conseguimos carregar suas ordens de serviço. Verifique sua conexão.',
+                errorCode: _errorCode(e),
+                onRetry: () => ref.invalidate(ordersProvider(filter)),
                 onSupport: () {},
               ),
             ),
@@ -118,18 +146,26 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> with Single
                       : 'Nenhuma OS ${t.$1.toLowerCase()} no momento.',
                   buttonLabel: isAtivos ? 'Buscar prestadores' : null,
                   onButton: isAtivos ? () => context.push('/search') : null,
-                  linkLabel: isAtivos ? 'publicar uma solicitação aberta' : null,
-                  onLink: isAtivos ? () => context.push('/client/requests/new') : null,
+                  linkLabel: isAtivos
+                      ? 'publicar uma solicitação aberta'
+                      : null,
+                  onLink: isAtivos
+                      ? () => context.push('/client/requests/new')
+                      : null,
                 );
               }
               return RefreshIndicator(
                 color: AppColors.primary,
-                onRefresh: () => ref.refresh(ordersProvider(t.$2).future),
+                onRefresh: () => ref.refresh(ordersProvider(filter).future),
                 child: ListView.separated(
                   padding: const EdgeInsets.all(16),
                   itemCount: orders.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (_, i) => _OrderCard(order: orders[i], isProvider: widget.isProvider),
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: 10),
+                  itemBuilder: (_, i) => _OrderCard(
+                    order: orders[i],
+                    isProvider: widget.isProvider,
+                  ),
                 ),
               );
             },
@@ -137,6 +173,16 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> with Single
         }).toList(),
       ),
     );
+  }
+
+  String _errorCode(Object e) {
+    final s = e.toString().toUpperCase();
+    if (s.contains('TIMEOUT')) return 'NETWORK_TIMEOUT_408';
+    if (s.contains('401')) return 'UNAUTHORIZED_401';
+    if (s.contains('403')) return 'FORBIDDEN_403';
+    if (s.contains('404')) return 'NOT_FOUND_404';
+    if (s.contains('CONNECTION')) return 'CONNECTION_REFUSED_503';
+    return 'ORDERS_LOAD_ERROR';
   }
 }
 
@@ -148,7 +194,9 @@ class _OrderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final route = isProvider ? '/provider/orders/${order.id}' : '/client/orders/${order.id}';
+    final route = isProvider
+        ? '/provider/orders/${order.id}'
+        : '/client/orders/${order.id}';
     return Material(
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(16),
@@ -166,7 +214,14 @@ class _OrderCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Text(order.codigoOs, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w500)),
+                  Text(
+                    order.codigoOs,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
                   const Spacer(),
                   StatusChip(status: order.status),
                 ],
@@ -174,23 +229,38 @@ class _OrderCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 order.servicoTitulo ?? 'Serviço',
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 4),
               Row(
                 children: [
-                  const Icon(Icons.person_outline_rounded, size: 14, color: AppColors.textTertiary),
+                  const Icon(
+                    Icons.person_outline_rounded,
+                    size: 14,
+                    color: AppColors.textTertiary,
+                  ),
                   const SizedBox(width: 4),
                   Text(
-                    isProvider ? (order.clienteNome ?? 'Cliente') : (order.prestadorNome ?? 'Prestador'),
-                    style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                    isProvider
+                        ? (order.clienteNome ?? 'Cliente')
+                        : (order.prestadorNome ?? 'Prestador'),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                   const Spacer(),
                   Text(
                     AppFormatters.currency(order.valorFinal),
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ),
@@ -198,11 +268,18 @@ class _OrderCard extends StatelessWidget {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    const Icon(Icons.schedule_rounded, size: 14, color: AppColors.textTertiary),
+                    const Icon(
+                      Icons.schedule_rounded,
+                      size: 14,
+                      color: AppColors.textTertiary,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       AppFormatters.dateTime(order.dataAgendada!),
-                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ],
                 ),
