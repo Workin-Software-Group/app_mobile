@@ -33,6 +33,25 @@ class SessionModel {
   );
 }
 
+class SecurityHistoryModel {
+  final String label;
+  final String time;
+  final bool isAlert;
+
+  const SecurityHistoryModel({
+    required this.label,
+    required this.time,
+    required this.isAlert,
+  });
+
+  factory SecurityHistoryModel.fromJson(Map<String, dynamic> j) =>
+      SecurityHistoryModel(
+        label: j['label'] ?? 'Evento de seguranca',
+        time: j['time'] ?? '',
+        isAlert: j['is_alert'] ?? false,
+      );
+}
+
 // ── Providers ─────────────────────────────────────────────────────────────────
 final securityScoreProvider = FutureProvider<double>((ref) async {
   try {
@@ -49,12 +68,31 @@ final sessionsProvider = FutureProvider<List<SessionModel>>((ref) async {
     final res = await ApiClient.dio.get('/users/me/sessions');
     final data = res.data['data'] ?? res.data;
     final list = data['sessions'] ?? data;
-    return (list as List).map((e) => SessionModel.fromJson(e as Map<String, dynamic>)).toList();
+    return (list as List)
+        .map((e) => SessionModel.fromJson(e as Map<String, dynamic>))
+        .toList();
   } catch (_) {
     return [
-      const SessionModel(id: '1', device: 'Este dispositivo', location: 'Sua localização', timeAgo: 'Agora', isCurrent: true, deviceType: 'phone'),
+      const SessionModel(
+        id: '1',
+        device: 'Este dispositivo',
+        location: 'Sua localização',
+        timeAgo: 'Agora',
+        isCurrent: true,
+        deviceType: 'phone',
+      ),
     ];
   }
+});
+
+final securityHistoryProvider = FutureProvider<List<SecurityHistoryModel>>((
+  ref,
+) async {
+  final res = await ApiClient.dio.get('/users/me/security-history');
+  final data = res.data['data'] ?? res.data;
+  return (data as List)
+      .map((e) => SecurityHistoryModel.fromJson(e as Map<String, dynamic>))
+      .toList();
 });
 
 // ── Screen ────────────────────────────────────────────────────────────────────
@@ -66,8 +104,8 @@ class SecurityScreen extends ConsumerStatefulWidget {
 }
 
 class _SecurityScreenState extends ConsumerState<SecurityScreen> {
-  bool _twoFactor = false;
-  bool _biometrics = true;
+  final bool _twoFactor = false;
+  final bool _biometrics = true;
 
   // ── Change password ───────────────────────────────────────────────────────
   void _changePassword() {
@@ -79,19 +117,40 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
     );
   }
 
+  void _showUnavailable(String feature) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('$feature ainda nao esta disponivel no backend.'),
+        backgroundColor: AppColors.textPrimary,
+      ),
+    );
+  }
+
   // ── Revoke session ────────────────────────────────────────────────────────
   Future<void> _revokeSession(SessionModel session) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Encerrar sessão?', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+        title: const Text(
+          'Encerrar sessão?',
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+        ),
         content: Text('Dispositivo: ${session.device}'),
         actions: [
-          TextButton(onPressed: () => ctx.pop(false), child: const Text('Cancelar')),
+          TextButton(
+            onPressed: () => ctx.pop(false),
+            child: const Text('Cancelar'),
+          ),
           ElevatedButton(
             onPressed: () => ctx.pop(true),
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
             child: const Text('Encerrar'),
           ),
         ],
@@ -110,13 +169,27 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Encerrar todas as sessões?', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-        content: const Text('Você será deslogado em todos os dispositivos, exceto neste.'),
+        title: const Text(
+          'Encerrar todas as sessões?',
+          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+        ),
+        content: const Text(
+          'Você será deslogado em todos os dispositivos, exceto neste.',
+        ),
         actions: [
-          TextButton(onPressed: () => ctx.pop(false), child: const Text('Cancelar')),
+          TextButton(
+            onPressed: () => ctx.pop(false),
+            child: const Text('Cancelar'),
+          ),
           ElevatedButton(
             onPressed: () => ctx.pop(true),
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
             child: const Text('Encerrar todas'),
           ),
         ],
@@ -142,18 +215,28 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
         leading: BackButton(onPressed: () => context.pop()),
         title: const Column(
           children: [
-            Text('Segurança', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            Text('Conta protegida', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+            Text(
+              'Segurança',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            Text(
+              'Conta protegida',
+              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            ),
           ],
         ),
         centerTitle: true,
-        bottom: const PreferredSize(preferredSize: Size.fromHeight(1), child: Divider(height: 1)),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
       ),
       body: RefreshIndicator(
         color: AppColors.primary,
         onRefresh: () async {
           ref.invalidate(securityScoreProvider);
           ref.invalidate(sessionsProvider);
+          ref.invalidate(securityHistoryProvider);
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -163,7 +246,12 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
             children: [
               // ── Security score ────────────────────────────────────────
               scoreAsync.when(
-                loading: () => const SizedBox(height: 140, child: Center(child: CircularProgressIndicator(color: AppColors.primary))),
+                loading: () => const SizedBox(
+                  height: 140,
+                  child: Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
+                  ),
+                ),
                 error: (_, _) => const SizedBox(),
                 data: (score) => _ScoreCard(score: score),
               ),
@@ -194,7 +282,8 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                       title: 'Verificação em 2 etapas',
                       subtitle: 'Receba código via SMS a cada login',
                       value: _twoFactor,
-                      onChanged: (v) => setState(() => _twoFactor = v),
+                      onChanged: (_) =>
+                          _showUnavailable('Verificacao em 2 etapas'),
                     ),
                     const Divider(height: 1, indent: 56),
                     _SecToggleItem(
@@ -202,7 +291,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                       title: 'Login com biometria',
                       subtitle: 'Digital ou Face ID',
                       value: _biometrics,
-                      onChanged: (v) => setState(() => _biometrics = v),
+                      onChanged: (_) => _showUnavailable('Login com biometria'),
                     ),
                   ],
                 ),
@@ -211,7 +300,15 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
 
               // ── Sessions ──────────────────────────────────────────────
               sessionsAsync.when(
-                loading: () => const SizedBox(height: 80, child: Center(child: CircularProgressIndicator(color: AppColors.primary, strokeWidth: 2))),
+                loading: () => const SizedBox(
+                  height: 80,
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      color: AppColors.primary,
+                      strokeWidth: 2,
+                    ),
+                  ),
+                ),
                 error: (_, _) => const SizedBox(),
                 data: (sessions) => Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -223,7 +320,14 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                         if (sessions.length > 1)
                           GestureDetector(
                             onTap: _revokeAll,
-                            child: const Text('Encerrar todas', style: TextStyle(fontSize: 12, color: AppColors.error, fontWeight: FontWeight.w600)),
+                            child: const Text(
+                              'Encerrar todas',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.error,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
                       ],
                     ),
@@ -236,9 +340,14 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                       ),
                       child: Column(
                         children: List.generate(sessions.length * 2 - 1, (i) {
-                          if (i.isOdd) return const Divider(height: 1, indent: 16);
+                          if (i.isOdd) {
+                            return const Divider(height: 1, indent: 16);
+                          }
                           final s = sessions[i ~/ 2];
-                          return _SessionItem(session: s, onRevoke: () => _revokeSession(s));
+                          return _SessionItem(
+                            session: s,
+                            onRevoke: () => _revokeSession(s),
+                          );
                         }),
                       ),
                     ),
@@ -258,11 +367,23 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                 ),
                 child: Column(
                   children: const [
-                    _HistoryItem(label: 'Login bem-sucedido · iPhone', time: 'hoje · 08:14', isAlert: false),
+                    _HistoryItem(
+                      label: 'Login bem-sucedido · iPhone',
+                      time: 'hoje · 08:14',
+                      isAlert: false,
+                    ),
                     Divider(height: 1, indent: 16),
-                    _HistoryItem(label: 'Senha alterada', time: '09 mar', isAlert: false),
+                    _HistoryItem(
+                      label: 'Senha alterada',
+                      time: '09 mar',
+                      isAlert: false,
+                    ),
                     Divider(height: 1, indent: 16),
-                    _HistoryItem(label: '2 tentativas inválidas', time: '02 mar', isAlert: true),
+                    _HistoryItem(
+                      label: '2 tentativas inválidas',
+                      time: '02 mar',
+                      isAlert: true,
+                    ),
                   ],
                 ),
               ),
@@ -309,9 +430,19 @@ class _ScoreCard extends StatelessWidget {
                   children: [
                     Text(
                       score.toStringAsFixed(1),
-                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: _color),
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: _color,
+                      ),
                     ),
-                    Text('/10', style: TextStyle(fontSize: 11, color: _color.withValues(alpha: 0.7))),
+                    Text(
+                      '/10',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: _color.withValues(alpha: 0.7),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -322,26 +453,57 @@ class _ScoreCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('SCORE DE SEGURANÇA', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.textSecondary, letterSpacing: 0.7)),
+                const Text(
+                  'SCORE DE SEGURANÇA',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textSecondary,
+                    letterSpacing: 0.7,
+                  ),
+                ),
                 const SizedBox(height: 6),
                 Text(
-                  score >= 8 ? 'Conta bem protegida!' : score >= 6 ? 'Segurança razoável' : 'Atenção necessária',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  score >= 8
+                      ? 'Conta bem protegida!'
+                      : score >= 6
+                      ? 'Segurança razoável'
+                      : 'Atenção necessária',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 // Mini progress bars
-                ...[ ('Senha forte', score >= 7), ('2FA ativo', false), ('Biometria', true) ].map(
+                ...[
+                  ('Senha forte', score >= 7),
+                  ('2FA ativo', false),
+                  ('Biometria', true),
+                ].map(
                   (item) => Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Row(
                       children: [
                         Icon(
-                          item.$2 ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                          item.$2
+                              ? Icons.check_circle_rounded
+                              : Icons.radio_button_unchecked_rounded,
                           size: 13,
-                          color: item.$2 ? AppColors.success : AppColors.textTertiary,
+                          color: item.$2
+                              ? AppColors.success
+                              : AppColors.textTertiary,
                         ),
                         const SizedBox(width: 5),
-                        Text(item.$1, style: TextStyle(fontSize: 11, color: item.$2 ? AppColors.textPrimary : AppColors.textTertiary)),
+                        Text(
+                          item.$1,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: item.$2
+                                ? AppColors.textPrimary
+                                : AppColors.textTertiary,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -364,14 +526,29 @@ class _ScoreRingPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width / 2 - 6;
-    final bgPaint = Paint()..color = AppColors.border..strokeWidth = 8..style = PaintingStyle.stroke..strokeCap = StrokeCap.round;
-    final fgPaint = Paint()..color = color..strokeWidth = 8..style = PaintingStyle.stroke..strokeCap = StrokeCap.round;
+    final bgPaint = Paint()
+      ..color = AppColors.border
+      ..strokeWidth = 8
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    final fgPaint = Paint()
+      ..color = color
+      ..strokeWidth = 8
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
     canvas.drawCircle(center, radius, bgPaint);
-    canvas.drawArc(Rect.fromCircle(center: center, radius: radius), -math.pi / 2, (score / 10) * 2 * math.pi, false, fgPaint);
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      -math.pi / 2,
+      (score / 10) * 2 * math.pi,
+      false,
+      fgPaint,
+    );
   }
 
   @override
-  bool shouldRepaint(_ScoreRingPainter old) => old.score != score || old.color != color;
+  bool shouldRepaint(_ScoreRingPainter old) =>
+      old.score != score || old.color != color;
 }
 
 // ── Session item ──────────────────────────────────────────────────────────────
@@ -382,10 +559,14 @@ class _SessionItem extends StatelessWidget {
 
   IconData get _icon {
     switch (session.deviceType) {
-      case 'phone': return Icons.smartphone_rounded;
-      case 'tablet': return Icons.tablet_rounded;
-      case 'desktop': return Icons.computer_rounded;
-      default: return Icons.public_rounded;
+      case 'phone':
+        return Icons.smartphone_rounded;
+      case 'tablet':
+        return Icons.tablet_rounded;
+      case 'desktop':
+        return Icons.computer_rounded;
+      default:
+        return Icons.public_rounded;
     }
   }
 
@@ -399,10 +580,18 @@ class _SessionItem extends StatelessWidget {
             width: 38,
             height: 38,
             decoration: BoxDecoration(
-              color: session.isCurrent ? AppColors.primaryLight : AppColors.background,
+              color: session.isCurrent
+                  ? AppColors.primaryLight
+                  : AppColors.background,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(_icon, size: 18, color: session.isCurrent ? AppColors.primary : AppColors.textSecondary),
+            child: Icon(
+              _icon,
+              size: 18,
+              color: session.isCurrent
+                  ? AppColors.primary
+                  : AppColors.textSecondary,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -411,18 +600,43 @@ class _SessionItem extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(session.device, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    Text(
+                      session.device,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     if (session.isCurrent) ...[
                       const SizedBox(width: 6),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(color: AppColors.success, borderRadius: BorderRadius.circular(5)),
-                        child: const Text('ATUAL', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white)),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.success,
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                        child: const Text(
+                          'ATUAL',
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
                     ],
                   ],
                 ),
-                Text('${session.location} · ${session.timeAgo}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                Text(
+                  '${session.location} · ${session.timeAgo}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
               ],
             ),
           ),
@@ -430,13 +644,25 @@ class _SessionItem extends StatelessWidget {
             GestureDetector(
               onTap: onRevoke,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.errorLight,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+                  border: Border.all(
+                    color: AppColors.error.withValues(alpha: 0.3),
+                  ),
                 ),
-                child: const Text('Sair', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.error)),
+                child: const Text(
+                  'Sair',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.error,
+                  ),
+                ),
               ),
             ),
         ],
@@ -450,7 +676,11 @@ class _HistoryItem extends StatelessWidget {
   final String label;
   final String time;
   final bool isAlert;
-  const _HistoryItem({required this.label, required this.time, required this.isAlert});
+  const _HistoryItem({
+    required this.label,
+    required this.time,
+    required this.isAlert,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -468,9 +698,19 @@ class _HistoryItem extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(label, style: TextStyle(fontSize: 13, color: isAlert ? AppColors.error : AppColors.textPrimary, fontWeight: isAlert ? FontWeight.w600 : FontWeight.normal)),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                color: isAlert ? AppColors.error : AppColors.textPrimary,
+                fontWeight: isAlert ? FontWeight.w600 : FontWeight.normal,
+              ),
+            ),
           ),
-          Text(time, style: const TextStyle(fontSize: 11, color: AppColors.textTertiary)),
+          Text(
+            time,
+            style: const TextStyle(fontSize: 11, color: AppColors.textTertiary),
+          ),
         ],
       ),
     );
@@ -484,7 +724,15 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(text, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textTertiary, letterSpacing: 0.8));
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        color: AppColors.textTertiary,
+        letterSpacing: 0.8,
+      ),
+    );
   }
 }
 
@@ -495,7 +743,14 @@ class _SecMenuItem extends StatelessWidget {
   final VoidCallback onTap;
   final bool isFirst;
   final bool isLast;
-  const _SecMenuItem({required this.icon, required this.title, required this.subtitle, required this.onTap, required this.isFirst, required this.isLast});
+  const _SecMenuItem({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    required this.isFirst,
+    required this.isLast,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -511,18 +766,42 @@ class _SecMenuItem extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
         child: Row(
           children: [
-            Container(width: 36, height: 36, decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(10)), child: Icon(icon, size: 18, color: AppColors.textSecondary)),
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, size: 18, color: AppColors.textSecondary),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                  Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.textTertiary),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: AppColors.textTertiary,
+            ),
           ],
         ),
       ),
@@ -536,7 +815,13 @@ class _SecToggleItem extends StatelessWidget {
   final String subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
-  const _SecToggleItem({required this.icon, required this.title, required this.subtitle, required this.value, required this.onChanged});
+  const _SecToggleItem({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -544,18 +829,42 @@ class _SecToggleItem extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
-          Container(width: 36, height: 36, decoration: BoxDecoration(color: AppColors.background, borderRadius: BorderRadius.circular(10)), child: Icon(icon, size: 18, color: AppColors.textSecondary)),
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 18, color: AppColors.textSecondary),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
               ],
             ),
           ),
-          Switch(value: value, onChanged: onChanged, activeTrackColor: AppColors.primary),
+          Switch(
+            value: value,
+            onChanged: onChanged,
+            activeTrackColor: AppColors.primary,
+          ),
         ],
       ),
     );
@@ -585,26 +894,68 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
   }
 
   Future<void> _save() async {
+    if (_atualCtrl.text.trim().isEmpty ||
+        _novaCtrl.text.trim().isEmpty ||
+        _confirmCtrl.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Preencha todos os campos'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
     if (_novaCtrl.text != _confirmCtrl.text) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('As senhas não coincidem'), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('As senhas nao coincidem'),
+          backgroundColor: AppColors.error,
+        ),
+      );
       return;
     }
     if (_novaCtrl.text.length < 8) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Mínimo 8 caracteres'), backgroundColor: AppColors.error));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Minimo 8 caracteres'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+    if (_atualCtrl.text == _novaCtrl.text) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('A nova senha precisa ser diferente da atual'),
+          backgroundColor: AppColors.error,
+        ),
+      );
       return;
     }
     setState(() => _loading = true);
     try {
-      await ApiClient.dio.post('/auth/change-password', data: {
-        'senha_atual': _atualCtrl.text,
-        'nova_senha': _novaCtrl.text,
-      });
+      await ApiClient.dio.patch(
+        '/users/me/password',
+        data: {'senha_atual': _atualCtrl.text, 'nova_senha': _novaCtrl.text},
+      );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Senha alterada com sucesso!'), backgroundColor: AppColors.success));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Senha alterada com sucesso!'),
+            backgroundColor: AppColors.success,
+          ),
+        );
         Navigator.of(context).pop();
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString()),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -613,7 +964,9 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: Container(
         decoration: const BoxDecoration(
           color: AppColors.surface,
@@ -623,21 +976,49 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2))),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.border,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
             const SizedBox(height: 16),
             Row(
               children: [
-                const Text('Alterar senha', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                const Text(
+                  'Alterar senha',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                ),
                 const Spacer(),
-                IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.of(context).pop()),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
               ],
             ),
             const SizedBox(height: 20),
-            _PassField(ctrl: _atualCtrl, label: 'SENHA ATUAL', show: _showAtual, onToggle: () => setState(() => _showAtual = !_showAtual)),
+            _PassField(
+              ctrl: _atualCtrl,
+              label: 'SENHA ATUAL',
+              show: _showAtual,
+              onToggle: () => setState(() => _showAtual = !_showAtual),
+            ),
             const SizedBox(height: 14),
-            _PassField(ctrl: _novaCtrl, label: 'NOVA SENHA', show: _showNova, onToggle: () => setState(() => _showNova = !_showNova)),
+            _PassField(
+              ctrl: _novaCtrl,
+              label: 'NOVA SENHA',
+              show: _showNova,
+              onToggle: () => setState(() => _showNova = !_showNova),
+            ),
             const SizedBox(height: 14),
-            _PassField(ctrl: _confirmCtrl, label: 'CONFIRMAR NOVA SENHA', show: _showNova, onToggle: null),
+            _PassField(
+              ctrl: _confirmCtrl,
+              label: 'CONFIRMAR NOVA SENHA',
+              show: _showNova,
+              onToggle: null,
+            ),
             const SizedBox(height: 20),
             SizedBox(
               width: double.infinity,
@@ -647,12 +1028,27 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 15),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                   elevation: 0,
                 ),
                 child: _loading
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                    : const Text('Salvar nova senha', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text(
+                        'Salvar nova senha',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
+                      ),
               ),
             ),
           ],
@@ -667,30 +1063,68 @@ class _PassField extends StatelessWidget {
   final String label;
   final bool show;
   final VoidCallback? onToggle;
-  const _PassField({required this.ctrl, required this.label, required this.show, this.onToggle});
+  const _PassField({
+    required this.ctrl,
+    required this.label,
+    required this.show,
+    this.onToggle,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.textSecondary, letterSpacing: 0.7)),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textSecondary,
+            letterSpacing: 0.7,
+          ),
+        ),
         const SizedBox(height: 6),
         TextField(
           controller: ctrl,
           obscureText: !show,
           decoration: InputDecoration(
             hintText: '••••••••',
-            prefixIcon: const Icon(Icons.lock_outline_rounded, size: 18, color: AppColors.textTertiary),
+            prefixIcon: const Icon(
+              Icons.lock_outline_rounded,
+              size: 18,
+              color: AppColors.textTertiary,
+            ),
             suffixIcon: onToggle != null
-                ? IconButton(icon: Icon(show ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 18, color: AppColors.textTertiary), onPressed: onToggle)
+                ? IconButton(
+                    icon: Icon(
+                      show
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                      size: 18,
+                      color: AppColors.textTertiary,
+                    ),
+                    onPressed: onToggle,
+                  )
                 : null,
             filled: true,
             fillColor: AppColors.background,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.border)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.border)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.primary, width: 2)),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 14,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: AppColors.border),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: AppColors.primary, width: 2),
+            ),
           ),
         ),
       ],

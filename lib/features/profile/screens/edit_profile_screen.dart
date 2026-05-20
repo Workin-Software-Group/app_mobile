@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/widgets/app_avatar.dart';
@@ -19,6 +23,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   late TextEditingController _telefoneCtrl;
   bool _loading = false;
   bool _changed = false;
+  bool _photoLoading = false;
 
   @override
   void initState() {
@@ -46,10 +51,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     }
     setState(() => _loading = true);
     try {
-      final res = await ApiClient.dio.patch('/users/me', data: {
-        'nome': _nomeCtrl.text.trim(),
-        if (_telefoneCtrl.text.trim().isNotEmpty) 'telefone': _telefoneCtrl.text.trim(),
-      });
+      final res = await ApiClient.dio.put(
+        '/users/me',
+        data: {
+          'nome': _nomeCtrl.text.trim(),
+          if (_telefoneCtrl.text.trim().isNotEmpty)
+            'telefone': _telefoneCtrl.text.trim(),
+        },
+      );
       final data = res.data['data'] ?? res.data;
       final updated = UserModel.fromJson(data);
       ref.read(authProvider.notifier).updateUser(updated);
@@ -62,11 +71,106 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     }
   }
 
+  Future<void> _showPhotoPicker() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                leading: const Icon(
+                  Icons.photo_library_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text('Escolher da galeria'),
+                onTap: () => ctx.pop(ImageSource.gallery),
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.photo_camera_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text('Tirar foto'),
+                onTap: () => ctx.pop(ImageSource.camera),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (source == null) return;
+    await _pickAndSavePhoto(source);
+  }
+
+  Future<void> _pickAndSavePhoto(ImageSource source) async {
+    final user = ref.read(currentUserProvider);
+    if (user == null) return;
+
+    try {
+      final picker = ImagePicker();
+      final photo = await picker.pickImage(
+        source: source,
+        maxWidth: 900,
+        maxHeight: 900,
+        imageQuality: 82,
+      );
+      if (photo == null) return;
+
+      setState(() => _photoLoading = true);
+      final savedPhotoPath = await _persistProfilePhoto(photo);
+      final res = await ApiClient.dio.put(
+        '/users/me',
+        data: {
+          'nome': user.nome,
+          'telefone': user.telefone,
+          'foto_perfil': savedPhotoPath,
+        },
+      );
+      final data = res.data['data'] ?? res.data;
+      final updated = UserModel.fromJson(data);
+      ref.read(authProvider.notifier).updateUser(updated);
+      _snack('Foto de perfil atualizada!');
+    } catch (e) {
+      _snack(e.toString(), error: true);
+    } finally {
+      if (mounted) setState(() => _photoLoading = false);
+    }
+  }
+
+  Future<String> _persistProfilePhoto(XFile photo) async {
+    final dir = await getApplicationDocumentsDirectory();
+    final extension = photo.name.split('.').last.toLowerCase();
+    final safeExtension = extension.length <= 5 ? extension : 'jpg';
+    final fileName =
+        'profile_${DateTime.now().millisecondsSinceEpoch}.$safeExtension';
+    final target = File('${dir.path}/$fileName');
+    await File(photo.path).copy(target.path);
+    return target.path;
+  }
+
   void _snack(String msg, {bool error = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
-      backgroundColor: error ? AppColors.error : AppColors.success,
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        backgroundColor: error ? AppColors.error : AppColors.success,
+      ),
+    );
   }
 
   @override
@@ -81,12 +185,21 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         leading: BackButton(onPressed: () => context.pop()),
         title: const Column(
           children: [
-            Text('Editar perfil', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            Text('Dados pessoais visíveis no app', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+            Text(
+              'Editar perfil',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            Text(
+              'Dados pessoais visíveis no app',
+              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            ),
           ],
         ),
         centerTitle: true,
-        bottom: const PreferredSize(preferredSize: Size.fromHeight(1), child: Divider(height: 1)),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
       ),
       body: Column(
         children: [
@@ -98,16 +211,42 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   // ── Avatar ────────────────────────────────────────────
                   Center(
                     child: GestureDetector(
-                      onTap: () {}, // TODO: image picker
+                      onTap: _photoLoading ? null : _showPhotoPicker,
                       child: Stack(
                         children: [
                           Container(
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              border: Border.all(color: AppColors.primary.withValues(alpha: 0.4), width: 3),
+                              border: Border.all(
+                                color: AppColors.primary.withValues(alpha: 0.4),
+                                width: 3,
+                              ),
                             ),
-                            child: AppAvatar(name: user.nome, imageUrl: user.fotoPerfil, radius: 48),
+                            child: AppAvatar(
+                              name: user.nome,
+                              imageUrl: user.fotoPerfil,
+                              radius: 48,
+                            ),
                           ),
+                          if (_photoLoading)
+                            Positioned.fill(
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.35),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Center(
+                                  child: SizedBox(
+                                    width: 24,
+                                    height: 24,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
                           Positioned(
                             bottom: 4,
                             right: 4,
@@ -117,9 +256,16 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                               decoration: BoxDecoration(
                                 color: AppColors.primary,
                                 shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white, width: 2),
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 2,
+                                ),
                               ),
-                              child: const Icon(Icons.camera_alt_rounded, size: 16, color: Colors.white),
+                              child: const Icon(
+                                Icons.camera_alt_rounded,
+                                size: 16,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ],
@@ -129,11 +275,17 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   const SizedBox(height: 8),
                   const Text(
                     'Tocar para alterar',
-                    style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                   const Text(
                     'PNG ou JPG · max 5MB',
-                    style: TextStyle(fontSize: 11, color: AppColors.textTertiary),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textTertiary,
+                    ),
                   ),
                   const SizedBox(height: 32),
 
@@ -153,7 +305,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   _FieldLabel('E-MAIL'),
                   const SizedBox(height: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 14,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.background,
                       borderRadius: BorderRadius.circular(14),
@@ -161,16 +316,26 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.mail_outline_rounded, size: 18, color: AppColors.textTertiary),
+                        const Icon(
+                          Icons.mail_outline_rounded,
+                          size: 18,
+                          color: AppColors.textTertiary,
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             user.email,
-                            style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: AppColors.textSecondary,
+                            ),
                           ),
                         ),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.successLight,
                             borderRadius: BorderRadius.circular(6),
@@ -178,9 +343,21 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.check_circle_rounded, size: 11, color: AppColors.success),
+                              Icon(
+                                Icons.check_circle_rounded,
+                                size: 11,
+                                color: AppColors.success,
+                              ),
                               SizedBox(width: 3),
-                              Text('VERIFICADO', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.success, letterSpacing: 0.3)),
+                              Text(
+                                'VERIFICADO',
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.success,
+                                  letterSpacing: 0.3,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -190,7 +367,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   const SizedBox(height: 6),
                   const Text(
                     'O e-mail não pode ser alterado.',
-                    style: TextStyle(fontSize: 11, color: AppColors.textTertiary),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textTertiary,
+                    ),
                   ),
                   const SizedBox(height: 20),
 
@@ -208,7 +388,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             onTap: () {},
                             child: const Text(
                               'VERIFICAR',
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.primary),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primary,
+                              ),
                             ),
                           ),
                   ),
@@ -218,7 +402,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   _FieldLabel('CPF'),
                   const SizedBox(height: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 14,
+                    ),
                     decoration: BoxDecoration(
                       color: AppColors.surfaceVariant,
                       borderRadius: BorderRadius.circular(14),
@@ -226,21 +413,36 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.lock_outline_rounded, size: 18, color: AppColors.textTertiary),
+                        const Icon(
+                          Icons.lock_outline_rounded,
+                          size: 18,
+                          color: AppColors.textTertiary,
+                        ),
                         const SizedBox(width: 10),
                         const Text(
                           '•••.•••.•••-••',
-                          style: TextStyle(fontSize: 14, color: AppColors.textTertiary, letterSpacing: 2),
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: AppColors.textTertiary,
+                            letterSpacing: 2,
+                          ),
                         ),
                         const Spacer(),
-                        const Icon(Icons.lock_rounded, size: 14, color: AppColors.textTertiary),
+                        const Icon(
+                          Icons.lock_rounded,
+                          size: 14,
+                          color: AppColors.textTertiary,
+                        ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 6),
                   const Text(
                     'Para alterar seu CPF, entre em contato com o suporte.',
-                    style: TextStyle(fontSize: 11, color: AppColors.textTertiary),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textTertiary,
+                    ),
                   ),
                 ],
               ),
@@ -249,7 +451,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
           // ── Bottom buttons ────────────────────────────────────────────
           Container(
-            padding: EdgeInsets.fromLTRB(20, 14, 20, MediaQuery.of(context).padding.bottom + 14),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              14,
+              20,
+              MediaQuery.of(context).padding.bottom + 14,
+            ),
             decoration: const BoxDecoration(
               color: AppColors.surface,
               border: Border(top: BorderSide(color: AppColors.border)),
@@ -261,10 +468,21 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     onPressed: () => context.pop(),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: const BorderSide(color: AppColors.border, width: 1.5),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      side: const BorderSide(
+                        color: AppColors.border,
+                        width: 1.5,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
-                    child: const Text('Cancelar', style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary)),
+                    child: const Text(
+                      'Cancelar',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -276,15 +494,27 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                       elevation: 0,
                     ),
                     child: _loading
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
                         : const Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Text('Salvar alterações', style: TextStyle(fontWeight: FontWeight.w700)),
+                              Text(
+                                'Salvar alterações',
+                                style: TextStyle(fontWeight: FontWeight.w700),
+                              ),
                               SizedBox(width: 6),
                               Icon(Icons.check_rounded, size: 16),
                             ],
@@ -307,7 +537,15 @@ class _FieldLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Align(
       alignment: Alignment.centerLeft,
-      child: Text(text, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textSecondary, letterSpacing: 0.7)),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textSecondary,
+          letterSpacing: 0.7,
+        ),
+      ),
     );
   }
 }
@@ -339,14 +577,28 @@ class _InputField extends StatelessWidget {
         hintText: hint,
         hintStyle: const TextStyle(color: AppColors.textTertiary, fontSize: 14),
         prefixIcon: Icon(icon, size: 18, color: AppColors.textTertiary),
-        suffixIcon: suffix != null ? Padding(padding: const EdgeInsets.only(right: 12), child: suffix!) : null,
+        suffixIcon: suffix != null
+            ? Padding(padding: const EdgeInsets.only(right: 12), child: suffix!)
+            : null,
         suffixIconConstraints: const BoxConstraints(),
         filled: true,
         fillColor: AppColors.background,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.border)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.border)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.primary, width: 2)),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 14,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.primary, width: 2),
+        ),
       ),
     );
   }
