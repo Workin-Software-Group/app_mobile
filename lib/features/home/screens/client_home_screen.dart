@@ -19,6 +19,7 @@ class ClientHomeScreen extends ConsumerStatefulWidget {
 
 class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
   int _selectedCat = 0;
+  late final TextEditingController _searchCtrl;
 
   static const _cats = [
     ('⚡', 'Elétrica'),
@@ -28,6 +29,18 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
     ('🎨', 'Pintura'),
     ('❄️', 'Ar-cond.'),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _searchCtrl = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -60,53 +73,75 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                   children: [
                     // Search bar
                     Expanded(
-                      child: GestureDetector(
-                        onTap: () => context.push('/search'),
-                        child: Container(
-                          height: 44,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(22),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.08),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.auto_awesome_rounded,
-                                size: 20,
-                                color: AppColors.primary,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'O que você precisa hoje?',
-                                  style: TextStyle(
+                      child: Container(
+                        height: 44,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(22),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.08),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.auto_awesome_rounded,
+                              size: 20,
+                              color: AppColors.primary,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: _searchCtrl,
+                                textInputAction: TextInputAction.search,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                decoration: InputDecoration(
+                                  hintText: 'O que vocÃª precisa hoje?',
+                                  hintStyle: TextStyle(
                                     fontSize: 13,
                                     color: Colors.grey.shade600,
                                   ),
+                                  border: InputBorder.none,
+                                  isDense: true,
                                 ),
+                                onSubmitted: _openSearchWithQuery,
                               ),
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () => context.push('/search?filters=1'),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(8),
-                                  child: Icon(
-                                    Icons.tune_rounded,
-                                    size: 20,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => context.push('/search?filters=1'),
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.08),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.tune_rounded,
+                          size: 21,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                     ),
@@ -239,6 +274,14 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
       return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
     }
     return nome.substring(0, nome.length.clamp(0, 2)).toUpperCase();
+  }
+
+  void _openSearchWithQuery(String value) {
+    final query = value.trim();
+    if (query.isEmpty) return;
+    context.push(
+      Uri(path: '/search', queryParameters: {'q': query}).toString(),
+    );
   }
 }
 
