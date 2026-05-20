@@ -27,11 +27,13 @@ class MapItem {
 class MapScreen extends StatefulWidget {
   final List<ProviderModel> providers;
   final bool embedded;
+  final bool showFallbackMarkers;
 
   const MapScreen({
     super.key,
     this.providers = const [],
     this.embedded = false,
+    this.showFallbackMarkers = true,
   });
 
   @override
@@ -77,7 +79,8 @@ class _MapScreenState extends State<MapScreen>
   @override
   void didUpdateWidget(covariant MapScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_sameProviders(oldWidget.providers, widget.providers)) {
+    if (!_sameProviders(oldWidget.providers, widget.providers) ||
+        oldWidget.showFallbackMarkers != widget.showFallbackMarkers) {
       _refreshMarkers();
     }
   }
@@ -150,7 +153,7 @@ class _MapScreenState extends State<MapScreen>
   }
 
   List<MapItem> _itemsFromProviders(List<ProviderModel> providers) {
-    if (providers.isEmpty) {
+    if (providers.isEmpty && widget.showFallbackMarkers) {
       return const [
         MapItem(
           id: 'demo-cm',
@@ -170,6 +173,8 @@ class _MapScreenState extends State<MapScreen>
         ),
       ];
     }
+
+    if (providers.isEmpty) return const [];
 
     return [
       for (var i = 0; i < providers.take(8).length; i++)
