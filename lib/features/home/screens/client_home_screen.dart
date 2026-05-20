@@ -18,26 +18,19 @@ class ClientHomeScreen extends ConsumerStatefulWidget {
 }
 
 class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
-  int _selectedCat = 0;
   late final TextEditingController _searchCtrl;
-
-  static const _cats = [
-    ('⚡', 'Elétrica'),
-    ('🔧', 'Encanador'),
-    ('🏠', 'Reformas'),
-    ('🧹', 'Limpeza'),
-    ('🎨', 'Pintura'),
-    ('❄️', 'Ar-cond.'),
-  ];
+  String _searchQuery = '';
 
   @override
   void initState() {
     super.initState();
     _searchCtrl = TextEditingController();
+    _searchCtrl.addListener(_onSearchChanged);
   }
 
   @override
   void dispose() {
+    _searchCtrl.removeListener(_onSearchChanged);
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -46,10 +39,12 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final homeAsync = ref.watch(clientHomeProvider);
-    final mapProviders = homeAsync.maybeWhen(
+    final allProviders = homeAsync.maybeWhen(
       data: (data) => data.featuredProviders,
       orElse: () => const <ProviderModel>[],
     );
+    final filteredProviders = _filterProviders(allProviders, _searchQuery);
+    final hasSearch = _searchQuery.trim().isNotEmpty;
     final topPad = MediaQuery.of(context).padding.top;
 
     return Scaffold(
@@ -58,7 +53,11 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
         children: [
           // ── MAP BACKGROUND ────────────────────────────────────────
           Positioned.fill(
-            child: MapScreen(providers: mapProviders, embedded: true),
+            child: MapScreen(
+              providers: filteredProviders,
+              embedded: true,
+              showFallbackMarkers: !hasSearch,
+            ),
           ),
 
           // ── MAIN CONTENT ──────────────────────────────────────────
@@ -105,15 +104,21 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                                   fontWeight: FontWeight.w500,
                                 ),
                                 decoration: InputDecoration(
-                                  hintText: 'O que vocÃª precisa hoje?',
+                                  hintText: 'O que voce precisa hoje?',
                                   hintStyle: TextStyle(
                                     fontSize: 13,
-                                    color: Colors.grey.shade600,
+                                    color: const Color.fromARGB(
+                                      255,
+                                      32,
+                                      32,
+                                      32,
+                                    ),
                                   ),
                                   border: InputBorder.none,
                                   isDense: true,
                                 ),
-                                onSubmitted: _openSearchWithQuery,
+                                onSubmitted: (_) =>
+                                    FocusScope.of(context).unfocus(),
                               ),
                             ),
                           ],
@@ -180,55 +185,6 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
               ),
               const SizedBox(height: 12),
 
-              // ── Category chips (dark style) ───────────────────────
-              SizedBox(
-                height: 34,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  itemCount: _cats.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (_, i) {
-                    final selected = _selectedCat == i;
-                    return GestureDetector(
-                      onTap: () {
-                        setState(() => _selectedCat = i);
-                        context.push('/search?q=${_cats[i].$2}');
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? AppColors.primary
-                              : const Color(0xFF1C1C1E),
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.18),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Text(
-                          '${_cats[i].$1} ${_cats[i].$2}',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 12),
-
               // ── Active OS floating banner ────────────────────────
               homeAsync.when(
                 loading: () => const SizedBox(),
@@ -258,9 +214,10 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
               proposals: 0,
             ),
             data: (d) => _HomeBottomSheet(
-              providers: d.featuredProviders,
+              providers: filteredProviders,
               activeOrders: d.activeOrders,
               proposals: d.pendingProposals.length,
+              showDemoProviders: !hasSearch,
             ),
           ),
         ],
@@ -276,12 +233,43 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
     return nome.substring(0, nome.length.clamp(0, 2)).toUpperCase();
   }
 
-  void _openSearchWithQuery(String value) {
-    final query = value.trim();
-    if (query.isEmpty) return;
-    context.push(
-      Uri(path: '/search', queryParameters: {'q': query}).toString(),
-    );
+  void _onSearchChanged() {
+    final nextQuery = _searchCtrl.text.trim();
+    if (nextQuery == _searchQuery) return;
+    setState(() => _searchQuery = nextQuery);
+  }
+
+  List<ProviderModel> _filterProviders(
+    List<ProviderModel> providers,
+    String query,
+  ) {
+    final term = _normalizeSearchText(query);
+    if (term.isEmpty) return providers;
+    return providers
+        .where((provider) => _matchesProvider(provider, term))
+        .toList();
+  }
+
+  bool _matchesProvider(ProviderModel provider, String term) {
+    final searchable = [
+      provider.nome,
+      provider.descricao ?? '',
+      provider.cidade ?? '',
+      ...provider.categorias,
+    ].join(' ');
+    return _normalizeSearchText(searchable).contains(term);
+  }
+
+  String _normalizeSearchText(String value) {
+    return value
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[áàãâä]'), 'a')
+        .replaceAll(RegExp(r'[éèêë]'), 'e')
+        .replaceAll(RegExp(r'[íìîï]'), 'i')
+        .replaceAll(RegExp(r'[óòõôö]'), 'o')
+        .replaceAll(RegExp(r'[úùûü]'), 'u')
+        .replaceAll('ç', 'c');
   }
 }
 
@@ -423,11 +411,13 @@ class _HomeBottomSheet extends StatelessWidget {
   final List<ProviderModel> providers;
   final List<OrderModel> activeOrders;
   final int proposals;
+  final bool showDemoProviders;
 
   const _HomeBottomSheet({
     required this.providers,
     required this.activeOrders,
     required this.proposals,
+    this.showDemoProviders = true,
   });
 
   @override
@@ -444,6 +434,7 @@ class _HomeBottomSheet extends StatelessWidget {
           activeOrders: activeOrders,
           proposals: proposals,
           scrollController: scrollController,
+          showDemoProviders: showDemoProviders,
         );
       },
     );
@@ -455,12 +446,14 @@ class _BottomPanel extends StatelessWidget {
   final List<OrderModel> activeOrders;
   final int proposals;
   final ScrollController scrollController;
+  final bool showDemoProviders;
 
   const _BottomPanel({
     required this.providers,
     required this.activeOrders,
     required this.proposals,
     required this.scrollController,
+    required this.showDemoProviders,
   });
 
   @override
@@ -530,7 +523,7 @@ class _BottomPanel extends StatelessWidget {
                             ),
                             const SizedBox(width: 5),
                             Text(
-                              '${providers.isNotEmpty ? providers.length : 12} prestadores ativos · raio 3 km',
+                              '${providers.isNotEmpty || !showDemoProviders ? providers.length : 12} prestadores ativos - raio 3 km',
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: AppColors.success,
@@ -561,7 +554,9 @@ class _BottomPanel extends StatelessWidget {
             SizedBox(
               height: 168,
               child: providers.isEmpty
-                  ? _DemoProviderList()
+                  ? showDemoProviders
+                        ? _DemoProviderList()
+                        : const _EmptyProviderList()
                   : ListView.separated(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -623,6 +618,28 @@ class _DemoProviderList extends StatelessWidget {
       itemCount: _demos.length,
       separatorBuilder: (_, _) => const SizedBox(width: 12),
       itemBuilder: (_, i) => _DemoProviderCard(demo: _demos[i]),
+    );
+  }
+}
+
+class _EmptyProviderList extends StatelessWidget {
+  const _EmptyProviderList();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 24),
+        child: Text(
+          'Nenhum prestador encontrado no mapa',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 13,
+            color: AppColors.textSecondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
     );
   }
 }
