@@ -46,17 +46,31 @@ class _Filters {
   List<({String label, String key})> get activeChips {
     final chips = <({String label, String key})>[];
     if (bairro != null) chips.add((label: bairro!, key: 'bairro'));
-    if (minAvaliacao > 0) chips.add((label: '★${minAvaliacao == 4.5 ? '4.5' : minAvaliacao.toInt()}+', key: 'rating'));
+    if (minAvaliacao > 0) {
+      chips.add((
+        label: '★${minAvaliacao == 4.5 ? '4.5' : minAvaliacao.toInt()}+',
+        key: 'rating',
+      ));
+    }
     if (disponivelHoje) chips.add((label: 'Hoje', key: 'hoje'));
-    if (apenasVerificados) chips.add((label: 'Verificados', key: 'verificados'));
+    if (apenasVerificados) {
+      chips.add((label: 'Verificados', key: 'verificados'));
+    }
     if (aceitaPix) chips.add((label: 'PIX', key: 'pix'));
     return chips;
   }
 
   _Filters copyWith({
-    String? query, List<String>? categorias, double? minAvaliacao,
-    RangeValues? precoRange, bool? apenasVerificados, bool? disponivelHoje,
-    bool? aceitaPix, String? bairro, bool clearBairro = false, String? orderBy,
+    String? query,
+    List<String>? categorias,
+    double? minAvaliacao,
+    RangeValues? precoRange,
+    bool? apenasVerificados,
+    bool? disponivelHoje,
+    bool? aceitaPix,
+    String? bairro,
+    bool clearBairro = false,
+    String? orderBy,
   }) => _Filters(
     query: query ?? this.query,
     categorias: categorias ?? this.categorias,
@@ -75,7 +89,12 @@ class _Filters {
 // ── Screen ────────────────────────────────────────────────────────────────────
 class SearchScreen extends ConsumerStatefulWidget {
   final String? initialQuery;
-  const SearchScreen({super.key, this.initialQuery});
+  final bool openFiltersOnStart;
+  const SearchScreen({
+    super.key,
+    this.initialQuery,
+    this.openFiltersOnStart = false,
+  });
 
   @override
   ConsumerState<SearchScreen> createState() => _SearchScreenState();
@@ -101,6 +120,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     _filters = _Filters(query: widget.initialQuery ?? '');
     _searchCtrl = TextEditingController(text: widget.initialQuery ?? '');
     _search();
+    if (widget.openFiltersOnStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openFilters();
+      });
+    }
   }
 
   @override
@@ -110,29 +134,43 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Future<void> _search() async {
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
       final params = <String, dynamic>{
         'limit': 20,
         if (_filters.query.isNotEmpty) 'q': _filters.query,
-        if (_filters.categorias.isNotEmpty) 'categoria': _filters.categorias.join(','),
+        if (_filters.categorias.isNotEmpty)
+          'categoria': _filters.categorias.join(','),
         if (_filters.minAvaliacao > 0) 'min_avaliacao': _filters.minAvaliacao,
-        if (_filters.precoRange.start > 0) 'preco_min': _filters.precoRange.start,
-        if (_filters.precoRange.end < 1000) 'preco_max': _filters.precoRange.end,
+        if (_filters.precoRange.start > 0)
+          'preco_min': _filters.precoRange.start,
+        if (_filters.precoRange.end < 1000)
+          'preco_max': _filters.precoRange.end,
         if (_filters.apenasVerificados) 'verificado': true,
         if (_filters.disponivelHoje) 'disponivel': true,
         if (_filters.aceitaPix) 'pix': true,
         'order_by': _filters.orderBy,
       };
-      final res = await ApiClient.dio.get('/providers', queryParameters: params);
+      final res = await ApiClient.dio.get(
+        '/providers',
+        queryParameters: params,
+      );
       final data = res.data['data'] ?? res.data;
       final list = data['providers'] ?? data;
       setState(() {
-        _results = (list as List).map((e) => ProviderModel.fromJson(e as Map<String, dynamic>)).toList();
+        _results = (list as List)
+            .map((e) => ProviderModel.fromJson(e as Map<String, dynamic>))
+            .toList();
         _loading = false;
       });
     } catch (e) {
-      setState(() { _error = e.toString(); _loading = false; });
+      setState(() {
+        _error = e.toString();
+        _loading = false;
+      });
     }
   }
 
@@ -141,7 +179,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _FiltersSheet(filters: _filters, resultCount: _results.length),
+      builder: (_) =>
+          _FiltersSheet(filters: _filters, resultCount: _results.length),
     );
     if (updated != null) {
       setState(() => _filters = updated);
@@ -164,7 +203,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   String get _sortLabel {
-    return _sortOptions.firstWhere((s) => s.$1 == _filters.orderBy, orElse: () => _sortOptions[0]).$2;
+    return _sortOptions
+        .firstWhere(
+          (s) => s.$1 == _filters.orderBy,
+          orElse: () => _sortOptions[0],
+        )
+        .$2;
   }
 
   @override
@@ -190,7 +234,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(color: AppColors.border),
                       ),
-                      child: const Icon(Icons.arrow_back_ios_new_rounded, size: 16, color: AppColors.textPrimary),
+                      child: const Icon(
+                        Icons.arrow_back_ios_new_rounded,
+                        size: 16,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -205,37 +253,57 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       child: Row(
                         children: [
                           const SizedBox(width: 12),
-                          Icon(Icons.search_rounded, size: 18, color: Colors.grey.shade400),
+                          Icon(
+                            Icons.search_rounded,
+                            size: 18,
+                            color: Colors.grey.shade400,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: TextField(
                               controller: _searchCtrl,
                               autofocus: _searchCtrl.text.isEmpty,
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                              ),
                               decoration: InputDecoration(
                                 hintText: 'O que você precisa?',
-                                hintStyle: TextStyle(fontSize: 14, color: Colors.grey.shade400),
+                                hintStyle: TextStyle(
+                                  fontSize: 14,
+                                  color: Colors.grey.shade400,
+                                ),
                                 border: InputBorder.none,
                                 isDense: true,
                               ),
                               textInputAction: TextInputAction.search,
                               onSubmitted: (v) {
-                                setState(() => _filters = _filters.copyWith(query: v));
+                                setState(
+                                  () => _filters = _filters.copyWith(query: v),
+                                );
                                 _search();
                               },
-                              onChanged: (v) => setState(() => _filters = _filters.copyWith(query: v)),
+                              onChanged: (v) => setState(
+                                () => _filters = _filters.copyWith(query: v),
+                              ),
                             ),
                           ),
                           if (_searchCtrl.text.isNotEmpty)
                             GestureDetector(
                               onTap: () {
                                 _searchCtrl.clear();
-                                setState(() => _filters = _filters.copyWith(query: ''));
+                                setState(
+                                  () => _filters = _filters.copyWith(query: ''),
+                                );
                                 _search();
                               },
                               child: Padding(
                                 padding: const EdgeInsets.only(right: 10),
-                                child: Icon(Icons.close_rounded, size: 18, color: Colors.grey.shade400),
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  size: 18,
+                                  color: Colors.grey.shade400,
+                                ),
                               ),
                             ),
                         ],
@@ -259,47 +327,78 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     onTap: _openFilters,
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 180),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
                       decoration: BoxDecoration(
-                        color: _filters.activeCount > 0 ? AppColors.primary : const Color(0xFF1C1C1E),
+                        color: _filters.activeCount > 0
+                            ? AppColors.primary
+                            : const Color(0xFF1C1C1E),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.tune_rounded, size: 14, color: Colors.white),
+                          const Icon(
+                            Icons.tune_rounded,
+                            size: 14,
+                            color: Colors.white,
+                          ),
                           const SizedBox(width: 5),
                           Text(
-                            _filters.activeCount > 0 ? 'Filtros · ${_filters.activeCount}' : 'Filtros',
-                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
+                            _filters.activeCount > 0
+                                ? 'Filtros · ${_filters.activeCount}'
+                                : 'Filtros',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
                           ),
                         ],
                       ),
                     ),
                   ),
                   // Active filter chips
-                  ..._filters.activeChips.map((chip) => Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: GestureDetector(
-                      onTap: () => _removeChip(chip.key),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: AppColors.background,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(chip.label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.textPrimary)),
-                            const SizedBox(width: 5),
-                            const Icon(Icons.close_rounded, size: 13, color: AppColors.textSecondary),
-                          ],
+                  ..._filters.activeChips.map(
+                    (chip) => Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: GestureDetector(
+                        onTap: () => _removeChip(chip.key),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.background,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                chip.label,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              const Icon(
+                                Icons.close_rounded,
+                                size: 13,
+                                color: AppColors.textSecondary,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  )),
+                  ),
                 ],
               ),
             ),
@@ -315,7 +414,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 children: [
                   Text(
                     _loading ? 'Buscando...' : '${_results.length} prestadores',
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
                   const Spacer(),
                   GestureDetector(
@@ -323,9 +426,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(_sortLabel, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, fontWeight: FontWeight.w500)),
+                        Text(
+                          _sortLabel,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textSecondary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
                         const SizedBox(width: 3),
-                        const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: AppColors.textSecondary),
+                        const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 16,
+                          color: AppColors.textSecondary,
+                        ),
                       ],
                     ),
                   ),
@@ -336,30 +450,57 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             // ── Results list ────────────────────────────────────────
             Expanded(
               child: _loading
-                  ? const Center(child: CircularProgressIndicator(color: AppColors.primary, strokeWidth: 2))
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary,
+                        strokeWidth: 2,
+                      ),
+                    )
                   : _error != null
-                      ? Center(child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.wifi_off_rounded, size: 40, color: AppColors.textTertiary),
-                            const SizedBox(height: 12),
-                            Text(_error!, style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-                            const SizedBox(height: 12),
-                            ElevatedButton(onPressed: _search, child: const Text('Tentar novamente')),
-                          ],
-                        ))
-                      : _results.isEmpty
-                          ? _EmptySearch(query: _filters.query, onClear: () {
-                              _searchCtrl.clear();
-                              setState(() => _filters = const _Filters());
-                              _search();
-                            })
-                          : ListView.separated(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                              itemCount: _results.length,
-                              separatorBuilder: (_, _) => const Divider(height: 1, color: Color(0xFFF5F5F5)),
-                              itemBuilder: (_, i) => _ProviderListCard(provider: _results[i], isTop: i == 0),
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.wifi_off_rounded,
+                            size: 40,
+                            color: AppColors.textTertiary,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            _error!,
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 13,
                             ),
+                          ),
+                          const SizedBox(height: 12),
+                          ElevatedButton(
+                            onPressed: _search,
+                            child: const Text('Tentar novamente'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : _results.isEmpty
+                  ? _EmptySearch(
+                      query: _filters.query,
+                      onClear: () {
+                        _searchCtrl.clear();
+                        setState(() => _filters = const _Filters());
+                        _search();
+                      },
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                      itemCount: _results.length,
+                      separatorBuilder: (_, _) =>
+                          const Divider(height: 1, color: Color(0xFFF5F5F5)),
+                      itemBuilder: (_, i) => _ProviderListCard(
+                        provider: _results[i],
+                        isTop: i == 0,
+                      ),
+                    ),
             ),
           ],
         ),
@@ -380,21 +521,45 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 16), decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2))),
-            const Text('Ordenar por', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            Container(
+              width: 40,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(
+                color: AppColors.border,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const Text(
+              'Ordenar por',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
             const SizedBox(height: 12),
-            ..._sortOptions.map((opt) => ListTile(
-              title: Text(opt.$2, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
-              trailing: _filters.orderBy == opt.$1
-                  ? const Icon(Icons.check_circle_rounded, color: AppColors.primary)
-                  : null,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              onTap: () {
-                setState(() => _filters = _filters.copyWith(orderBy: opt.$1));
-                Navigator.pop(context);
-                _search();
-              },
-            )),
+            ..._sortOptions.map(
+              (opt) => ListTile(
+                title: Text(
+                  opt.$2,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                trailing: _filters.orderBy == opt.$1
+                    ? const Icon(
+                        Icons.check_circle_rounded,
+                        color: AppColors.primary,
+                      )
+                    : null,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                onTap: () {
+                  setState(() => _filters = _filters.copyWith(orderBy: opt.$1));
+                  Navigator.pop(context);
+                  _search();
+                },
+              ),
+            ),
           ],
         ),
       ),
@@ -418,7 +583,11 @@ class _ProviderListCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Avatar
-            _ColoredAvatar(name: provider.nome, imageUrl: provider.fotoPerfil, radius: 28),
+            _ColoredAvatar(
+              name: provider.nome,
+              imageUrl: provider.fotoPerfil,
+              radius: 28,
+            ),
             const SizedBox(width: 12),
 
             // Info
@@ -435,21 +604,42 @@ class _ProviderListCard extends StatelessWidget {
                             Flexible(
                               child: Text(
                                 provider.nome,
-                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                             if (provider.isVerificado) ...[
                               const SizedBox(width: 4),
-                              const Icon(Icons.verified_rounded, size: 15, color: Color(0xFF3B9EFF)),
+                              const Icon(
+                                Icons.verified_rounded,
+                                size: 15,
+                                color: Color(0xFF3B9EFF),
+                              ),
                             ],
                             if (isTop) ...[
                               const SizedBox(width: 6),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(color: const Color(0xFFFF7A00), borderRadius: BorderRadius.circular(5)),
-                                child: const Text('★ TOP', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.3)),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFF7A00),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: const Text(
+                                  '★ TOP',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                    letterSpacing: 0.3,
+                                  ),
+                                ),
                               ),
                             ],
                           ],
@@ -460,24 +650,69 @@ class _ProviderListCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   // Profession + years
                   Text(
-                    provider.categorias.isNotEmpty ? provider.categorias.first : '',
-                    style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                    provider.categorias.isNotEmpty
+                        ? provider.categorias.first
+                        : '',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   // Rating + distance + works
                   Row(
                     children: [
-                      const Icon(Icons.star_rounded, size: 13, color: AppColors.warning),
+                      const Icon(
+                        Icons.star_rounded,
+                        size: 13,
+                        color: AppColors.warning,
+                      ),
                       const SizedBox(width: 2),
-                      Text('${provider.avaliacao.toStringAsFixed(1)} ', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                      Text('(${provider.totalAvaliacoes})', style: const TextStyle(fontSize: 12, color: AppColors.textTertiary)),
+                      Text(
+                        '${provider.avaliacao.toStringAsFixed(1)} ',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        '(${provider.totalAvaliacoes})',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textTertiary,
+                        ),
+                      ),
                       if (provider.distanciaKm != null) ...[
-                        const Text(' · ', style: TextStyle(color: AppColors.textTertiary, fontSize: 12)),
-                        Text(provider.distanciaLabel, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                        const Text(
+                          ' · ',
+                          style: TextStyle(
+                            color: AppColors.textTertiary,
+                            fontSize: 12,
+                          ),
+                        ),
+                        Text(
+                          provider.distanciaLabel,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
                       ],
                       if (provider.totalServicos > 0) ...[
-                        const Text(' · ', style: TextStyle(color: AppColors.textTertiary, fontSize: 12)),
-                        Text('${provider.totalServicos} trabalhos', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                        const Text(
+                          ' · ',
+                          style: TextStyle(
+                            color: AppColors.textTertiary,
+                            fontSize: 12,
+                          ),
+                        ),
+                        Text(
+                          '${provider.totalServicos} trabalhos',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
                       ],
                     ],
                   ),
@@ -490,12 +725,36 @@ class _ProviderListCard extends StatelessWidget {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('A PARTIR DE', style: TextStyle(fontSize: 9, color: AppColors.textTertiary, letterSpacing: 0.3, fontWeight: FontWeight.w600)),
+                            const Text(
+                              'A PARTIR DE',
+                              style: TextStyle(
+                                fontSize: 9,
+                                color: AppColors.textTertiary,
+                                letterSpacing: 0.3,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                             RichText(
                               text: TextSpan(
                                 children: [
-                                  TextSpan(text: AppFormatters.currency(provider.precoFrom!), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A))),
-                                  const TextSpan(text: '/visita', style: TextStyle(fontSize: 12, color: AppColors.textTertiary, fontWeight: FontWeight.w400)),
+                                  TextSpan(
+                                    text: AppFormatters.currency(
+                                      provider.precoFrom!,
+                                    ),
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF1A1A1A),
+                                    ),
+                                  ),
+                                  const TextSpan(
+                                    text: '/visita',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textTertiary,
+                                      fontWeight: FontWeight.w400,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -505,12 +764,22 @@ class _ProviderListCard extends StatelessWidget {
                       GestureDetector(
                         onTap: () => context.push('/providers/${provider.id}'),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 10,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.primary,
                             borderRadius: BorderRadius.circular(22),
                           ),
-                          child: const Text('Solicitar', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
+                          child: const Text(
+                            'Solicitar',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -530,18 +799,28 @@ class _ColoredAvatar extends StatelessWidget {
   final String name;
   final String? imageUrl;
   final double radius;
-  const _ColoredAvatar({required this.name, this.imageUrl, required this.radius});
+  const _ColoredAvatar({
+    required this.name,
+    this.imageUrl,
+    required this.radius,
+  });
 
   static const _colors = [
-    Color(0xFF8A05BE), Color(0xFF1ABC9C), Color(0xFF3498DB),
-    Color(0xFFE67E22), Color(0xFFE91E63), Color(0xFF2ECC71),
+    Color(0xFF8A05BE),
+    Color(0xFF1ABC9C),
+    Color(0xFF3498DB),
+    Color(0xFFE67E22),
+    Color(0xFFE91E63),
+    Color(0xFF2ECC71),
   ];
 
   Color get _color => _colors[name.codeUnits.first % _colors.length];
 
   String get _initials {
     final parts = name.trim().split(' ');
-    if (parts.length >= 2) return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+    if (parts.length >= 2) {
+      return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+    }
     return name.substring(0, name.length.clamp(0, 2)).toUpperCase();
   }
 
@@ -553,7 +832,14 @@ class _ColoredAvatar extends StatelessWidget {
     return CircleAvatar(
       radius: radius,
       backgroundColor: _color,
-      child: Text(_initials, style: TextStyle(fontSize: radius * 0.55, fontWeight: FontWeight.w800, color: Colors.white)),
+      child: Text(
+        _initials,
+        style: TextStyle(
+          fontSize: radius * 0.55,
+          fontWeight: FontWeight.w800,
+          color: Colors.white,
+        ),
+      ),
     );
   }
 }
@@ -573,25 +859,52 @@ class _EmptySearch extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 72, height: 72,
-              decoration: BoxDecoration(color: AppColors.primaryLight, shape: BoxShape.circle),
-              child: const Icon(Icons.search_off_rounded, size: 34, color: AppColors.primary),
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: AppColors.primaryLight,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.search_off_rounded,
+                size: 34,
+                color: AppColors.primary,
+              ),
             ),
             const SizedBox(height: 16),
             Text(
-              query.isNotEmpty ? 'Nenhum resultado para "$query"' : 'Nenhum prestador encontrado',
+              query.isNotEmpty
+                  ? 'Nenhum resultado para "$query"'
+                  : 'Nenhum prestador encontrado',
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
-            const Text('Tente outros termos ou remova os filtros', style: TextStyle(color: AppColors.textSecondary, fontSize: 13), textAlign: TextAlign.center),
+            const Text(
+              'Tente outros termos ou remova os filtros',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 20),
             GestureDetector(
               onTap: onClear,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
-                decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(22)),
-                child: const Text('Limpar busca', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 11,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                child: const Text(
+                  'Limpar busca',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14,
+                  ),
+                ),
               ),
             ),
           ],
@@ -616,8 +929,23 @@ class _FiltersSheet extends StatefulWidget {
 class _FiltersSheetState extends State<_FiltersSheet> {
   late _Filters _f;
 
-  static const _cats = ['Elétrica', 'Encanador', 'Reformas', 'Limpeza', 'Pintura', 'Marcenaria', 'Jardinagem', 'Mudanças'];
-  static const _ratings = <(double, String)>[(0, 'Todos'), (3, '★ 3+'), (4, '★ 4+'), (4.5, '★ 4.5+'), (5, '★ 5')];
+  static const _cats = [
+    'Elétrica',
+    'Encanador',
+    'Reformas',
+    'Limpeza',
+    'Pintura',
+    'Marcenaria',
+    'Jardinagem',
+    'Mudanças',
+  ];
+  static const _ratings = <(double, String)>[
+    (0, 'Todos'),
+    (3, '★ 3+'),
+    (4, '★ 4+'),
+    (4.5, '★ 4.5+'),
+    (5, '★ 5'),
+  ];
 
   @override
   void initState() {
@@ -646,7 +974,14 @@ class _FiltersSheetState extends State<_FiltersSheet> {
           children: [
             // Handle
             const SizedBox(height: 10),
-            Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2))),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.border,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
             const SizedBox(height: 14),
 
             // Header
@@ -654,11 +989,21 @@ class _FiltersSheetState extends State<_FiltersSheet> {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(
                 children: [
-                  const Text('Filtros', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                  const Text(
+                    'Filtros',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                  ),
                   const Spacer(),
                   GestureDetector(
                     onTap: () => setState(() => _f = const _Filters()),
-                    child: const Text('Limpar tudo', style: TextStyle(fontSize: 14, color: AppColors.textSecondary, fontWeight: FontWeight.w500)),
+                    child: const Text(
+                      'Limpar tudo',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -682,7 +1027,10 @@ class _FiltersSheetState extends State<_FiltersSheet> {
                         onTap: () => _toggleCat(cat),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 150),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
                           decoration: BoxDecoration(
                             color: sel ? AppColors.primary : Colors.transparent,
                             borderRadius: BorderRadius.circular(22),
@@ -695,7 +1043,9 @@ class _FiltersSheetState extends State<_FiltersSheet> {
                             cat,
                             style: TextStyle(
                               fontSize: 14,
-                              fontWeight: sel ? FontWeight.w700 : FontWeight.w400,
+                              fontWeight: sel
+                                  ? FontWeight.w700
+                                  : FontWeight.w400,
                               color: sel ? Colors.white : AppColors.textPrimary,
                             ),
                           ),
@@ -712,7 +1062,11 @@ class _FiltersSheetState extends State<_FiltersSheet> {
                       const Spacer(),
                       Text(
                         'R\$ ${_f.precoRange.start.toInt()} — R\$ ${_f.precoRange.end.toInt()}',
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ],
                   ),
@@ -724,14 +1078,17 @@ class _FiltersSheetState extends State<_FiltersSheet> {
                       thumbColor: AppColors.primary,
                       overlayColor: AppColors.primary.withValues(alpha: 0.1),
                       trackHeight: 3,
-                      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
+                      thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 10,
+                      ),
                     ),
                     child: RangeSlider(
                       values: _f.precoRange,
                       min: 0,
                       max: 1000,
                       divisions: 50,
-                      onChanged: (v) => setState(() => _f = _f.copyWith(precoRange: v)),
+                      onChanged: (v) =>
+                          setState(() => _f = _f.copyWith(precoRange: v)),
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -744,19 +1101,36 @@ class _FiltersSheetState extends State<_FiltersSheet> {
                       final sel = _f.minAvaliacao == r.$1;
                       return Expanded(
                         child: GestureDetector(
-                          onTap: () => setState(() => _f = _f.copyWith(minAvaliacao: r.$1)),
+                          onTap: () => setState(
+                            () => _f = _f.copyWith(minAvaliacao: r.$1),
+                          ),
                           child: Container(
                             margin: const EdgeInsets.only(right: 6),
                             padding: const EdgeInsets.symmetric(vertical: 8),
                             decoration: BoxDecoration(
-                              color: sel ? const Color(0xFF1C1C1E) : Colors.transparent,
+                              color: sel
+                                  ? const Color(0xFF1C1C1E)
+                                  : Colors.transparent,
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: sel ? const Color(0xFF1C1C1E) : AppColors.border, width: 1.5),
+                              border: Border.all(
+                                color: sel
+                                    ? const Color(0xFF1C1C1E)
+                                    : AppColors.border,
+                                width: 1.5,
+                              ),
                             ),
                             child: Text(
                               r.$2,
                               textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 12, fontWeight: sel ? FontWeight.w700 : FontWeight.w400, color: sel ? Colors.white : AppColors.textPrimary),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: sel
+                                    ? FontWeight.w700
+                                    : FontWeight.w400,
+                                color: sel
+                                    ? Colors.white
+                                    : AppColors.textPrimary,
+                              ),
                             ),
                           ),
                         ),
@@ -780,7 +1154,9 @@ class _FiltersSheetState extends State<_FiltersSheet> {
                           title: 'Apenas verificados (KYC)',
                           subtitle: 'Documento e identidade conferidos',
                           value: _f.apenasVerificados,
-                          onChanged: (v) => setState(() => _f = _f.copyWith(apenasVerificados: v)),
+                          onChanged: (v) => setState(
+                            () => _f = _f.copyWith(apenasVerificados: v),
+                          ),
                           isLast: false,
                         ),
                         const Divider(height: 1, indent: 16),
@@ -788,7 +1164,9 @@ class _FiltersSheetState extends State<_FiltersSheet> {
                           title: 'Disponível hoje',
                           subtitle: 'Slot livre nas próximas 6h',
                           value: _f.disponivelHoje,
-                          onChanged: (v) => setState(() => _f = _f.copyWith(disponivelHoje: v)),
+                          onChanged: (v) => setState(
+                            () => _f = _f.copyWith(disponivelHoje: v),
+                          ),
                           isLast: false,
                         ),
                         const Divider(height: 1, indent: 16),
@@ -796,7 +1174,8 @@ class _FiltersSheetState extends State<_FiltersSheet> {
                           title: 'Aceita PIX',
                           subtitle: 'Pagamento instantâneo',
                           value: _f.aceitaPix,
-                          onChanged: (v) => setState(() => _f = _f.copyWith(aceitaPix: v)),
+                          onChanged: (v) =>
+                              setState(() => _f = _f.copyWith(aceitaPix: v)),
                           isLast: true,
                         ),
                       ],
@@ -809,8 +1188,15 @@ class _FiltersSheetState extends State<_FiltersSheet> {
 
             // ── Apply button ─────────────────────────────────────────
             Container(
-              padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(context).padding.bottom + 12),
-              decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.border))),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                12,
+                20,
+                MediaQuery.of(context).padding.bottom + 12,
+              ),
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: AppColors.border)),
+              ),
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
@@ -819,12 +1205,17 @@ class _FiltersSheetState extends State<_FiltersSheet> {
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(22),
+                    ),
                     elevation: 0,
                   ),
                   child: Text(
                     'Mostrar ${widget.resultCount} prestadores',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
@@ -842,7 +1233,15 @@ class _FilterLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(text, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textTertiary, letterSpacing: 0.8));
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        color: AppColors.textTertiary,
+        letterSpacing: 0.8,
+      ),
+    );
   }
 }
 
@@ -851,7 +1250,13 @@ class _ToggleRow extends StatelessWidget {
   final bool value;
   final ValueChanged<bool> onChanged;
   final bool isLast;
-  const _ToggleRow({required this.title, required this.subtitle, required this.value, required this.onChanged, required this.isLast});
+  const _ToggleRow({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+    required this.isLast,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -863,12 +1268,29 @@ class _ToggleRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
               ],
             ),
           ),
-          Switch(value: value, onChanged: onChanged, activeTrackColor: AppColors.primary, activeThumbColor: Colors.white),
+          Switch(
+            value: value,
+            onChanged: onChanged,
+            activeTrackColor: AppColors.primary,
+            activeThumbColor: Colors.white,
+          ),
         ],
       ),
     );

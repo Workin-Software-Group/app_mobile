@@ -21,20 +21,25 @@ class ClientShell extends StatelessWidget {
   }
 
   int _indexForPath(String path) {
-    if (path == '/search') return 1;
-    if (path.startsWith('/client/orders') || path.startsWith('/client/proposals')) return 2;
-    if (path.startsWith('/messages') || path.startsWith('/chat')) return 3;
-    if (path.startsWith('/profile')) return 4;
+    if (path.startsWith('/client/orders') ||
+        path.startsWith('/client/proposals')) {
+      return 1;
+    }
+    if (path.startsWith('/messages') || path.startsWith('/chat')) return 2;
+    if (path.startsWith('/profile')) return 3;
     return 0;
   }
 
   void _navigate(BuildContext context, int index) {
     switch (index) {
-      case 0: context.go('/client');
-      case 1: context.go('/search');
-      case 2: context.go('/client/orders');
-      case 3: context.go('/messages');
-      case 4: context.go('/profile');
+      case 0:
+        context.go('/client');
+      case 1:
+        context.go('/client/orders');
+      case 2:
+        context.go('/messages');
+      case 3:
+        context.go('/profile');
     }
   }
 }
@@ -67,11 +72,16 @@ class ProviderShell extends StatelessWidget {
 
   void _navigate(BuildContext context, int index) {
     switch (index) {
-      case 0: context.go('/provider');
-      case 1: context.go('/provider/requests');
-      case 2: context.go('/provider/orders');
-      case 3: context.go('/messages');
-      case 4: context.go('/provider/profile');
+      case 0:
+        context.go('/provider');
+      case 1:
+        context.go('/provider/requests');
+      case 2:
+        context.go('/provider/orders');
+      case 3:
+        context.go('/messages');
+      case 4:
+        context.go('/provider/profile');
     }
   }
 }
@@ -90,17 +100,28 @@ class _FloatingNav extends StatelessWidget {
 
   static const _clientItems = [
     _NavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
-    _NavItem(Icons.search_outlined, Icons.search_rounded, 'Buscar'),
     _NavItem(Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'OS'),
-    _NavItem(Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'Chat'),
+    _NavItem(
+      Icons.chat_bubble_outline_rounded,
+      Icons.chat_bubble_rounded,
+      'Chat',
+    ),
     _NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'Perfil'),
   ];
 
   static const _providerItems = [
     _NavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
     _NavItem(Icons.list_alt_outlined, Icons.list_alt_rounded, 'Pedidos'),
-    _NavItem(Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Minhas OS'),
-    _NavItem(Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'Chat'),
+    _NavItem(
+      Icons.receipt_long_outlined,
+      Icons.receipt_long_rounded,
+      'Minhas OS',
+    ),
+    _NavItem(
+      Icons.chat_bubble_outline_rounded,
+      Icons.chat_bubble_rounded,
+      'Chat',
+    ),
     _NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'Perfil'),
   ];
 
@@ -142,7 +163,10 @@ class _FloatingNav extends StatelessWidget {
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 220),
                   curve: Curves.easeOutCubic,
-                  margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                  margin: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: selected ? AppColors.primary : Colors.transparent,
                     borderRadius: BorderRadius.circular(24),
@@ -164,7 +188,9 @@ class _FloatingNav extends StatelessWidget {
                         duration: const Duration(milliseconds: 200),
                         style: TextStyle(
                           fontSize: 9,
-                          fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w400,
                           color: selected ? Colors.white : Colors.white38,
                           letterSpacing: 0.2,
                         ),

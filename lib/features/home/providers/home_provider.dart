@@ -39,9 +39,15 @@ class ProviderHomeData {
 final clientHomeProvider = FutureProvider<ClientHomeData>((ref) async {
   final dio = ApiClient.dio;
   final futures = await Future.wait([
-    dio.get('/orders', queryParameters: {'status': 'AGENDADO,EM_ANDAMENTO', 'limit': 5}),
+    dio.get(
+      '/orders',
+      queryParameters: {'status': 'AGENDADO,EM_ANDAMENTO', 'limit': 5},
+    ),
     dio.get('/proposals', queryParameters: {'status': 'ENVIADA', 'limit': 10}),
-    dio.get('/providers', queryParameters: {'order_by': 'relevancia', 'limit': 6}),
+    dio.get(
+      '/providers',
+      queryParameters: {'order_by': 'relevancia', 'limit': 6},
+    ),
   ]);
 
   final ordersData = futures[0].data['data'] ?? futures[0].data;
@@ -49,15 +55,18 @@ final clientHomeProvider = FutureProvider<ClientHomeData>((ref) async {
   final providersData = futures[2].data['data'] ?? futures[2].data;
 
   return ClientHomeData(
-    activeOrders: ((ordersData['orders'] ?? ordersData) as List<dynamic>)
-        .map((e) => OrderModel.fromJson(e as Map<String, dynamic>))
-        .toList(),
-    pendingProposals: ((proposalsData['proposals'] ?? proposalsData) as List<dynamic>)
-        .map((e) => ProposalModel.fromJson(e as Map<String, dynamic>))
-        .toList(),
-    featuredProviders: ((providersData['providers'] ?? providersData) as List<dynamic>)
-        .map((e) => ProviderModel.fromJson(e as Map<String, dynamic>))
-        .toList(),
+    activeOrders: _listFromPayload(
+      ordersData,
+      'orders',
+    ).map((e) => OrderModel.fromJson(e as Map<String, dynamic>)).toList(),
+    pendingProposals: _listFromPayload(
+      proposalsData,
+      'proposals',
+    ).map((e) => ProposalModel.fromJson(e as Map<String, dynamic>)).toList(),
+    featuredProviders: _listFromPayload(
+      providersData,
+      'providers',
+    ).map((e) => ProviderModel.fromJson(e as Map<String, dynamic>)).toList(),
   );
 });
 
@@ -65,7 +74,10 @@ final providerHomeProvider = FutureProvider<ProviderHomeData>((ref) async {
   final dio = ApiClient.dio;
   final today = DateTime.now().toIso8601String().split('T')[0];
   final futures = await Future.wait([
-    dio.get('/orders', queryParameters: {'status': 'AGENDADO', 'data': today, 'limit': 10}),
+    dio.get(
+      '/orders',
+      queryParameters: {'status': 'AGENDADO', 'data': today, 'limit': 10},
+    ),
     dio.get('/requests/available', queryParameters: {'limit': 3}),
     dio.get('/providers/me'),
     dio.get('/kyc/status'),
@@ -77,10 +89,11 @@ final providerHomeProvider = FutureProvider<ProviderHomeData>((ref) async {
   final kycData = futures[3].data['data'] ?? futures[3].data;
 
   return ProviderHomeData(
-    todayOrders: ((ordersData['orders'] ?? ordersData) as List<dynamic>)
-        .map((e) => OrderModel.fromJson(e as Map<String, dynamic>))
-        .toList(),
-    availableRequests: (requestsData['requests'] ?? requestsData) as List<dynamic>,
+    todayOrders: _listFromPayload(
+      ordersData,
+      'orders',
+    ).map((e) => OrderModel.fromJson(e as Map<String, dynamic>)).toList(),
+    availableRequests: _listFromPayload(requestsData, 'requests'),
     avaliacao: (providerData['avaliacao'] ?? 0).toDouble(),
     totalServicos: providerData['total_servicos'] ?? 0,
     taxaCancelamento: (providerData['taxa_cancelamento'] ?? 0).toDouble(),
@@ -88,3 +101,12 @@ final providerHomeProvider = FutureProvider<ProviderHomeData>((ref) async {
     kycStatus: kycData['status'] ?? 'NAO_ENVIADO',
   );
 });
+
+List<dynamic> _listFromPayload(dynamic payload, String key) {
+  if (payload is List<dynamic>) return payload;
+  if (payload is Map<String, dynamic>) {
+    final value = payload[key];
+    if (value is List<dynamic>) return value;
+  }
+  return const [];
+}

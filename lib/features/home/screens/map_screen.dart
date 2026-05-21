@@ -1,0 +1,281 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
+
+import '../../../core/utils/formatters.dart';
+import '../../discovery/models/provider_model.dart';
+
+class MapItem {
+  final String id;
+  final String title;
+  final String initials;
+  final String label;
+  final LatLng location;
+  final Color color;
+
+  const MapItem({
+    required this.id,
+    required this.title,
+    required this.initials,
+    required this.label,
+    required this.location,
+    required this.color,
+  });
+}
+
+class MapScreen extends StatefulWidget {
+  final List<ProviderModel> providers;
+  final bool embedded;
+  final bool showFallbackMarkers;
+
+  const MapScreen({
+    super.key,
+    this.providers = const [],
+    this.embedded = false,
+    this.showFallbackMarkers = true,
+  });
+
+  @override
+  State<MapScreen> createState() => _MapScreenState();
+}
+
+class _MapScreenState extends State<MapScreen>
+    with AutomaticKeepAliveClientMixin {
+  static const _initialCenter = LatLng(-23.5505, -46.6333);
+  static const _initialZoom = 13.0;
+  static const _markerColors = [
+    Color(0xFF8A05BE),
+    Color(0xFF1ABC9C),
+    Color(0xFF3498DB),
+    Color(0xFFE67E22),
+    Color(0xFF2D7FF9),
+    Color(0xFF16A085),
+    Color(0xFFB33771),
+    Color(0xFF34495E),
+  ];
+  static const _fallbackLocations = [
+    LatLng(-23.5489, -46.6388),
+    LatLng(-23.5538, -46.6264),
+    LatLng(-23.5572, -46.6417),
+    LatLng(-23.5448, -46.6301),
+    LatLng(-23.5625, -46.6352),
+    LatLng(-23.5511, -46.6204),
+    LatLng(-23.5464, -46.6469),
+    LatLng(-23.5651, -46.6255),
+  ];
+
+  late final MapController _mapController;
+  late List<MapItem> _items;
+  late List<Marker> _markers;
+
+  @override
+  void initState() {
+    super.initState();
+    _mapController = MapController();
+    _refreshMarkers();
+  }
+
+  @override
+  void didUpdateWidget(covariant MapScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_sameProviders(oldWidget.providers, widget.providers) ||
+        oldWidget.showFallbackMarkers != widget.showFallbackMarkers) {
+      _refreshMarkers();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+
+    final map = FlutterMap(
+      mapController: _mapController,
+      options: const MapOptions(
+        initialCenter: _initialCenter,
+        initialZoom: _initialZoom,
+        interactionOptions: InteractionOptions(
+          flags:
+              InteractiveFlag.drag |
+              InteractiveFlag.pinchMove |
+              InteractiveFlag.pinchZoom,
+        ),
+      ),
+      children: [
+        TileLayer(
+          urlTemplate: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+          subdomains: const ['a', 'b', 'c'],
+          userAgentPackageName: 'com.workin.workin',
+          keepBuffer: 1,
+          panBuffer: 0,
+          retinaMode: false,
+          tileDisplay: const TileDisplay.instantaneous(),
+        ),
+        MarkerLayer(markers: _markers),
+      ],
+    );
+
+    final optimizedMap = RepaintBoundary(child: map);
+    if (widget.embedded) return optimizedMap;
+    return Scaffold(body: optimizedMap);
+  }
+
+  @override
+  bool get wantKeepAlive => true;
+
+  void _refreshMarkers() {
+    _items = _itemsFromProviders(widget.providers);
+    _markers = [
+      for (final item in _items)
+        Marker(
+          point: item.location,
+          width: 96,
+          height: 44,
+          alignment: Alignment.center,
+          child: _MapMarker(item: item, onTap: () => _openItemDetails(item)),
+        ),
+    ];
+  }
+
+  bool _sameProviders(List<ProviderModel> a, List<ProviderModel> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].id != b[i].id ||
+          a[i].nome != b[i].nome ||
+          a[i].precoFrom != b[i].precoFrom ||
+          a[i].distanciaKm != b[i].distanciaKm ||
+          a[i].location != b[i].location) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  List<MapItem> _itemsFromProviders(List<ProviderModel> providers) {
+    if (providers.isEmpty && widget.showFallbackMarkers) {
+      return const [
+        MapItem(
+          id: 'demo-cm',
+          title: 'Carlos Mendes',
+          initials: 'CM',
+          label: 'R\$ 120',
+          location: LatLng(-23.5489, -46.6388),
+          color: Color(0xFF8A05BE),
+        ),
+        MapItem(
+          id: 'demo-ml',
+          title: 'Mariana Lima',
+          initials: 'ML',
+          label: 'R\$ 95',
+          location: LatLng(-23.5538, -46.6264),
+          color: Color(0xFF1ABC9C),
+        ),
+      ];
+    }
+
+    if (providers.isEmpty) return const [];
+
+    return [
+      for (var i = 0; i < providers.take(8).length; i++)
+        MapItem(
+          id: providers[i].id,
+          title: providers[i].nome,
+          initials: _initials(providers[i].nome),
+          label: providers[i].precoFrom != null
+              ? AppFormatters.currency(providers[i].precoFrom!)
+              : providers[i].distanciaLabel,
+          location:
+              providers[i].location ??
+              _fallbackLocations[i % _fallbackLocations.length],
+          color: _markerColors[i % _markerColors.length],
+        ),
+    ];
+  }
+
+  String _initials(String name) {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.length >= 2) {
+      return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+    }
+    if (parts.isEmpty) return 'PR';
+    return parts.first
+        .substring(0, parts.first.length.clamp(0, 2))
+        .toUpperCase();
+  }
+
+  void _openItemDetails(MapItem item) {
+    if (item.id.startsWith('demo-')) return;
+    context.push('/providers/${item.id}');
+  }
+}
+
+class _MapMarker extends StatelessWidget {
+  final MapItem item;
+  final VoidCallback onTap;
+
+  const _MapMarker({required this.item, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: 20,
+            top: 7,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 68, maxWidth: 76),
+              padding: const EdgeInsets.fromLTRB(22, 6, 8, 6),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
+              ),
+              child: Text(
+                item.label.isEmpty ? 'online' : item.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1A1A1A),
+                ),
+              ),
+            ),
+          ),
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: item.color,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 2.5),
+            ),
+            child: Center(
+              child: Text(
+                item.initials,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 24,
+            top: 26,
+            child: Icon(Icons.location_on, color: item.color, size: 18),
+          ),
+        ],
+      ),
+    );
+  }
+}
