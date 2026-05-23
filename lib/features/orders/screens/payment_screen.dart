@@ -5,15 +5,16 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
+import 'orders_list_screen.dart';
 
 class PaymentScreen extends ConsumerStatefulWidget {
-  final String proposalId;
+  final String orderId;
   final double valor;
   final String titulo;
 
   const PaymentScreen({
     super.key,
-    required this.proposalId,
+    required this.orderId,
     required this.valor,
     required this.titulo,
   });
@@ -32,18 +33,31 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   Future<void> _pay() async {
     setState(() => _isLoading = true);
     try {
-      await ApiClient.dio.post('/transactions/pay', data: {
-        'ordem_servico_id': widget.proposalId, // após aceitar proposta, OS já foi criada
-        'gateway': 'MERCADOPAGO',
-        'payment_method': _method,
-      });
+      await ApiClient.dio.post(
+        '/transactions/pay',
+        data: {
+          'ordem_servico_id': widget.orderId,
+          'gateway': 'MERCADOPAGO',
+          'payment_method': _method,
+        },
+      );
+      ref.invalidate(
+        ordersProvider((
+          isProvider: false,
+          status:
+              'AGUARDANDO_PAGAMENTO,AGENDADO,EM_ANDAMENTO,CONCLUIDO,EM_DISPUTA',
+        )),
+      );
       if (mounted) {
         context.pushReplacement('/payment-success');
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text(e.toString()),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     } finally {
@@ -60,11 +74,20 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         leading: BackButton(onPressed: () => context.pop()),
         title: Column(
           children: [
-            const Text('Pagamento', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-            const Text('OS-2026-00432', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+            const Text(
+              'Pagamento',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
+            const Text(
+              'OS-2026-00432',
+              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+            ),
           ],
         ),
-        bottom: const PreferredSize(preferredSize: Size.fromHeight(1), child: Divider(height: 1)),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
       ),
       body: Column(
         children: [
@@ -75,7 +98,12 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // ── Card do prestador (dark) ──────────────
-                  _ProviderCard(titulo: widget.titulo, valor: widget.valor, taxa: _taxa, total: _total),
+                  _ProviderCard(
+                    titulo: widget.titulo,
+                    valor: widget.valor,
+                    taxa: _taxa,
+                    total: _total,
+                  ),
                   const SizedBox(height: 24),
 
                   // ── Forma de pagamento ────────────────────
@@ -121,24 +149,38 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                     decoration: BoxDecoration(
                       color: AppColors.infoLight,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.info.withValues(alpha: 0.2)),
+                      border: Border.all(
+                        color: AppColors.info.withValues(alpha: 0.2),
+                      ),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.lock_rounded, color: AppColors.info, size: 18),
+                        const Icon(
+                          Icons.lock_rounded,
+                          color: AppColors.info,
+                          size: 18,
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: RichText(
                             text: const TextSpan(
-                              style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.5),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                                height: 1.5,
+                              ),
                               children: [
                                 TextSpan(
                                   text: 'Pagamento protegido pela Workin\n',
-                                  style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary,
+                                  ),
                                 ),
                                 TextSpan(
-                                  text: 'Seu dinheiro fica retido com a gente. Liberamos para o prestador só depois que você aprovar o serviço.',
+                                  text:
+                                      'Seu dinheiro fica retido com a gente. Liberamos para o prestador só depois que você aprovar o serviço.',
                                 ),
                               ],
                             ),
@@ -154,7 +196,12 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
 
           // ── Botão pagar ──────────────────────────────────
           Container(
-            padding: EdgeInsets.fromLTRB(20, 14, 20, MediaQuery.of(context).padding.bottom + 14),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              14,
+              20,
+              MediaQuery.of(context).padding.bottom + 14,
+            ),
             decoration: const BoxDecoration(
               color: AppColors.surface,
               border: Border(top: BorderSide(color: AppColors.border)),
@@ -165,13 +212,25 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                 onPressed: _isLoading ? null : _pay,
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
                 child: _isLoading
-                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.dark))
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.dark,
+                        ),
+                      )
                     : Text(
                         'Pagar com $_method – ${AppFormatters.currency(_total)} →',
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
               ),
             ),
@@ -216,24 +275,39 @@ class _ProviderCard extends StatelessWidget {
                     children: [
                       const Text(
                         'PRESTADOR',
-                        style: TextStyle(fontSize: 10, color: Colors.white38, letterSpacing: 0.8),
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: Colors.white38,
+                          letterSpacing: 0.8,
+                        ),
                       ),
                       const Text(
                         'Carlos Mendes',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: const Text(
                     'OS · 2023 · 00432',
-                    style: TextStyle(fontSize: 10, color: Colors.white54, fontWeight: FontWeight.w500),
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: Colors.white54,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
               ],
@@ -246,11 +320,30 @@ class _ProviderCard extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                _ValueRow(label: titulo, value: AppFormatters.currency(valor), light: true),
+                _ValueRow(
+                  label: titulo,
+                  value: AppFormatters.currency(valor),
+                  light: true,
+                ),
                 const SizedBox(height: 8),
-                _ValueRow(label: 'Taxa Workin (5%)', value: AppFormatters.currency(taxa), light: true, small: true),
-                Container(margin: const EdgeInsets.symmetric(vertical: 12), height: 1, color: Colors.white.withValues(alpha: 0.1)),
-                _ValueRow(label: 'TOTAL', value: AppFormatters.currency(total), light: true, isBold: true, large: true),
+                _ValueRow(
+                  label: 'Taxa Workin (5%)',
+                  value: AppFormatters.currency(taxa),
+                  light: true,
+                  small: true,
+                ),
+                Container(
+                  margin: const EdgeInsets.symmetric(vertical: 12),
+                  height: 1,
+                  color: Colors.white.withValues(alpha: 0.1),
+                ),
+                _ValueRow(
+                  label: 'TOTAL',
+                  value: AppFormatters.currency(total),
+                  light: true,
+                  isBold: true,
+                  large: true,
+                ),
               ],
             ),
           ),
@@ -346,7 +439,11 @@ class _PayMethodCard extends StatelessWidget {
                 color: sel ? AppColors.dark : AppColors.background,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(icon, size: 20, color: sel ? AppColors.primary : AppColors.textSecondary),
+              child: Icon(
+                icon,
+                size: 20,
+                color: sel ? AppColors.primary : AppColors.textSecondary,
+              ),
             ),
             const SizedBox(width: 12),
             // Título + subtítulo
@@ -356,13 +453,24 @@ class _PayMethodCard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       if (badge != null) ...[
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
-                            color: (badgeColor ?? AppColors.success).withValues(alpha: 0.12),
+                            color: (badgeColor ?? AppColors.success).withValues(
+                              alpha: 0.12,
+                            ),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
@@ -378,7 +486,13 @@ class _PayMethodCard extends StatelessWidget {
                       ],
                     ],
                   ),
-                  Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -396,7 +510,11 @@ class _PayMethodCard extends StatelessWidget {
                 ),
               ),
               child: sel
-                  ? const Icon(Icons.check_rounded, size: 14, color: AppColors.dark)
+                  ? const Icon(
+                      Icons.check_rounded,
+                      size: 14,
+                      color: AppColors.dark,
+                    )
                   : null,
             ),
           ],

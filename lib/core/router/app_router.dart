@@ -23,8 +23,10 @@ import '../../features/profile/screens/security_screen.dart';
 import '../../features/providers/screens/professional_profile_screen.dart';
 import '../../features/requests/screens/create_request_screen.dart';
 import '../../features/requests/screens/request_detail_screen.dart';
+import '../../features/requests/screens/requests_list_screen.dart';
 import '../../features/orders/screens/payment_screen.dart';
 import '../../features/reviews/screens/review_screen.dart';
+import '../../features/reviews/screens/sent_reviews_screen.dart';
 import '../../features/disputes/screens/dispute_detail_screen.dart';
 import '../../features/disputes/screens/open_dispute_screen.dart';
 import '../../features/disputes/screens/disputes_list_screen.dart';
@@ -159,14 +161,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, __) => const CreateRequestScreen(),
       ),
       GoRoute(
+        path: '/client/requests',
+        builder: (_, __) => const RequestsListScreen(),
+      ),
+      GoRoute(
         path: '/client/requests/:id',
         builder: (_, state) =>
             RequestDetailScreen(requestId: state.pathParameters['id']!),
       ),
       GoRoute(
-        path: '/payment/:proposalId',
+        path: '/payment/:orderId',
         builder: (_, state) => PaymentScreen(
-          proposalId: state.pathParameters['proposalId']!,
+          orderId: state.pathParameters['orderId']!,
           valor:
               double.tryParse(state.uri.queryParameters['valor'] ?? '0') ?? 0,
           titulo: Uri.decodeComponent(
@@ -187,6 +193,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           codigoOs: state.uri.queryParameters['codigoOs'] ?? '',
         ),
+      ),
+      GoRoute(
+        path: '/profile/reviews',
+        builder: (_, __) => const SentReviewsScreen(),
       ),
       GoRoute(
         path: '/provider/schedule',

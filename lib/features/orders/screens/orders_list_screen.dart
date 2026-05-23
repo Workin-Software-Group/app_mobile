@@ -8,6 +8,7 @@ import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
+import '../../requests/models/request_model.dart';
 import '../models/order_model.dart';
 
 final ordersProvider =
@@ -25,6 +26,20 @@ final ordersProvider =
             .toList();
       },
     );
+
+final clientOpenRequestsProvider = FutureProvider<List<RequestModel>>((
+  ref,
+) async {
+  final res = await ApiClient.dio.get(
+    '/requests',
+    queryParameters: {'status': 'ABERTA', 'limit': 20},
+  );
+  final data = res.data['data'] ?? res.data;
+  final list = data is Map ? data['requests'] ?? data['data'] ?? [] : data;
+  return (list as List<dynamic>)
+      .map((e) => RequestModel.fromJson(e as Map<String, dynamic>))
+      .toList();
+});
 
 class OrdersListScreen extends ConsumerStatefulWidget {
   final bool isProvider;
@@ -138,6 +153,17 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen>
             data: (orders) {
               if (orders.isEmpty) {
                 final isAtivos = t.$1 == 'Ativos';
+                if (!widget.isProvider && isAtivos) {
+                  return _OpenRequestsFallback(
+                    requestsAsync: ref.watch(clientOpenRequestsProvider),
+                    onRefresh: () async {
+                      ref.invalidate(ordersProvider(filter));
+                      ref.invalidate(clientOpenRequestsProvider);
+                      await ref.read(clientOpenRequestsProvider.future);
+                    },
+                  );
+                }
+
                 return EmptyState(
                   type: EmptyStateType.orders,
                   title: 'Nada por aqui ainda.',
@@ -183,6 +209,179 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen>
     if (s.contains('404')) return 'NOT_FOUND_404';
     if (s.contains('CONNECTION')) return 'CONNECTION_REFUSED_503';
     return 'ORDERS_LOAD_ERROR';
+  }
+}
+
+class _OpenRequestsFallback extends StatelessWidget {
+  final AsyncValue<List<RequestModel>> requestsAsync;
+  final Future<void> Function() onRefresh;
+
+  const _OpenRequestsFallback({
+    required this.requestsAsync,
+    required this.onRefresh,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return requestsAsync.when(
+      loading: () => ListView.separated(
+        padding: const EdgeInsets.all(16),
+        itemCount: 3,
+        separatorBuilder: (context, index) => const SizedBox(height: 10),
+        itemBuilder: (context, index) => const OrderCardSkeleton(),
+      ),
+      error: (error, stackTrace) => EmptyState(
+        type: EmptyStateType.orders,
+        title: 'Nada por aqui ainda.',
+        subtitle:
+            'Suas ordens aparecem aqui depois que uma proposta for aceita.',
+        buttonLabel: 'Buscar prestadores',
+        onButton: () => context.push('/search'),
+        linkLabel: 'publicar uma solicitacao aberta',
+        onLink: () => context.push('/client/requests/new'),
+      ),
+      data: (requests) {
+        if (requests.isEmpty) {
+          return EmptyState(
+            type: EmptyStateType.orders,
+            title: 'Nada por aqui ainda.',
+            subtitle:
+                'Voce ainda nao solicitou nenhum servico. Que tal comecar contratando seu primeiro profissional?',
+            buttonLabel: 'Buscar prestadores',
+            onButton: () => context.push('/search'),
+            linkLabel: 'publicar uma solicitacao aberta',
+            onLink: () => context.push('/client/requests/new'),
+          );
+        }
+
+        return RefreshIndicator(
+          color: AppColors.primary,
+          onRefresh: onRefresh,
+          child: ListView.separated(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+            itemCount: requests.length + 1,
+            separatorBuilder: (context, index) => const SizedBox(height: 10),
+            itemBuilder: (context, index) {
+              if (index == 0) {
+                return const _RequestsIntro();
+              }
+              return _OpenRequestCard(request: requests[index - 1]);
+            },
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _RequestsIntro extends StatelessWidget {
+  const _RequestsIntro();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Solicitacoes aguardando propostas',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                ),
+                SizedBox(height: 3),
+                Text(
+                  'Quando voce aceitar uma proposta, ela vira uma OS.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: () => context.push('/client/requests'),
+            child: const Text('Ver todas'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OpenRequestCard extends StatelessWidget {
+  final RequestModel request;
+
+  const _OpenRequestCard({required this.request});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: () => context.push('/client/requests/${request.id}'),
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            border: Border.all(color: AppColors.border),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  StatusChip(status: request.status),
+                  const SizedBox(width: 8),
+                  UrgencyChip(urgency: request.urgencia),
+                  const Spacer(),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.textTertiary,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                request.titulo,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                request.descricao,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  height: 1.4,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              if (request.criadoEm != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Criada em ${AppFormatters.dateTime(request.criadoEm!)}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textTertiary,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
