@@ -116,8 +116,9 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen>
               child: ListView.separated(
                 padding: const EdgeInsets.all(16),
                 itemCount: filtered.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
-                itemBuilder: (_, index) =>
+                separatorBuilder: (context, index) =>
+                    const SizedBox(height: 10),
+                itemBuilder: (context, index) =>
                     _RequestCard(request: filtered[index]),
               ),
             );
@@ -136,13 +137,70 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen>
   }
 }
 
-class _RequestCard extends StatelessWidget {
+class _RequestCard extends ConsumerStatefulWidget {
   final RequestModel request;
 
   const _RequestCard({required this.request});
 
   @override
+  ConsumerState<_RequestCard> createState() => _RequestCardState();
+}
+
+class _RequestCardState extends ConsumerState<_RequestCard> {
+  bool _isCancelling = false;
+
+  Future<void> _cancelRequest() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Cancelar solicitacao?'),
+        content: const Text(
+          'Prestadores nao poderao mais enviar propostas para esta solicitacao.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Voltar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('Cancelar'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+
+    setState(() => _isCancelling = true);
+    try {
+      await ApiClient.dio.patch('/requests/${widget.request.id}/cancel');
+      ref.invalidate(clientRequestsProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Solicitacao cancelada')));
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.toString()),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isCancelling = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final request = widget.request;
+    final canCancel =
+        request.status == 'ABERTA' || request.status == 'EM_NEGOCIACAO';
+
     return Material(
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(14),
@@ -198,6 +256,32 @@ class _RequestCard extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 11,
                     color: AppColors.textTertiary,
+                  ),
+                ),
+              ],
+              if (canCancel) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: _isCancelling ? null : _cancelRequest,
+                    icon: _isCancelling
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.close_rounded, size: 16),
+                    label: Text(_isCancelling ? 'Cancelando...' : 'Cancelar'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.error,
+                      visualDensity: VisualDensity.compact,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                    ),
                   ),
                 ),
               ],

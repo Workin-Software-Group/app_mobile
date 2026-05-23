@@ -79,47 +79,7 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen>
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.isProvider ? 'Minhas OS' : 'Ordens de Serviço'),
-        leading: BackButton(onPressed: () => context.pop()),
-        // Botão nova solicitação no AppBar (cliente)
-        actions: !widget.isProvider
-            ? [
-                Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: GestureDetector(
-                    onTap: () => context.push('/client/requests/new'),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.add_rounded,
-                            size: 16,
-                            color: AppColors.dark,
-                          ),
-                          SizedBox(width: 4),
-                          Text(
-                            'Nova',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.dark,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ]
-            : null,
+        automaticallyImplyLeading: false,
         bottom: TabBar(
           controller: _tab,
           labelColor: AppColors.textPrimary,
@@ -198,6 +158,16 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen>
           );
         }).toList(),
       ),
+      floatingActionButton: widget.isProvider
+          ? null
+          : FloatingActionButton(
+              heroTag: 'new-service-request',
+              onPressed: () => context.push('/client/requests/new'),
+              backgroundColor: AppColors.primary,
+              foregroundColor: AppColors.dark,
+              tooltip: 'Nova solicitacao',
+              child: const Icon(Icons.add_rounded),
+            ),
     );
   }
 
@@ -257,16 +227,9 @@ class _OpenRequestsFallback extends StatelessWidget {
         return RefreshIndicator(
           color: AppColors.primary,
           onRefresh: onRefresh,
-          child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-            itemCount: requests.length + 1,
-            separatorBuilder: (context, index) => const SizedBox(height: 10),
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                return const _RequestsIntro();
-              }
-              return _OpenRequestCard(request: requests[index - 1]);
-            },
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(18, 28, 18, 28),
+            children: [_PendingOrderCard(requests: requests)],
           ),
         );
       },
@@ -274,112 +237,143 @@ class _OpenRequestsFallback extends StatelessWidget {
   }
 }
 
-class _RequestsIntro extends StatelessWidget {
-  const _RequestsIntro();
+class _PendingOrderCard extends StatelessWidget {
+  final List<RequestModel> requests;
+
+  const _PendingOrderCard({required this.requests});
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
+    final latest = requests.first;
+    final countLabel = requests.length == 1
+        ? '1 solicitacao aberta'
+        : '${requests.length} solicitacoes abertas';
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Solicitacoes aguardando propostas',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                SizedBox(height: 3),
-                Text(
-                  'Quando voce aceitar uma proposta, ela vira uma OS.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
+                child: const Icon(
+                  Icons.hourglass_top_rounded,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Aguardando virar OS',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      countLabel,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Suas ordens de servico aparecem aqui depois que voce aceitar uma proposta de um prestador.',
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.45,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.edit_note_rounded,
+                  size: 20,
+                  color: AppColors.textSecondary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        latest.titulo,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Solicitacao mais recente aguardando propostas',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-          TextButton(
-            onPressed: () => context.push('/client/requests'),
-            child: const Text('Ver todas'),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () => context.push('/client/requests'),
+              icon: const Icon(Icons.list_alt_rounded, size: 18),
+              label: const Text('Ver solicitacoes'),
+              style: ElevatedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _OpenRequestCard extends StatelessWidget {
-  final RequestModel request;
-
-  const _OpenRequestCard({required this.request});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: () => context.push('/client/requests/${request.id}'),
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            border: Border.all(color: AppColors.border),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  StatusChip(status: request.status),
-                  const SizedBox(width: 8),
-                  UrgencyChip(urgency: request.urgencia),
-                  const Spacer(),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    color: AppColors.textTertiary,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                request.titulo,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                request.descricao,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13,
-                  height: 1.4,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              if (request.criadoEm != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'Criada em ${AppFormatters.dateTime(request.criadoEm!)}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textTertiary,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
       ),
     );
   }
