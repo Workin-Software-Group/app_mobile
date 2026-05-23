@@ -5,14 +5,18 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../orders/screens/orders_list_screen.dart';
 import '../models/proposal_model.dart';
 
-final proposalHistoryProvider = FutureProvider.family<List<ProposalModel>, String>((ref, id) async {
-  final res = await ApiClient.dio.get('/proposals/$id/history');
-  final data = res.data['data'] ?? res.data;
-  final list = data['rounds'] ?? data;
-  return (list as List<dynamic>).map((e) => ProposalModel.fromJson(e as Map<String, dynamic>)).toList();
-});
+final proposalHistoryProvider =
+    FutureProvider.family<List<ProposalModel>, String>((ref, id) async {
+      final res = await ApiClient.dio.get('/proposals/$id/history');
+      final data = res.data['data'] ?? res.data;
+      final list = data['rounds'] ?? data;
+      return (list as List<dynamic>)
+          .map((e) => ProposalModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+    });
 
 class NegotiationScreen extends ConsumerStatefulWidget {
   final String proposalId;
@@ -64,15 +68,35 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
   Future<void> _accept(String id, double valor) async {
     setState(() => _isLoading = true);
     try {
-      await ApiClient.dio.patch('/proposals/$id/accept');
+      final res = await ApiClient.dio.patch('/proposals/$id/accept');
+      final data = res.data['data'] ?? res.data;
+      final order = data['ordem_servico'] ?? data['order'];
+      final orderId = order?['id']?.toString();
+      if (orderId == null || orderId.isEmpty) {
+        throw const FormatException(
+          'OS criada, mas sem identificador retornado',
+        );
+      }
+      ref.invalidate(
+        ordersProvider((
+          isProvider: false,
+          status:
+              'AGUARDANDO_PAGAMENTO,AGENDADO,EM_ANDAMENTO,CONCLUIDO,EM_DISPUTA',
+        )),
+      );
       if (mounted) {
         // Vai para tela de pagamento com o valor
-        context.push('/payment/${id}?valor=$valor&titulo=${Uri.encodeComponent(widget.requestTitle)}');
+        context.push(
+          '/payment/$orderId?valor=$valor&titulo=${Uri.encodeComponent(widget.requestTitle)}',
+        );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text(e.toString()),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     } finally {
@@ -81,43 +105,57 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
   }
 
   Future<void> _reject(String id) async {
-    final ok = await _confirm('Recusar proposta?', 'O prestador será notificado. Você poderá aceitar outras propostas.');
+    final ok = await _confirm(
+      'Recusar proposta?',
+      'O prestador será notificado. Você poderá aceitar outras propostas.',
+    );
     if (!ok || !mounted) return;
     await ApiClient.dio.patch('/proposals/$id/reject');
     if (mounted) context.pop();
   }
 
   Future<void> _sendCounter(String parentId) async {
-    final valorText = _valorCtrl.text.replaceAll(',', '.').replaceAll('R\$', '').trim();
+    final valorText = _valorCtrl.text
+        .replaceAll(',', '.')
+        .replaceAll('R\$', '')
+        .trim();
     final valor = double.tryParse(valorText);
     if (valor == null || valor <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Informe um valor válido')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Informe um valor válido')));
       return;
     }
     if (_msgCtrl.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Informe uma mensagem')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Informe uma mensagem')));
       return;
     }
     setState(() => _isLoading = true);
     try {
-      await ApiClient.dio.post('/proposals/$parentId/counter', data: {
-        'valor': valor,
-        'prazo_dias': 1,
-        'mensagem': _msgCtrl.text.trim(),
-      });
+      await ApiClient.dio.post(
+        '/proposals/$parentId/counter',
+        data: {
+          'valor': valor,
+          'prazo_dias': 1,
+          'mensagem': _msgCtrl.text.trim(),
+        },
+      );
       _valorCtrl.clear();
       _msgCtrl.clear();
-      setState(() { _showCounter = false; });
+      setState(() {
+        _showCounter = false;
+      });
       ref.invalidate(proposalHistoryProvider(widget.proposalId));
       _scrollBottom();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text(e.toString()),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     } finally {
@@ -127,16 +165,26 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
 
   Future<bool> _confirm(String title, String body) async {
     return await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-        content: Text(body),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirmar')),
-        ],
-      ),
-    ) ?? false;
+          context: context,
+          builder: (_) => AlertDialog(
+            title: Text(
+              title,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            content: Text(body),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancelar'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Confirmar'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   @override
@@ -150,10 +198,19 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
         leading: BackButton(onPressed: () => context.pop()),
         title: Column(
           children: [
-            const Text('Negociação', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+            const Text(
+              'Negociação',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
             Text(
-              [if (widget.codigoOs != null) widget.codigoOs!, if (widget.prestadorNome != null) widget.prestadorNome!].join(' · '),
-              style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+              [
+                if (widget.codigoOs != null) widget.codigoOs!,
+                if (widget.prestadorNome != null) widget.prestadorNome!,
+              ].join(' · '),
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppColors.textSecondary,
+              ),
               overflow: TextOverflow.ellipsis,
             ),
           ],
@@ -164,11 +221,18 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
         ),
       ),
       body: historyAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
+        loading: () => const Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
         error: (e, _) => Center(child: Text('Erro: $e')),
         data: (rounds) {
           if (rounds.isEmpty) {
-            return const Center(child: Text('Nenhuma proposta encontrada', style: TextStyle(color: AppColors.textSecondary)));
+            return const Center(
+              child: Text(
+                'Nenhuma proposta encontrada',
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
+            );
           }
           final latest = rounds.last;
           final isMyTurn = widget.isClient && latest.status == 'ENVIADA';
@@ -178,7 +242,8 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
           return Column(
             children: [
               // ── Banner "Sua vez de responder" ───────────
-              if (isMyTurn) _TurnBanner(proposal: latest, totalRounds: rounds.length),
+              if (isMyTurn)
+                _TurnBanner(proposal: latest, totalRounds: rounds.length),
 
               // ── Lista de propostas/contrapropostas ───────
               Expanded(
@@ -201,7 +266,9 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
               ),
 
               // ── Painel inferior ──────────────────────────
-              if (!_showCounter && widget.isClient && latest.status == 'ENVIADA')
+              if (!_showCounter &&
+                  widget.isClient &&
+                  latest.status == 'ENVIADA')
                 _ActionBar(
                   valor: latest.valor,
                   isLoading: _isLoading,
@@ -255,7 +322,11 @@ class _TurnBanner extends StatelessWidget {
             child: Center(
               child: Text(
                 '$totalRounds/0',
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.dark),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.dark,
+                ),
               ),
             ),
           ),
@@ -266,7 +337,11 @@ class _TurnBanner extends StatelessWidget {
               children: [
                 const Text(
                   'Sua vez de responder',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
                 ),
                 Text(
                   'O prestador leu uma contraproposta há ${AppFormatters.timeAgo(proposal.criadoEm ?? DateTime.now())}',
@@ -342,7 +417,9 @@ class _NegoBubble extends StatelessWidget {
                       bottomLeft: Radius.circular(16),
                       bottomRight: Radius.circular(16),
                     ),
-                    border: isProvider ? null : Border.all(color: AppColors.border),
+                    border: isProvider
+                        ? null
+                        : Border.all(color: AppColors.border),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -351,7 +428,9 @@ class _NegoBubble extends StatelessWidget {
                         proposal.mensagem,
                         style: TextStyle(
                           fontSize: 14,
-                          color: isProvider ? Colors.white : AppColors.textPrimary,
+                          color: isProvider
+                              ? Colors.white
+                              : AppColors.textPrimary,
                           height: 1.4,
                         ),
                       ),
@@ -359,7 +438,10 @@ class _NegoBubble extends StatelessWidget {
                       if (isProvider && isLast) ...[
                         const SizedBox(height: 10),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(8),
@@ -367,9 +449,20 @@ class _NegoBubble extends StatelessWidget {
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.check_circle_rounded, size: 14, color: AppColors.success),
+                              Icon(
+                                Icons.check_circle_rounded,
+                                size: 14,
+                                color: AppColors.success,
+                              ),
                               SizedBox(width: 6),
-                              Text('Inclui garantia 90 dias', style: TextStyle(fontSize: 11, color: Colors.white70, fontWeight: FontWeight.w500)),
+                              Text(
+                                'Inclui garantia 90 dias',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.white70,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -381,8 +474,11 @@ class _NegoBubble extends StatelessWidget {
                 // Timestamp
                 if (proposal.criadoEm != null)
                   Text(
-                    _dayLabel(proposal.criadoEm!) + ' · ' + AppFormatters.time(proposal.criadoEm!),
-                    style: const TextStyle(fontSize: 10, color: AppColors.textTertiary),
+                    '${_dayLabel(proposal.criadoEm!)} · ${AppFormatters.time(proposal.criadoEm!)}',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: AppColors.textTertiary,
+                    ),
                   ),
               ],
             ),
@@ -420,9 +516,23 @@ class _Tag extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: TextStyle(fontSize: 9, color: dark ? Colors.white54 : AppColors.textTertiary, letterSpacing: 0.5)),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 9,
+              color: dark ? Colors.white54 : AppColors.textTertiary,
+              letterSpacing: 0.5,
+            ),
+          ),
           const SizedBox(height: 1),
-          Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: dark ? Colors.white : AppColors.textPrimary)),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: dark ? Colors.white : AppColors.textPrimary,
+            ),
+          ),
         ],
       ),
     );
@@ -446,7 +556,12 @@ class _ActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.fromLTRB(16, 14, 16, MediaQuery.of(context).padding.bottom + 14),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        14,
+        16,
+        MediaQuery.of(context).padding.bottom + 14,
+      ),
       decoration: const BoxDecoration(
         color: AppColors.surface,
         border: Border(top: BorderSide(color: AppColors.border)),
@@ -461,13 +576,25 @@ class _ActionBar extends StatelessWidget {
               onPressed: isLoading ? null : onAccept,
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 15),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
               child: isLoading
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.dark))
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.dark,
+                      ),
+                    )
                   : Text(
                       'Aceitar por ${AppFormatters.currency(valor)} ✓',
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
             ),
           ),
@@ -482,9 +609,14 @@ class _ActionBar extends StatelessWidget {
                     foregroundColor: AppColors.error,
                     side: const BorderSide(color: AppColors.error),
                     padding: const EdgeInsets.symmetric(vertical: 13),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                  child: const Text('Recusar', style: TextStyle(fontWeight: FontWeight.w600)),
+                  child: const Text(
+                    'Recusar',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -493,9 +625,14 @@ class _ActionBar extends StatelessWidget {
                   onPressed: onCounter,
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 13),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                  child: const Text('Contraproposta', style: TextStyle(fontWeight: FontWeight.w600)),
+                  child: const Text(
+                    'Contraproposta',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 ),
               ),
             ],
@@ -525,7 +662,12 @@ class _CounterSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(context).padding.bottom + 16),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        MediaQuery.of(context).padding.bottom + 16,
+      ),
       decoration: const BoxDecoration(
         color: AppColors.surface,
         border: Border(top: BorderSide(color: AppColors.border)),
@@ -536,9 +678,15 @@ class _CounterSheet extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Text('Sua contraproposta', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              const Text(
+                'Sua contraproposta',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              ),
               const Spacer(),
-              IconButton(onPressed: onCancel, icon: const Icon(Icons.close_rounded, size: 20)),
+              IconButton(
+                onPressed: onCancel,
+                icon: const Icon(Icons.close_rounded, size: 20),
+              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -547,12 +695,17 @@ class _CounterSheet extends StatelessWidget {
               Expanded(
                 child: TextField(
                   controller: valorCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: const InputDecoration(
                     labelText: 'Valor (R\$)',
                     prefixText: 'R\$ ',
                     border: OutlineInputBorder(),
-                    contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 12,
+                    ),
                   ),
                 ),
               ),
@@ -565,7 +718,10 @@ class _CounterSheet extends StatelessWidget {
             decoration: const InputDecoration(
               hintText: 'Justifique sua contraproposta...',
               border: OutlineInputBorder(),
-              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 12,
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -575,11 +731,23 @@ class _CounterSheet extends StatelessWidget {
               onPressed: isLoading ? null : onSend,
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               child: isLoading
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.dark))
-                  : const Text('Enviar contraproposta', style: TextStyle(fontWeight: FontWeight.w700)),
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.dark,
+                      ),
+                    )
+                  : const Text(
+                      'Enviar contraproposta',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
             ),
           ),
         ],

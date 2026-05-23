@@ -196,7 +196,11 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                       final sel = _tags.contains(tag);
                       return GestureDetector(
                         onTap: () => setState(() {
-                          if (sel) _tags.remove(tag); else _tags.add(tag);
+                          if (sel) {
+                            _tags.remove(tag);
+                          } else {
+                            _tags.add(tag);
+                          }
                         }),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 180),
