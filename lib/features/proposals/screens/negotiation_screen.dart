@@ -67,7 +67,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
       await ApiClient.dio.patch('/proposals/$id/accept');
       if (mounted) {
         // Vai para tela de pagamento com o valor
-        context.push('/payment/${id}?valor=$valor&titulo=${Uri.encodeComponent(widget.requestTitle)}');
+        context.push('/payment/$id?valor=$valor&titulo=${Uri.encodeComponent(widget.requestTitle)}');
       }
     } catch (e) {
       if (mounted) {
@@ -381,7 +381,7 @@ class _NegoBubble extends StatelessWidget {
                 // Timestamp
                 if (proposal.criadoEm != null)
                   Text(
-                    _dayLabel(proposal.criadoEm!) + ' · ' + AppFormatters.time(proposal.criadoEm!),
+                    '${_dayLabel(proposal.criadoEm!)} · ${AppFormatters.time(proposal.criadoEm!)}',
                     style: const TextStyle(fontSize: 10, color: AppColors.textTertiary),
                   ),
               ],

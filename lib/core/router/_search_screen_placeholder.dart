@@ -7,7 +7,6 @@ import '../widgets/skeleton.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/error_state.dart';
 import '../../features/discovery/models/provider_model.dart';
-import '../../features/requests/screens/create_request_screen.dart';
 
 // ── Providers ──────────────────────────────────────────────────────────────
 
@@ -571,7 +570,7 @@ class _ColoredAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final idx = name.codeUnits.fold(0, (a, b) => a + b) % _colors.length;
-    final initials = name.trim().split(' ') is List && name.trim().split(' ').length >= 2
+    final initials = name.trim().split(' ').length >= 2
         ? '${name.trim().split(' ').first[0]}${name.trim().split(' ').last[0]}'.toUpperCase()
         : name.substring(0, name.length.clamp(0, 2)).toUpperCase();
     return CircleAvatar(
@@ -654,7 +653,11 @@ class _FiltersSheetState extends State<_FiltersSheet> {
                         onTap: () {
                           setState(() {
                             final updated = List<String>.from(_filters.categorias);
-                            if (selected) updated.remove(c['nome']); else updated.add(c['nome'] as String);
+                            if (selected) {
+                              updated.remove(c['nome']);
+                            } else {
+                              updated.add(c['nome'] as String);
+                            }
                             _filters = _filters.copyWith(categorias: updated);
                           });
                         },
@@ -834,7 +837,7 @@ class _ToggleRow extends StatelessWidget {
           Switch(
             value: value,
             onChanged: onChanged,
-            activeColor: AppColors.primary,
+            activeThumbColor: AppColors.primary,
             activeTrackColor: AppColors.dark,
           ),
         ],

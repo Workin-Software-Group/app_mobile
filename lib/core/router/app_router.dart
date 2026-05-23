@@ -22,6 +22,7 @@ import '../../features/profile/screens/addresses_screen.dart';
 import '../../features/profile/screens/security_screen.dart';
 import '../../features/providers/screens/professional_profile_screen.dart';
 import '../../features/requests/screens/create_request_screen.dart';
+import '../../features/requests/screens/request_detail_screen.dart';
 import '../../features/orders/screens/payment_screen.dart';
 import '../../features/reviews/screens/review_screen.dart';
 import '../../features/disputes/screens/dispute_detail_screen.dart';
@@ -156,6 +157,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/client/requests/new',
         builder: (_, __) => const CreateRequestScreen(),
+      ),
+      GoRoute(
+        path: '/client/requests/:id',
+        builder: (_, state) =>
+            RequestDetailScreen(requestId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/payment/:proposalId',
