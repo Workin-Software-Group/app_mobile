@@ -184,13 +184,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       icon: Icons.receipt_long_outlined,
                       title: 'Minhas solicitações',
                       subtitle: '2 ativas · 14 históricas',
-                      onTap: () => context.push('/client/orders'),
+                      onTap: () => context.push('/client/requests'),
                     ),
                     _Item(
                       icon: Icons.star_outline_rounded,
                       title: 'Avaliações que enviei',
                       subtitle: '11 prestadores avaliados',
-                      onTap: () => _showComingSoon('Avaliações'),
+                      onTap: () => context.push('/profile/reviews'),
                     ),
                     _Item(
                       icon: Icons.credit_card_outlined,

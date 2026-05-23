@@ -35,7 +35,7 @@ class AuthRepository {
         'email': email,
         'senha': senha,
         'tipo_usuario': tipoUsuario,
-        if (telefone != null) 'telefone': telefone,
+        'telefone': ?telefone,
       });
       final data = res.data['data'] ?? res.data;
       await SecureStorage.saveTokens(
@@ -89,7 +89,9 @@ class AuthRepository {
       if (e.type == DioExceptionType.connectionTimeout ||
           e.type == DioExceptionType.receiveTimeout ||
           e.type == DioExceptionType.connectionError ||
-          e.type == DioExceptionType.unknown) return null;
+          e.type == DioExceptionType.unknown) {
+        return null;
+      }
       return null; // qualquer erro na splash → vai para login
     } catch (_) {
       return null;

@@ -159,7 +159,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         queryParameters: params,
       );
       final data = res.data['data'] ?? res.data;
-      final list = data['providers'] ?? data;
+      final list = data is Map ? data['providers'] ?? data['data'] ?? [] : data;
       setState(() {
         _results = (list as List)
             .map((e) => ProviderModel.fromJson(e as Map<String, dynamic>))

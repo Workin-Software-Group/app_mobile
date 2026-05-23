@@ -288,8 +288,9 @@ class _DateDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     final now = DateTime.now();
     String label;
-    if (dt.day == now.day) label = 'Hoje';
-    else if (dt.day == now.day - 1) label = 'Ontem';
+    if (dt.day == now.day) {
+      label = 'Hoje';
+    } else if (dt.day == now.day - 1) label = 'Ontem';
     else label = AppFormatters.date(dt).toUpperCase();
 
     return Padding(

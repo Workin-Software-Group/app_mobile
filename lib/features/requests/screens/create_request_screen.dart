@@ -102,10 +102,167 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     );
   }
 
+  Future<void> _openAiAssistant(List<Map<String, dynamic>> categories) async {
+    final draft = await showModalBottomSheet<_AiRequestDraft>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) =>
+          _AiRequestSheet(categories: categories, buildDraft: _buildAiDraft),
+    );
+
+    if (draft == null || !mounted) return;
+    setState(() {
+      _tituloCtrl.text = draft.title;
+      _descCtrl.text = draft.description;
+      _urgencia = draft.urgency;
+      if (draft.categoryId != null) _categoriaId = draft.categoryId;
+    });
+    _showSnack('Rascunho preenchido com IA');
+  }
+
+  _AiRequestDraft _buildAiDraft(
+    String prompt,
+    List<Map<String, dynamic>> categories,
+  ) {
+    final cleanPrompt = prompt.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final title = _suggestTitle(cleanPrompt);
+    final description = _suggestDescription(cleanPrompt);
+
+    return _AiRequestDraft(
+      title: title,
+      description: description,
+      urgency: _suggestUrgency(cleanPrompt),
+      categoryId: _suggestCategoryId(cleanPrompt, categories),
+    );
+  }
+
+  String _suggestTitle(String prompt) {
+    final firstPart = prompt
+        .split(RegExp(r'[.!?;]'))
+        .first
+        .trim()
+        .replaceAll(RegExp(r'\s+'), ' ');
+    final raw = firstPart.isEmpty ? prompt : firstPart;
+    final words = raw.split(' ').where((w) => w.trim().isNotEmpty).take(7);
+    final title = words.join(' ');
+    if (title.isEmpty) return 'Solicitacao de servico';
+    return title[0].toUpperCase() + title.substring(1);
+  }
+
+  String _suggestDescription(String prompt) {
+    final normalized = prompt.trim();
+    if (normalized.length >= 80) return normalized;
+    return '$normalized. Favor avaliar o local, informar materiais necessarios e combinar o melhor horario para execucao.';
+  }
+
+  String _suggestUrgency(String prompt) {
+    final text = _normalize(prompt);
+    if (_hasAny(text, const [
+      'urgente',
+      'emergencia',
+      'hoje',
+      'agora',
+      'vazamento',
+      'sem energia',
+      'curto circuito',
+      'entupido',
+    ])) {
+      return 'ALTA';
+    }
+    if (_hasAny(text, const [
+      'sem pressa',
+      'quando puder',
+      'proxima semana',
+      'na semana',
+      'orcamento',
+    ])) {
+      return 'BAIXA';
+    }
+    return 'MEDIA';
+  }
+
+  String? _suggestCategoryId(
+    String prompt,
+    List<Map<String, dynamic>> categories,
+  ) {
+    if (categories.isEmpty) return null;
+
+    final text = _normalize(prompt);
+    final matches = <String, List<String>>{
+      'eletri': [
+        'chuveiro',
+        'tomada',
+        'lampada',
+        'energia',
+        'disjuntor',
+        'fio',
+      ],
+      'encana': ['vazamento', 'cano', 'torneira', 'pia', 'ralo', 'descarga'],
+      'limpez': ['limpeza', 'faxina', 'limpar', 'pos obra'],
+      'pintur': ['pintura', 'pintar', 'tinta', 'parede'],
+      'reform': ['reforma', 'quebrar', 'conserto', 'reparo', 'instalar'],
+      'jardin': ['jardim', 'grama', 'poda', 'planta'],
+      'marce': ['madeira', 'armario', 'porta', 'movel', 'prateleira'],
+    };
+
+    var bestScore = 0;
+    String? bestId;
+    for (final category in categories) {
+      final id = category['id'] as String?;
+      final name = _normalize(category['nome']?.toString() ?? '');
+      var score = text.contains(name) && name.isNotEmpty ? 4 : 0;
+      for (final entry in matches.entries) {
+        if (!name.contains(entry.key)) continue;
+        score += entry.value.where(text.contains).length * 2;
+      }
+      if (score > bestScore && id != null) {
+        bestScore = score;
+        bestId = id;
+      }
+    }
+    return bestId;
+  }
+
+  bool _hasAny(String text, List<String> terms) => terms.any(text.contains);
+
+  String _normalize(String value) {
+    return value.toLowerCase().replaceAllMapped(
+      RegExp(r'[áàâãäéèêëíìîïóòôõöúùûüç]'),
+      (m) => const {
+        'á': 'a',
+        'à': 'a',
+        'â': 'a',
+        'ã': 'a',
+        'ä': 'a',
+        'é': 'e',
+        'è': 'e',
+        'ê': 'e',
+        'ë': 'e',
+        'í': 'i',
+        'ì': 'i',
+        'î': 'i',
+        'ï': 'i',
+        'ó': 'o',
+        'ò': 'o',
+        'ô': 'o',
+        'õ': 'o',
+        'ö': 'o',
+        'ú': 'u',
+        'ù': 'u',
+        'û': 'u',
+        'ü': 'u',
+        'ç': 'c',
+      }[m.group(0)]!,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final categoriesAsync = ref.watch(categoriesProvider);
     final addressesAsync = ref.watch(addressesProvider);
+    final categories =
+        categoriesAsync.asData?.value ?? const <Map<String, dynamic>>[];
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -137,7 +294,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 104),
           children: [
             // Headline
             const Text(
@@ -459,6 +616,14 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
           ],
         ),
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _openAiAssistant(categories),
+        backgroundColor: AppColors.dark,
+        foregroundColor: AppColors.primary,
+        elevation: 3,
+        icon: const Icon(Icons.auto_awesome_rounded),
+        label: const Text('IA', style: TextStyle(fontWeight: FontWeight.w800)),
+      ),
     );
   }
 
@@ -492,6 +657,255 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     if (n.contains('jardin')) return Icons.yard_rounded;
     if (n.contains('marce')) return Icons.carpenter_rounded;
     return Icons.construction_rounded;
+  }
+}
+
+class _AiRequestDraft {
+  final String title;
+  final String description;
+  final String urgency;
+  final String? categoryId;
+
+  const _AiRequestDraft({
+    required this.title,
+    required this.description,
+    required this.urgency,
+    required this.categoryId,
+  });
+}
+
+class _AiRequestSheet extends StatefulWidget {
+  final List<Map<String, dynamic>> categories;
+  final _AiRequestDraft Function(String, List<Map<String, dynamic>>) buildDraft;
+
+  const _AiRequestSheet({required this.categories, required this.buildDraft});
+
+  @override
+  State<_AiRequestSheet> createState() => _AiRequestSheetState();
+}
+
+class _AiRequestSheetState extends State<_AiRequestSheet> {
+  final _promptCtrl = TextEditingController();
+  _AiRequestDraft? _draft;
+  bool _isGenerating = false;
+
+  @override
+  void dispose() {
+    _promptCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _generate() async {
+    final prompt = _promptCtrl.text.trim();
+    if (prompt.length < 12) return;
+
+    setState(() => _isGenerating = true);
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    if (!mounted) return;
+
+    setState(() {
+      _draft = widget.buildDraft(prompt, widget.categories);
+      _isGenerating = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.of(context).viewInsets.bottom;
+    final canGenerate = _promptCtrl.text.trim().length >= 12;
+
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 180),
+      padding: EdgeInsets.only(bottom: bottom),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.border,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.auto_awesome_rounded,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      'Preencher com IA',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: _promptCtrl,
+                minLines: 4,
+                maxLines: 6,
+                maxLength: 420,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText:
+                      'Ex: preciso trocar um chuveiro queimado hoje, talvez precise revisar a fiacao do banheiro.',
+                  counterText: '',
+                  filled: true,
+                  fillColor: AppColors.background,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: AppColors.border),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: AppColors.border),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(
+                      color: AppColors.primary,
+                      width: 2,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (_draft != null) _AiDraftPreview(draft: _draft!),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text('Cancelar'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 2,
+                    child: ElevatedButton.icon(
+                      onPressed: _isGenerating
+                          ? null
+                          : _draft == null
+                          ? canGenerate
+                                ? _generate
+                                : null
+                          : () => Navigator.of(context).pop(_draft),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: _isGenerating
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Icon(
+                              _draft == null
+                                  ? Icons.auto_awesome_rounded
+                                  : Icons.check_rounded,
+                              size: 18,
+                            ),
+                      label: Text(_draft == null ? 'Gerar rascunho' : 'Usar'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AiDraftPreview extends StatelessWidget {
+  final _AiRequestDraft draft;
+
+  const _AiDraftPreview({required this.draft});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.primaryLight.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.22)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            draft.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            draft.description,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12,
+              height: 1.35,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Urgencia: ${draft.urgency}',
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: AppColors.primary,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

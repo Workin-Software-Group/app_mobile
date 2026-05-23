@@ -6,7 +6,6 @@ import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/status_chip.dart';
-import '../../auth/providers/auth_provider.dart';
 import '../models/order_model.dart';
 
 final orderDetailProvider = FutureProvider.family<OrderModel, String>((ref, id) async {

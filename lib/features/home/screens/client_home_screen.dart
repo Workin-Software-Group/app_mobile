@@ -44,7 +44,6 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
       orElse: () => const <ProviderModel>[],
     );
     final filteredProviders = _filterProviders(allProviders, _searchQuery);
-    final hasSearch = _searchQuery.trim().isNotEmpty;
     final topPad = MediaQuery.of(context).padding.top;
 
     return Scaffold(
@@ -56,7 +55,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
             child: MapScreen(
               providers: filteredProviders,
               embedded: true,
-              showFallbackMarkers: !hasSearch,
+              showFallbackMarkers: false,
             ),
           ),
 
@@ -199,17 +198,19 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
               providers: [],
               activeOrders: [],
               proposals: 0,
+              showDemoProviders: false,
             ),
             error: (_, _) => const _HomeBottomSheet(
               providers: [],
               activeOrders: [],
               proposals: 0,
+              showDemoProviders: false,
             ),
             data: (d) => _HomeBottomSheet(
               providers: filteredProviders,
               activeOrders: d.activeOrders,
               proposals: d.pendingProposals.length,
-              showDemoProviders: !hasSearch,
+              showDemoProviders: false,
             ),
           ),
         ],
