@@ -41,6 +41,9 @@ dependencies:
   # Utils
   equatable: ^2.0.7
 
+  #login 
+  google_sign_in: ^6.2.1
+
   # Fonts
   google_fonts: ^6.2.1
 

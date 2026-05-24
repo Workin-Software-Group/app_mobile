@@ -25,6 +25,37 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
+  Future<void> _loginWithGoogle() async {
+    final ok = await ref.read(authProvider.notifier).loginWithGoogle();
+    if (!mounted) return;
+    if (ok) {
+      final user = ref.read(authProvider).user!;
+      if (user.isAmbos) {
+        context.go('/role-selection');
+      } else if (user.isPrestador) {
+        context.go('/provider');
+      } else {
+        context.go('/client');
+      }
+    } else {
+      final authState = ref.read(authProvider);
+      final pending = authState.pendingGoogleUser;
+      if (pending != null) {
+        // Não limpa pendingGoogleUser aqui — RegisterScreen precisa do googleIdToken
+        context.push(
+          '/register?nome=${Uri.encodeComponent(pending.nome)}&email=${Uri.encodeComponent(pending.email)}&from_google=1',
+        );
+        return;
+      }
+      final error = authState.error;
+      if (error != null && !error.contains('cancelado')) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error), backgroundColor: AppColors.error),
+        );
+      }
+    }
+  }
+
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
     final ok = await ref.read(authProvider.notifier).login(
@@ -162,32 +193,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _SocialButton(
-                        label: 'Google',
-                        icon: Icons.g_mobiledata_rounded,
-                        onPressed: () {},
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _SocialButton(
-                        label: 'Apple',
-                        icon: Icons.apple_rounded,
-                        onPressed: () {},
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _SocialButton(
-                        label: 'Facebook',
-                        icon: Icons.facebook_rounded,
-                        onPressed: () {},
-                      ),
-                    ),
-                  ],
+                _SocialButton(
+                  label: 'Google',
+                  icon: Icons.g_mobiledata_rounded,
+                  onPressed: isLoading ? null : _loginWithGoogle,
                 ),
                 const SizedBox(height: 32),
                 Center(
@@ -217,26 +226,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 class _SocialButton extends StatelessWidget {
   final String label;
   final IconData icon;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   const _SocialButton({required this.label, required this.icon, required this.onPressed});
 
   @override
   Widget build(BuildContext context) {
-    return OutlinedButton(
-      onPressed: onPressed,
-      style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        minimumSize: const Size(0, 44),
-        side: const BorderSide(color: AppColors.border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: AppColors.textSecondary, size: 22),
-          const SizedBox(height: 2),
-          Text(label, style: const TextStyle(fontSize: 10, color: AppColors.textSecondary)),
-        ],
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          side: const BorderSide(color: AppColors.border),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+        icon: Icon(icon, color: AppColors.textSecondary, size: 22),
+        label: Text(
+          label,
+          style: const TextStyle(fontSize: 14, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+        ),
       ),
     );
   }

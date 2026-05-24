@@ -827,24 +827,36 @@ class _LogoutButton extends ConsumerWidget {
               'Sair da conta',
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
-            content: const Text('Tem certeza que deseja sair?'),
-            actions: [
-              TextButton(
-                onPressed: () => ctx.pop(false),
-                child: const Text('Cancelar'),
-              ),
-              ElevatedButton(
-                onPressed: () => ctx.pop(true),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.error,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Tem certeza que deseja sair?'),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () => ctx.pop(true),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.error,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                    child: const Text('Sair'),
                   ),
                 ),
-                child: const Text('Sair'),
-              ),
-            ],
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextButton(
+                    onPressed: () => ctx.pop(false),
+                    child: const Text('Cancelar'),
+                  ),
+                ),
+              ],
+            ),
           ),
         );
         if (ok == true) {
