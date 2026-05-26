@@ -26,7 +26,8 @@ class ClientShell extends StatelessWidget {
       return 1;
     }
     if (path.startsWith('/messages') || path.startsWith('/chat')) return 2;
-    if (path.startsWith('/profile')) return 3;
+    if (path.startsWith('/client/payments')) return 3;
+    if (path.startsWith('/profile')) return 4;
     return 0;
   }
 
@@ -39,6 +40,8 @@ class ClientShell extends StatelessWidget {
       case 2:
         context.go('/messages');
       case 3:
+        context.go('/client/payments');
+      case 4:
         context.go('/profile');
     }
   }
@@ -105,6 +108,11 @@ class _FloatingNav extends StatelessWidget {
       Icons.chat_bubble_outline_rounded,
       Icons.chat_bubble_rounded,
       'Chat',
+    ),
+    _NavItem(
+      Icons.account_balance_wallet_outlined,
+      Icons.account_balance_wallet_rounded,
+      'Pagamento',
     ),
     _NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'Perfil'),
   ];
