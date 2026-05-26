@@ -44,7 +44,18 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/', builder: (_, __) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
-      GoRoute(path: '/register', builder: (_, __) => const RegisterScreen()),
+      GoRoute(
+        path: '/register',
+        builder: (_, state) => RegisterScreen(
+          prefilledNome: state.uri.queryParameters['nome'] != null
+              ? Uri.decodeComponent(state.uri.queryParameters['nome']!)
+              : null,
+          prefilledEmail: state.uri.queryParameters['email'] != null
+              ? Uri.decodeComponent(state.uri.queryParameters['email']!)
+              : null,
+          fromGoogle: state.uri.queryParameters['from_google'] == '1',
+        ),
+      ),
       GoRoute(
         path: '/forgot-password',
         builder: (_, __) => const ForgotPasswordScreen(),

@@ -1,10 +1,71 @@
 import 'package:dio/dio.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/secure_storage.dart';
 import '../models/user_model.dart';
 
 class AuthRepository {
   final Dio _dio = ApiClient.dio;
+
+  static const _googleWebClientId =
+      '702329625996-8hdfoiais95hqvo52r5og2ep7k551kqr.apps.googleusercontent.com';
+
+  Future<UserModel> loginWithGoogle() async {
+    final googleSignIn = GoogleSignIn(serverClientId: _googleWebClientId);
+    await googleSignIn.signOut();
+    final account = await googleSignIn.signIn();
+    if (account == null) throw ApiException('Login com Google cancelado');
+
+    final auth = await account.authentication;
+    final idToken = auth.idToken;
+    if (idToken == null) throw ApiException('Falha ao obter token do Google');
+
+    try {
+      final res = await _dio.post('/auth/google', data: {'id_token': idToken});
+      final data = res.data['data'] ?? res.data;
+      await SecureStorage.saveTokens(
+        accessToken: data['access_token'],
+        refreshToken: data['refresh_token'],
+      );
+      final user = UserModel.fromJson(data['usuario'] ?? data);
+      await SecureStorage.saveUserInfo(id: user.id, type: user.tipoUsuario);
+      return user;
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      if (status != null && status >= 400 && status < 500) {
+        throw GoogleUserNotFoundException(
+          nome: account.displayName ?? '',
+          email: account.email,
+          googleIdToken: idToken,
+        );
+      }
+      throw ApiException.fromDio(e);
+    }
+  }
+
+  Future<UserModel> registerWithGoogle({
+    required String googleIdToken,
+    required String tipoUsuario,
+    String? telefone,
+  }) async {
+    try {
+      final res = await _dio.post('/auth/google/register', data: {
+        'id_token': googleIdToken,
+        'tipo_usuario': tipoUsuario,
+        'telefone': ?telefone,
+      });
+      final data = res.data['data'] ?? res.data;
+      await SecureStorage.saveTokens(
+        accessToken: data['access_token'],
+        refreshToken: data['refresh_token'],
+      );
+      final user = UserModel.fromJson(data['usuario'] ?? data);
+      await SecureStorage.saveUserInfo(id: user.id, type: user.tipoUsuario);
+      return user;
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
+  }
 
   Future<UserModel> login({required String email, required String senha}) async {
     try {
