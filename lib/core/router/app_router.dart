@@ -15,6 +15,8 @@ import '../../features/proposals/screens/negotiation_screen.dart';
 import '../../features/chat/screens/chats_list_screen.dart';
 import '../../features/chat/screens/chat_screen.dart';
 import '../../features/wallet/screens/wallet_screen.dart';
+import '../../features/wallet/screens/client_payments_screen.dart';
+import '../../features/wallet/screens/client_cards_screen.dart';
 import '../../features/notifications/screens/notifications_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/profile/screens/edit_profile_screen.dart';
@@ -87,6 +89,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/messages',
             builder: (_, __) => const ChatsListScreen(),
+          ),
+          GoRoute(
+            path: '/client/payments',
+            builder: (_, __) => const ClientPaymentsScreen(),
+          ),
+          GoRoute(
+            path: '/client/cards',
+            builder: (context, state) => const ClientCardsScreen(),
           ),
           GoRoute(
             path: '/profile',
