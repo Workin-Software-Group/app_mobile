@@ -12,7 +12,7 @@ final proposalHistoryProvider =
     FutureProvider.family<List<ProposalModel>, String>((ref, id) async {
       final res = await ApiClient.dio.get('/proposals/$id/history');
       final data = res.data['data'] ?? res.data;
-      final list = data['rounds'] ?? data;
+      final list = data is Map ? data['rounds'] ?? data['data'] ?? [] : data;
       return (list as List<dynamic>)
           .map((e) => ProposalModel.fromJson(e as Map<String, dynamic>))
           .toList();

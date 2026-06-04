@@ -6,12 +6,16 @@ class RequestModel {
   final String? categoriaNome;
   final String enderecoId;
   final String? enderecoLabel;
+  final String? enderecoBairro;
+  final String? enderecoCidade;
   final String urgencia;
   final String status;
   final String clienteId;
   final String? clienteNome;
+  final String? clienteFoto;
   final DateTime? criadoEm;
   final int? totalPropostas;
+  final String? minhaPropostaId;
 
   const RequestModel({
     required this.id,
@@ -21,12 +25,16 @@ class RequestModel {
     this.categoriaNome,
     required this.enderecoId,
     this.enderecoLabel,
+    this.enderecoBairro,
+    this.enderecoCidade,
     required this.urgencia,
     required this.status,
     required this.clienteId,
     this.clienteNome,
+    this.clienteFoto,
     this.criadoEm,
     this.totalPropostas,
+    this.minhaPropostaId,
   });
 
   factory RequestModel.fromJson(Map<String, dynamic> json) {
@@ -43,12 +51,16 @@ class RequestModel {
       enderecoLabel: endereco != null
           ? '${endereco['rua'] ?? ''}, ${endereco['numero'] ?? ''}'
           : null,
+      enderecoBairro: endereco?['bairro'],
+      enderecoCidade: endereco?['cidade'],
       urgencia: json['urgencia'] ?? 'MEDIA',
       status: json['status'] ?? 'ABERTA',
       clienteId: cliente?['id'] ?? json['cliente_id'] ?? '',
       clienteNome: cliente?['nome'],
+      clienteFoto: cliente?['foto_perfil'],
       criadoEm: json['criado_em'] != null ? DateTime.tryParse(json['criado_em']) : null,
       totalPropostas: json['total_propostas'],
+      minhaPropostaId: (json['minha_proposta'] as Map<String, dynamic>?)?['id']?.toString(),
     );
   }
 }

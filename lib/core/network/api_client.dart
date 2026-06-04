@@ -4,7 +4,7 @@ import '../storage/secure_storage.dart';
 class ApiClient {
   // 10.0.2.2   → Android Emulator (aponta para 127.0.0.1 do PC)
   // 192.168.1.14 → Celular físico na mesma rede Wi-Fi
-  static const String baseUrl = 'http://192.168.1.14:8000/api/v1';
+  static const String baseUrl = 'http://192.168.0.232:8000/api/v1';
 
   static Dio? _dio;
 

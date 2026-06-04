@@ -5,6 +5,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../chat/screens/chats_list_screen.dart';
 import '../../orders/models/order_model.dart';
 import '../providers/home_provider.dart';
 
@@ -73,6 +74,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final homeAsync = ref.watch(providerHomeProvider);
+    final chatsAsync = ref.watch(chatsProvider);
+    final totalUnread = chatsAsync.valueOrNull?.fold(0, (sum, c) => sum + c.unreadCount) ?? 0;
     final topPad = MediaQuery.of(context).padding.top;
 
     return Scaffold(
@@ -147,7 +150,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                               color: AppColors.primary,
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Text('3', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.white)),
+                            child: Icon(Icons.notifications_outlined, size: 20, color: Colors.white),
                           ),
                         ),
                       ],
@@ -270,10 +273,10 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                   ),
                   child: Row(
                     children: [
-                      _QuickAction(icon: Icons.description_outlined, label: 'Propostas', badge: '4', onTap: () => context.push('/provider/orders')),
+                      _QuickAction(icon: Icons.description_outlined, label: 'Solicitações', onTap: () => context.go('/provider/requests')),
                       _QuickAction(icon: Icons.calendar_today_outlined, label: 'Agenda', onTap: () => context.push('/provider/schedule')),
                       _QuickAction(icon: Icons.account_balance_wallet_outlined, label: 'Carteira', onTap: () => context.push('/wallet')),
-                      _QuickAction(icon: Icons.chat_bubble_outline_rounded, label: 'Chats', badge: '2', onTap: () => context.push('/provider/messages')),
+                      _QuickAction(icon: Icons.chat_bubble_outline_rounded, label: 'Chats', badge: totalUnread > 0 ? '$totalUnread' : null, onTap: () => context.push('/provider/messages')),
                     ],
                   ),
                 ),
