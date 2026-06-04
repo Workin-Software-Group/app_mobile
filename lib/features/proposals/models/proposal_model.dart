@@ -32,9 +32,9 @@ class ProposalModel {
   factory ProposalModel.fromJson(Map<String, dynamic> json) {
     final prestador = json['prestador'] as Map<String, dynamic>?;
     return ProposalModel(
-      id: json['id'] ?? '',
-      solicitacaoId: json['solicitacao_id'] ?? '',
-      prestadorId: prestador?['id'] ?? json['prestador_id'] ?? '',
+      id: json['id']?.toString() ?? '',
+      solicitacaoId: json['solicitacao_id']?.toString() ?? '',
+      prestadorId: prestador?['id']?.toString() ?? json['prestador_id']?.toString() ?? '',
       prestadorNome: prestador?['nome'],
       prestadorFoto: prestador?['foto_perfil'],
       prestadorNota: prestador?['avaliacao']?.toDouble(),

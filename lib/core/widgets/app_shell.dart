@@ -68,7 +68,7 @@ class ProviderShell extends StatelessWidget {
   int _indexForPath(String path) {
     if (path.startsWith('/provider/requests')) return 1;
     if (path.startsWith('/provider/orders')) return 2;
-    if (path.startsWith('/messages') || path.startsWith('/chat')) return 3;
+    if (path.startsWith('/provider/messages') || path.startsWith('/chat')) return 3;
     if (path.startsWith('/provider/profile')) return 4;
     return 0;
   }
@@ -82,7 +82,7 @@ class ProviderShell extends StatelessWidget {
       case 2:
         context.go('/provider/orders');
       case 3:
-        context.go('/messages');
+        context.go('/provider/messages');
       case 4:
         context.go('/provider/profile');
     }
@@ -119,7 +119,7 @@ class _FloatingNav extends StatelessWidget {
 
   static const _providerItems = [
     _NavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
-    _NavItem(Icons.list_alt_outlined, Icons.list_alt_rounded, 'Pedidos'),
+    _NavItem(Icons.list_alt_outlined, Icons.list_alt_rounded, 'Solicitações'),
     _NavItem(
       Icons.receipt_long_outlined,
       Icons.receipt_long_rounded,

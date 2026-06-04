@@ -7,7 +7,16 @@ import '../../../core/widgets/app_text_field.dart';
 import '../providers/auth_provider.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
-  const RegisterScreen({super.key});
+  final String? prefilledNome;
+  final String? prefilledEmail;
+  final bool fromGoogle;
+
+  const RegisterScreen({
+    super.key,
+    this.prefilledNome,
+    this.prefilledEmail,
+    this.fromGoogle = false,
+  });
 
   @override
   ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
@@ -22,6 +31,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _confirmaSenhaCtrl = TextEditingController();
   String _tipoUsuario = 'CLIENTE';
   bool _aceitouTermos = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.prefilledNome != null) _nomeCtrl.text = widget.prefilledNome!;
+    if (widget.prefilledEmail != null) _emailCtrl.text = widget.prefilledEmail!;
+  }
 
   @override
   void dispose() {
@@ -41,18 +57,40 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       );
       return;
     }
-    final ok = await ref.read(authProvider.notifier).register(
-      nome: _nomeCtrl.text.trim(),
-      email: _emailCtrl.text.trim(),
-      senha: _senhaCtrl.text,
-      tipoUsuario: _tipoUsuario,
-      telefone: _telefoneCtrl.text.trim().isEmpty ? null : _telefoneCtrl.text.trim(),
-    );
+
+    final telefone = _telefoneCtrl.text.trim().isEmpty ? null : _telefoneCtrl.text.trim();
+    bool ok;
+
+    if (widget.fromGoogle) {
+      final googleIdToken = ref.read(authProvider).pendingGoogleUser?.googleIdToken;
+      if (googleIdToken == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Sessão do Google expirada. Tente novamente.')),
+        );
+        return;
+      }
+      ok = await ref.read(authProvider.notifier).registerWithGoogle(
+        googleIdToken: googleIdToken,
+        tipoUsuario: _tipoUsuario,
+        telefone: telefone,
+      );
+    } else {
+      ok = await ref.read(authProvider.notifier).register(
+        nome: _nomeCtrl.text.trim(),
+        email: _emailCtrl.text.trim(),
+        senha: _senhaCtrl.text,
+        tipoUsuario: _tipoUsuario,
+        telefone: telefone,
+      );
+    }
+
     if (!mounted) return;
     if (ok) {
+      ref.read(authProvider.notifier).clearPendingGoogleUser();
       final user = ref.read(authProvider).user!;
-      // Prestador vai para o home, pode fazer KYC depois pelo perfil
-      if (user.isPrestador) {
+      if (user.isAmbos) {
+        context.go('/role-selection');
+      } else if (user.isPrestador) {
         context.go('/provider');
       } else {
         context.go('/client');
@@ -95,6 +133,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 controller: _emailCtrl,
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
+                readOnly: widget.fromGoogle,
+                suffixIcon: widget.fromGoogle
+                    ? const Icon(Icons.verified_rounded, color: Colors.green, size: 18)
+                    : null,
                 validator: (v) {
                   if (v == null || v.isEmpty) return 'Informe o e-mail';
                   if (!v.contains('@')) return 'E-mail inválido';
@@ -109,30 +151,32 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 keyboardType: TextInputType.phone,
                 textInputAction: TextInputAction.next,
               ),
-              const SizedBox(height: 16),
-              AppTextField(
-                label: 'SENHA',
-                hint: 'Mínimo 8 caracteres',
-                controller: _senhaCtrl,
-                obscureText: true,
-                textInputAction: TextInputAction.next,
-                validator: (v) {
-                  if (v == null || v.length < 8) return 'Mínimo 8 caracteres';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              AppTextField(
-                label: 'CONFIRMAR SENHA',
-                hint: '••••••••',
-                controller: _confirmaSenhaCtrl,
-                obscureText: true,
-                textInputAction: TextInputAction.done,
-                validator: (v) {
-                  if (v != _senhaCtrl.text) return 'As senhas não coincidem';
-                  return null;
-                },
-              ),
+              if (!widget.fromGoogle) ...[
+                const SizedBox(height: 16),
+                AppTextField(
+                  label: 'SENHA',
+                  hint: 'Mínimo 8 caracteres',
+                  controller: _senhaCtrl,
+                  obscureText: true,
+                  textInputAction: TextInputAction.next,
+                  validator: (v) {
+                    if (v == null || v.length < 8) return 'Mínimo 8 caracteres';
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 16),
+                AppTextField(
+                  label: 'CONFIRMAR SENHA',
+                  hint: '••••••••',
+                  controller: _confirmaSenhaCtrl,
+                  obscureText: true,
+                  textInputAction: TextInputAction.done,
+                  validator: (v) {
+                    if (v != _senhaCtrl.text) return 'As senhas não coincidem';
+                    return null;
+                  },
+                ),
+              ],
               const SizedBox(height: 24),
               const Text(
                 'COMO VOCÊ QUER USAR O WORKIN?',

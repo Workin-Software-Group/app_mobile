@@ -15,7 +15,7 @@ final chatMessagesProvider = FutureProvider.family<List<MessageModel>, String>((
   final userId = await SecureStorage.getUserId() ?? '';
   final res = await ApiClient.dio.get('/chats/$chatId/messages', queryParameters: {'limit': 50});
   final data = res.data['data'] ?? res.data;
-  final list = data['messages'] ?? data;
+  final list = data is Map ? data['messages'] ?? data['data'] ?? [] : data;
   return (list as List<dynamic>)
       .map((e) => MessageModel.fromJson(e as Map<String, dynamic>, userId))
       .toList()

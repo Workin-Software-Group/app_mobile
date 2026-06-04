@@ -26,6 +26,8 @@ import '../../features/providers/screens/professional_profile_screen.dart';
 import '../../features/requests/screens/create_request_screen.dart';
 import '../../features/requests/screens/request_detail_screen.dart';
 import '../../features/requests/screens/requests_list_screen.dart';
+import '../../features/requests/screens/provider_requests_screen.dart';
+import '../../features/requests/screens/provider_request_detail_screen.dart';
 import '../../features/orders/screens/payment_screen.dart';
 import '../../features/reviews/screens/review_screen.dart';
 import '../../features/reviews/screens/sent_reviews_screen.dart';
@@ -35,7 +37,6 @@ import '../../features/disputes/screens/disputes_list_screen.dart';
 import '../widgets/success_animation.dart';
 import '../widgets/app_shell.dart';
 import '../../features/discovery/screens/search_screen.dart';
-import '_search_screen_placeholder.dart';
 import '_kyc_screen_placeholder.dart';
 import '../../features/schedule/screens/schedule_screen.dart' as sched;
 
@@ -46,7 +47,18 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/', builder: (_, __) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
-      GoRoute(path: '/register', builder: (_, __) => const RegisterScreen()),
+      GoRoute(
+        path: '/register',
+        builder: (_, state) => RegisterScreen(
+          prefilledNome: state.uri.queryParameters['nome'] != null
+              ? Uri.decodeComponent(state.uri.queryParameters['nome']!)
+              : null,
+          prefilledEmail: state.uri.queryParameters['email'] != null
+              ? Uri.decodeComponent(state.uri.queryParameters['email']!)
+              : null,
+          fromGoogle: state.uri.queryParameters['from_google'] == '1',
+        ),
+      ),
       GoRoute(
         path: '/forgot-password',
         builder: (_, __) => const ForgotPasswordScreen(),
@@ -104,11 +116,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/provider/requests',
-            builder: (_, __) => const SearchPlaceholderScreen(),
+            builder: (_, __) => const ProviderRequestsScreen(),
           ),
           GoRoute(
             path: '/provider/orders',
             builder: (_, __) => const OrdersListScreen(isProvider: true),
+          ),
+          GoRoute(
+            path: '/provider/requests/:id',
+            builder: (_, state) => ProviderRequestDetailScreen(
+              requestId: state.pathParameters['id']!,
+            ),
           ),
           GoRoute(
             path: '/provider/messages',

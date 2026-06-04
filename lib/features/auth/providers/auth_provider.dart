@@ -1,20 +1,25 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/network/api_client.dart';
 import '../models/user_model.dart';
 import '../repositories/auth_repository.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) => AuthRepository());
+
+typedef GoogleUserInfo = ({String nome, String email, String googleIdToken});
 
 class AuthState {
   final UserModel? user;
   final bool isLoading;
   final String? error;
   final String activeRole; // 'CLIENTE' or 'PRESTADOR'
+  final GoogleUserInfo? pendingGoogleUser;
 
   const AuthState({
     this.user,
     this.isLoading = false,
     this.error,
     this.activeRole = 'CLIENTE',
+    this.pendingGoogleUser,
   });
 
   bool get isAuthenticated => user != null;
@@ -24,13 +29,16 @@ class AuthState {
     bool? isLoading,
     String? error,
     String? activeRole,
+    GoogleUserInfo? pendingGoogleUser,
     bool clearUser = false,
     bool clearError = false,
+    bool clearPendingGoogleUser = false,
   }) => AuthState(
     user: clearUser ? null : (user ?? this.user),
     isLoading: isLoading ?? this.isLoading,
     error: clearError ? null : (error ?? this.error),
     activeRole: activeRole ?? this.activeRole,
+    pendingGoogleUser: clearPendingGoogleUser ? null : (pendingGoogleUser ?? this.pendingGoogleUser),
   );
 }
 
@@ -52,6 +60,50 @@ class AuthNotifier extends StateNotifier<AuthState> {
     } catch (_) {
       // Qualquer erro inesperado → vai para login
       state = state.copyWith(isLoading: false);
+    }
+  }
+
+  Future<bool> loginWithGoogle() async {
+    state = state.copyWith(isLoading: true, clearError: true, clearPendingGoogleUser: true);
+    try {
+      final user = await _repo.loginWithGoogle();
+      final role = user.isAmbos ? 'CLIENTE' : user.tipoUsuario;
+      state = state.copyWith(user: user, activeRole: role, isLoading: false);
+      return true;
+    } on GoogleUserNotFoundException catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        pendingGoogleUser: (nome: e.nome, email: e.email, googleIdToken: e.googleIdToken),
+        clearError: true,
+      );
+      return false;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+      return false;
+    }
+  }
+
+  void clearPendingGoogleUser() =>
+      state = state.copyWith(clearPendingGoogleUser: true);
+
+  Future<bool> registerWithGoogle({
+    required String googleIdToken,
+    required String tipoUsuario,
+    String? telefone,
+  }) async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      final user = await _repo.registerWithGoogle(
+        googleIdToken: googleIdToken,
+        tipoUsuario: tipoUsuario,
+        telefone: telefone,
+      );
+      final role = user.isAmbos ? 'CLIENTE' : user.tipoUsuario;
+      state = state.copyWith(user: user, activeRole: role, isLoading: false);
+      return true;
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+      return false;
     }
   }
 

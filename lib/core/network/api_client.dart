@@ -3,8 +3,8 @@ import '../storage/secure_storage.dart';
 
 class ApiClient {
   // 10.0.2.2   → Android Emulator (aponta para 127.0.0.1 do PC)
-  // 192.168.0.110 → Celular físico na mesma rede Wi-Fi
-  static const String baseUrl = 'http://192.168.0.102:8000/api/v1';
+  // 192.168.1.14 → Celular físico na mesma rede Wi-Fi
+  static const String baseUrl = 'http://192.168.0.232:8000/api/v1';
 
   static Dio? _dio;
 
@@ -82,6 +82,13 @@ class AuthInterceptor extends Interceptor {
       return false;
     }
   }
+}
+
+class GoogleUserNotFoundException implements Exception {
+  final String nome;
+  final String email;
+  final String googleIdToken;
+  GoogleUserNotFoundException({required this.nome, required this.email, required this.googleIdToken});
 }
 
 class ApiException implements Exception {
