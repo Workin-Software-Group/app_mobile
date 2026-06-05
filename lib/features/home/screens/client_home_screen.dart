@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
-import '../../auth/providers/auth_provider.dart';
 import '../../orders/models/order_model.dart';
 import '../../discovery/models/provider_model.dart';
 import '../providers/home_provider.dart';
@@ -37,7 +36,6 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = ref.watch(currentUserProvider);
     final homeAsync = ref.watch(clientHomeProvider);
     final allProviders = homeAsync.maybeWhen(
       data: (data) => data.featuredProviders,
@@ -63,115 +61,12 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
           Column(
             children: [
               SizedBox(height: topPad),
-
-              // ── Top bar: menu + search + avatar ──────────────────
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-                child: Row(
-                  children: [
-                    // Search bar
-                    Expanded(
-                      child: Container(
-                        height: 44,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(22),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.08),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.auto_awesome_rounded,
-                              size: 20,
-                              color: AppColors.primary,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: TextField(
-                                controller: _searchCtrl,
-                                textInputAction: TextInputAction.search,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.textPrimary,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                decoration: InputDecoration(
-                                  hintText: 'O que voce precisa hoje?',
-                                  hintStyle: TextStyle(
-                                    fontSize: 13,
-                                    color: const Color.fromARGB(
-                                      255,
-                                      32,
-                                      32,
-                                      32,
-                                    ),
-                                  ),
-                                  border: InputBorder.none,
-                                  isDense: true,
-                                ),
-                                onSubmitted: (_) =>
-                                    FocusScope.of(context).unfocus(),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => context.push('/search?filters=1'),
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.08),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.tune_rounded,
-                          size: 21,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    // Avatar
-                    GestureDetector(
-                      onTap: () => context.push('/profile'),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.primary.withValues(alpha: 0.35),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: AppAvatar(
-                          name: user?.nome ?? 'Usuario',
-                          imageUrl: user?.fotoPerfil,
-                          radius: 22,
-                        ),
-                      ),
-                    ),
-                  ],
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                child: _MapSearchControls(
+                  controller: _searchCtrl,
+                  onAiSearch: _openAiSearch,
+                  onOpenFilters: () => context.push('/search?filters=1'),
                 ),
               ),
               const SizedBox(height: 12),
@@ -224,6 +119,16 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
     setState(() => _searchQuery = nextQuery);
   }
 
+  void _openAiSearch() {
+    final query = _searchCtrl.text.trim();
+    FocusScope.of(context).unfocus();
+    if (query.isEmpty) {
+      context.push('/search?ia=1');
+      return;
+    }
+    context.push('/search?ia=1&q=${Uri.encodeQueryComponent(query)}');
+  }
+
   List<ProviderModel> _filterProviders(
     List<ProviderModel> providers,
     String query,
@@ -260,6 +165,120 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
 
 // ── Icon button ───────────────────────────────────────────────────────────────
 // ── Active OS banner (floating on map) ────────────────────────────────────────
+class _MapSearchControls extends StatelessWidget {
+  final TextEditingController controller;
+  final VoidCallback onAiSearch;
+  final VoidCallback onOpenFilters;
+
+  const _MapSearchControls({
+    required this.controller,
+    required this.onAiSearch,
+    required this.onOpenFilters,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        _MapCircleAction(
+          onTap: onAiSearch,
+          child: const Icon(
+            Icons.auto_awesome_rounded,
+            size: 21,
+            color: AppColors.primary,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Container(
+            height: 48,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.12),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: TextField(
+              controller: controller,
+              textInputAction: TextInputAction.search,
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w500,
+              ),
+              decoration: InputDecoration(
+                hintText: 'Busco um eletricista',
+                hintStyle: const TextStyle(
+                  fontSize: 14,
+                  color: AppColors.textSecondary,
+                ),
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 16,
+                ),
+              ),
+              onSubmitted: (_) => FocusScope.of(context).unfocus(),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        _MapCircleAction(
+          onTap: onOpenFilters,
+          child: const Icon(
+            Icons.tune_rounded,
+            size: 21,
+            color: AppColors.textPrimary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MapCircleAction extends StatelessWidget {
+  final VoidCallback onTap;
+  final Widget child;
+
+  const _MapCircleAction({required this.onTap, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Ink(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.12),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Center(child: child),
+        ),
+      ),
+    );
+  }
+}
+
 class _ActiveOsBanner extends StatelessWidget {
   final OrderModel order;
   const _ActiveOsBanner({required this.order});
