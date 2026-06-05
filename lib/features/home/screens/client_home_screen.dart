@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../discovery/services/search_ia_service.dart';
 import '../../orders/models/order_model.dart';
 import '../../discovery/models/provider_model.dart';
 import '../providers/home_provider.dart';
@@ -18,7 +21,15 @@ class ClientHomeScreen extends ConsumerStatefulWidget {
 
 class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
   late final TextEditingController _searchCtrl;
+  final SearchIAService _searchIAService = const SearchIAService();
   String _searchQuery = '';
+  String _aiPreview = '';
+  bool _isAiPreviewLoading = false;
+  bool _hasAiProviderResult = false;
+  Timer? _aiPreviewDebounce;
+  int _aiPreviewRequestId = 0;
+  List<ProviderModel> _latestProviders = const [];
+  List<ProviderModel> _aiProviders = const [];
 
   @override
   void initState() {
@@ -29,6 +40,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
 
   @override
   void dispose() {
+    _aiPreviewDebounce?.cancel();
     _searchCtrl.removeListener(_onSearchChanged);
     _searchCtrl.dispose();
     super.dispose();
@@ -41,7 +53,14 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
       data: (data) => data.featuredProviders,
       orElse: () => const <ProviderModel>[],
     );
+    _latestProviders = allProviders;
     final filteredProviders = _filterProviders(allProviders, _searchQuery);
+    final shouldUseAiProviders =
+        _searchQuery.length >= 3 &&
+        (_hasAiProviderResult || _aiProviders.isNotEmpty);
+    final visibleProviders = shouldUseAiProviders
+        ? _aiProviders
+        : filteredProviders;
     final topPad = MediaQuery.of(context).padding.top;
 
     return Scaffold(
@@ -51,7 +70,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
           // ── MAP BACKGROUND ────────────────────────────────────────
           Positioned.fill(
             child: MapScreen(
-              providers: filteredProviders,
+              providers: visibleProviders,
               embedded: true,
               showFallbackMarkers: false,
             ),
@@ -67,6 +86,17 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                   controller: _searchCtrl,
                   onAiSearch: _openAiSearch,
                   onOpenFilters: () => context.push('/search?filters=1'),
+                ),
+              ),
+              _AiProviderPreviewCard(
+                query: _searchQuery,
+                providers: shouldUseAiProviders
+                    ? _aiProviders
+                    : filteredProviders,
+                summary: _aiPreview,
+                isLoading: _isAiPreviewLoading,
+                onProviderTap: (provider) => context.push(
+                  '/providers/${Uri.encodeComponent(provider.id)}',
                 ),
               ),
               const SizedBox(height: 12),
@@ -102,7 +132,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
               showDemoProviders: false,
             ),
             data: (d) => _HomeBottomSheet(
-              providers: filteredProviders,
+              providers: visibleProviders,
               activeOrders: d.activeOrders,
               proposals: d.pendingProposals.length,
               showDemoProviders: false,
@@ -117,6 +147,68 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
     final nextQuery = _searchCtrl.text.trim();
     if (nextQuery == _searchQuery) return;
     setState(() => _searchQuery = nextQuery);
+    _scheduleAiPreview(nextQuery);
+  }
+
+  void _scheduleAiPreview(String query) {
+    _aiPreviewDebounce?.cancel();
+    final requestId = ++_aiPreviewRequestId;
+    final term = query.trim();
+    if (term.length < 3) {
+      setState(() {
+        _aiPreview = '';
+        _aiProviders = const [];
+        _isAiPreviewLoading = false;
+        _hasAiProviderResult = false;
+      });
+      return;
+    }
+
+    setState(() => _isAiPreviewLoading = true);
+    _aiPreviewDebounce = Timer(const Duration(milliseconds: 650), () {
+      _loadAiPreview(term, requestId);
+    });
+  }
+
+  Future<void> _loadAiPreview(String query, int requestId) async {
+    try {
+      final result = await _searchIAService.searchProviders(
+        sessionId: 'client-home-search-preview',
+        message: query,
+      );
+      if (!mounted || requestId != _aiPreviewRequestId) return;
+      setState(() {
+        _aiProviders = result.providers;
+        _hasAiProviderResult = true;
+        _aiPreview = result.response.trim().isEmpty
+            ? _fallbackAiPreview(query, result.providers)
+            : result.response.trim();
+        _isAiPreviewLoading = false;
+      });
+    } catch (_) {
+      if (!mounted || requestId != _aiPreviewRequestId) return;
+      final fallbackProviders = _filterProviders(
+        _latestProviders,
+        query,
+      ).take(3).toList();
+      setState(() {
+        _aiProviders = fallbackProviders;
+        _hasAiProviderResult = true;
+        _aiPreview = _fallbackAiPreview(query, fallbackProviders);
+        _isAiPreviewLoading = false;
+      });
+    }
+  }
+
+  String _fallbackAiPreview(String query, List<ProviderModel> providers) {
+    if (providers.isEmpty) {
+      return 'Ainda nao encontrei prestadores com esse perfil. Tente descrever o servico de outro jeito.';
+    }
+    final best = providers.first;
+    final category = best.categorias.isNotEmpty
+        ? best.categorias.first
+        : 'servico solicitado';
+    return 'Para "$query", ${best.nome} parece uma boa opcao em $category, com nota ${best.avaliacao.toStringAsFixed(1)} e ${best.totalServicos} servicos realizados.';
   }
 
   void _openAiSearch() {
@@ -213,7 +305,7 @@ class _MapSearchControls extends StatelessWidget {
                 fontWeight: FontWeight.w500,
               ),
               decoration: InputDecoration(
-                hintText: 'Busco um eletricista',
+                hintText: 'Descreva o servico que precisa',
                 hintStyle: const TextStyle(
                   fontSize: 14,
                   color: AppColors.textSecondary,
@@ -273,6 +365,197 @@ class _MapCircleAction extends StatelessWidget {
             ],
           ),
           child: Center(child: child),
+        ),
+      ),
+    );
+  }
+}
+
+class _AiProviderPreviewCard extends StatelessWidget {
+  final String query;
+  final List<ProviderModel> providers;
+  final String summary;
+  final bool isLoading;
+  final ValueChanged<ProviderModel> onProviderTap;
+
+  const _AiProviderPreviewCard({
+    required this.query,
+    required this.providers,
+    required this.summary,
+    required this.isLoading,
+    required this.onProviderTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (query.trim().length < 3) return const SizedBox.shrink();
+
+    final visibleProviders = providers.take(3).toList();
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.14),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.auto_awesome_rounded,
+                  color: AppColors.primary,
+                  size: 17,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Encontrado pela IA',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (isLoading)
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            isLoading && summary.isEmpty
+                ? 'Analisando prestadores para "$query"...'
+                : summary,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12.5,
+              height: 1.35,
+            ),
+          ),
+          if (visibleProviders.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            ...visibleProviders.map(
+              (provider) => _AiProviderSuggestionTile(
+                provider: provider,
+                onTap: () => onProviderTap(provider),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AiProviderSuggestionTile extends StatelessWidget {
+  final ProviderModel provider;
+  final VoidCallback onTap;
+
+  const _AiProviderSuggestionTile({
+    required this.provider,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final subtitleParts = [
+      if (provider.categorias.isNotEmpty) provider.categorias.first,
+      if (provider.distanciaLabel.isNotEmpty) provider.distanciaLabel,
+      if (provider.precoFrom != null)
+        'a partir de ${AppFormatters.currency(provider.precoFrom!)}',
+    ];
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          child: Row(
+            children: [
+              AppAvatar(
+                name: provider.nome,
+                imageUrl: provider.fotoPerfil,
+                radius: 20,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      provider.nome,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitleParts.isEmpty
+                          ? 'Perfil recomendado para essa busca'
+                          : subtitleParts.join(' - '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.star_rounded,
+                    color: Color(0xFFFFB020),
+                    size: 16,
+                  ),
+                  const SizedBox(width: 3),
+                  Text(
+                    provider.avaliacao.toStringAsFixed(1),
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
