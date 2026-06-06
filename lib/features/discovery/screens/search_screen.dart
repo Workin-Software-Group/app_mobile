@@ -6,6 +6,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/utils/formatters.dart';
 import '../models/provider_model.dart';
+import '../services/search_ia_service.dart';
 
 // ── Filter state ──────────────────────────────────────────────────────────────
 class _Filters {
@@ -103,9 +104,15 @@ class SearchScreen extends ConsumerStatefulWidget {
 class _SearchScreenState extends ConsumerState<SearchScreen> {
   late _Filters _filters;
   late TextEditingController _searchCtrl;
+  final _searchIA = const SearchIAService();
+  late final String _aiSessionId;
   List<ProviderModel> _results = [];
+  String? _aiResponse;
+  String? _aiError;
   bool _loading = false;
+  bool _aiLoading = false;
   String? _error;
+  int _searchSerial = 0;
 
   static const _sortOptions = [
     ('relevancia', 'Relevância'),
@@ -119,6 +126,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     super.initState();
     _filters = _Filters(query: widget.initialQuery ?? '');
     _searchCtrl = TextEditingController(text: widget.initialQuery ?? '');
+    _aiSessionId = 'mobile-search-${DateTime.now().millisecondsSinceEpoch}';
     _search();
     if (widget.openFiltersOnStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -134,14 +142,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Future<void> _search() async {
+    final serial = ++_searchSerial;
+    final query = _filters.query.trim();
     setState(() {
       _loading = true;
+      _aiLoading = query.isNotEmpty;
+      _aiError = null;
+      if (query.isEmpty) _aiResponse = null;
       _error = null;
     });
     try {
       final params = <String, dynamic>{
         'limit': 20,
-        if (_filters.query.isNotEmpty) 'q': _filters.query,
+        if (query.isNotEmpty) 'q': query,
         if (_filters.categorias.isNotEmpty)
           'categoria': _filters.categorias.join(','),
         if (_filters.minAvaliacao > 0) 'min_avaliacao': _filters.minAvaliacao,
@@ -160,6 +173,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       );
       final data = res.data['data'] ?? res.data;
       final list = data is Map ? data['providers'] ?? data['data'] ?? [] : data;
+      if (!mounted || serial != _searchSerial) return;
       setState(() {
         _results = (list as List)
             .map((e) => ProviderModel.fromJson(e as Map<String, dynamic>))
@@ -167,11 +181,41 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         _loading = false;
       });
     } catch (e) {
+      if (!mounted || serial != _searchSerial) return;
       setState(() {
         _error = e.toString();
         _loading = false;
       });
     }
+
+    if (query.isEmpty) {
+      if (!mounted || serial != _searchSerial) return;
+      setState(() => _aiLoading = false);
+      return;
+    }
+
+    try {
+      final result = await _searchIA.search(
+        message: query,
+        sessionId: _aiSessionId,
+      );
+      if (!mounted || serial != _searchSerial) return;
+      setState(() {
+        _aiResponse = result.response.trim().isEmpty ? null : result.response;
+        _aiLoading = false;
+      });
+    } catch (e) {
+      if (!mounted || serial != _searchSerial) return;
+      setState(() {
+        _aiError = 'Nao foi possivel consultar a IA agora.';
+        _aiLoading = false;
+      });
+    }
+  }
+
+  void _submitSearch(String value) {
+    setState(() => _filters = _filters.copyWith(query: value.trim()));
+    _search();
   }
 
   void _openFilters() async {
@@ -253,10 +297,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       child: Row(
                         children: [
                           const SizedBox(width: 12),
-                          Icon(
-                            Icons.search_rounded,
-                            size: 18,
-                            color: Colors.grey.shade400,
+                          GestureDetector(
+                            onTap: () => _submitSearch(_searchCtrl.text),
+                            child: Icon(
+                              Icons.search_rounded,
+                              size: 18,
+                              color: Colors.grey.shade400,
+                            ),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -277,12 +324,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                 isDense: true,
                               ),
                               textInputAction: TextInputAction.search,
-                              onSubmitted: (v) {
-                                setState(
-                                  () => _filters = _filters.copyWith(query: v),
-                                );
-                                _search();
-                              },
+                              onSubmitted: _submitSearch,
                               onChanged: (v) => setState(
                                 () => _filters = _filters.copyWith(query: v),
                               ),
@@ -483,7 +525,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       ),
                     )
                   : _results.isEmpty
-                  ? _EmptySearch(
+                  ? _SearchResultsList(
+                      aiResponse: _aiResponse,
+                      aiLoading: _aiLoading,
+                      aiError: _aiError,
+                      results: _results,
                       query: _filters.query,
                       onClear: () {
                         _searchCtrl.clear();
@@ -493,13 +539,33 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                      itemCount: _results.length,
-                      separatorBuilder: (_, _) =>
+                      itemCount:
+                          _results.length +
+                          ((_aiResponse != null ||
+                                  _aiLoading ||
+                                  _aiError != null)
+                              ? 1
+                              : 0),
+                      separatorBuilder: (context, index) =>
                           const Divider(height: 1, color: Color(0xFFF5F5F5)),
-                      itemBuilder: (_, i) => _ProviderListCard(
-                        provider: _results[i],
-                        isTop: i == 0,
-                      ),
+                      itemBuilder: (_, i) {
+                        final showAi =
+                            _aiResponse != null ||
+                            _aiLoading ||
+                            _aiError != null;
+                        if (showAi && i == 0) {
+                          return _SearchIACard(
+                            response: _aiResponse,
+                            loading: _aiLoading,
+                            error: _aiError,
+                          );
+                        }
+                        final index = showAi ? i - 1 : i;
+                        return _ProviderListCard(
+                          provider: _results[index],
+                          isTop: index == 0,
+                        );
+                      },
                     ),
             ),
           ],
@@ -795,6 +861,142 @@ class _ProviderListCard extends StatelessWidget {
 }
 
 // ── Colored avatar (consistent color per name) ────────────────────────────────
+class _SearchResultsList extends StatelessWidget {
+  final String? aiResponse;
+  final bool aiLoading;
+  final String? aiError;
+  final List<ProviderModel> results;
+  final String query;
+  final VoidCallback onClear;
+
+  const _SearchResultsList({
+    required this.aiResponse,
+    required this.aiLoading,
+    required this.aiError,
+    required this.results,
+    required this.query,
+    required this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final showAi = aiResponse != null || aiLoading || aiError != null;
+    if (!showAi && results.isEmpty) {
+      return _EmptySearch(query: query, onClear: onClear);
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+      itemCount: results.length + (showAi ? 1 : 0) + (results.isEmpty ? 1 : 0),
+      separatorBuilder: (context, index) =>
+          const Divider(height: 1, color: Color(0xFFF5F5F5)),
+      itemBuilder: (_, i) {
+        if (showAi && i == 0) {
+          return _SearchIACard(
+            response: aiResponse,
+            loading: aiLoading,
+            error: aiError,
+          );
+        }
+
+        final index = showAi ? i - 1 : i;
+        if (index >= results.length) {
+          return _EmptySearch(query: query, onClear: onClear);
+        }
+
+        return _ProviderListCard(provider: results[index], isTop: index == 0);
+      },
+    );
+  }
+}
+
+class _SearchIACard extends StatelessWidget {
+  final String? response;
+  final bool loading;
+  final String? error;
+
+  const _SearchIACard({
+    required this.response,
+    required this.loading,
+    required this.error,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FBF8),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFDCECDC)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: const BoxDecoration(
+              color: AppColors.primary,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.auto_awesome_rounded,
+              color: Colors.white,
+              size: 16,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Busca inteligente',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                if (loading)
+                  const Text(
+                    'Entendendo o que voce precisa...',
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.35,
+                      color: AppColors.textSecondary,
+                    ),
+                  )
+                else if (error != null)
+                  Text(
+                    error!,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      height: 1.35,
+                      color: AppColors.textSecondary,
+                    ),
+                  )
+                else
+                  Text(
+                    response ?? '',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      height: 1.35,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ColoredAvatar extends StatelessWidget {
   final String name;
   final String? imageUrl;
