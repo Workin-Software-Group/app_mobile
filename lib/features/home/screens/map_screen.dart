@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../../core/widgets/app_avatar.dart';
 import '../../../core/utils/formatters.dart';
 import '../../discovery/models/provider_model.dart';
 
@@ -11,6 +12,7 @@ class MapItem {
   final String title;
   final String initials;
   final String label;
+  final String? imageUrl;
   final LatLng location;
   final Color color;
 
@@ -19,6 +21,7 @@ class MapItem {
     required this.title,
     required this.initials,
     required this.label,
+    this.imageUrl,
     required this.location,
     required this.color,
   });
@@ -182,15 +185,23 @@ class _MapScreenState extends State<MapScreen>
           id: providers[i].id,
           title: providers[i].nome,
           initials: _initials(providers[i].nome),
-          label: providers[i].precoFrom != null
-              ? AppFormatters.currency(providers[i].precoFrom!)
-              : providers[i].distanciaLabel,
+          label: _providerMapLabel(providers[i]),
+          imageUrl: providers[i].fotoPerfil,
           location:
               providers[i].location ??
               _fallbackLocations[i % _fallbackLocations.length],
           color: _markerColors[i % _markerColors.length],
         ),
     ];
+  }
+
+  String _providerMapLabel(ProviderModel provider) {
+    if (provider.categorias.isNotEmpty) return provider.categorias.first;
+    if (provider.precoFrom != null) {
+      return AppFormatters.currency(provider.precoFrom!);
+    }
+    if (provider.distanciaLabel.isNotEmpty) return provider.distanciaLabel;
+    return provider.nome.split(' ').first;
   }
 
   String _initials(String name) {
@@ -231,7 +242,7 @@ class _MapMarker extends StatelessWidget {
             left: 20,
             top: 7,
             child: Container(
-              constraints: const BoxConstraints(minWidth: 68, maxWidth: 76),
+              constraints: const BoxConstraints(minWidth: 84, maxWidth: 112),
               padding: const EdgeInsets.fromLTRB(22, 6, 8, 6),
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -239,7 +250,7 @@ class _MapMarker extends StatelessWidget {
                 border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
               ),
               child: Text(
-                item.label.isEmpty ? 'online' : item.label,
+                item.label.isEmpty ? item.title.split(' ').first : item.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -258,14 +269,11 @@ class _MapMarker extends StatelessWidget {
               shape: BoxShape.circle,
               border: Border.all(color: Colors.white, width: 2.5),
             ),
-            child: Center(
-              child: Text(
-                item.initials,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                ),
+            child: ClipOval(
+              child: AppAvatar(
+                name: item.title,
+                imageUrl: item.imageUrl,
+                radius: 18,
               ),
             ),
           ),

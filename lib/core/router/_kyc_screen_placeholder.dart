@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../constants/app_colors.dart';
 import '../network/api_client.dart';
 import '../widgets/app_button.dart';
+import '../../features/auth/providers/auth_provider.dart';
 
 class KycPlaceholderScreen extends ConsumerStatefulWidget {
   const KycPlaceholderScreen({super.key});
@@ -19,6 +20,8 @@ class _KycPlaceholderScreenState extends ConsumerState<KycPlaceholderScreen> {
   @override
   void initState() {
     super.initState();
+    final user = ref.read(currentUserProvider);
+    if (user?.isVerificado == true) _kycStatus = 'APROVADO';
     _loadStatus();
   }
 

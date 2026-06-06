@@ -33,25 +33,6 @@ class SessionModel {
   );
 }
 
-class SecurityHistoryModel {
-  final String label;
-  final String time;
-  final bool isAlert;
-
-  const SecurityHistoryModel({
-    required this.label,
-    required this.time,
-    required this.isAlert,
-  });
-
-  factory SecurityHistoryModel.fromJson(Map<String, dynamic> j) =>
-      SecurityHistoryModel(
-        label: j['label'] ?? 'Evento de seguranca',
-        time: j['time'] ?? '',
-        isAlert: j['is_alert'] ?? false,
-      );
-}
-
 // ── Providers ─────────────────────────────────────────────────────────────────
 final securityScoreProvider = FutureProvider<double>((ref) async {
   try {
@@ -83,16 +64,6 @@ final sessionsProvider = FutureProvider<List<SessionModel>>((ref) async {
       ),
     ];
   }
-});
-
-final securityHistoryProvider = FutureProvider<List<SecurityHistoryModel>>((
-  ref,
-) async {
-  final res = await ApiClient.dio.get('/users/me/security-history');
-  final data = res.data['data'] ?? res.data;
-  return (data as List)
-      .map((e) => SecurityHistoryModel.fromJson(e as Map<String, dynamic>))
-      .toList();
 });
 
 // ── Screen ────────────────────────────────────────────────────────────────────
@@ -236,7 +207,6 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
         onRefresh: () async {
           ref.invalidate(securityScoreProvider);
           ref.invalidate(sessionsProvider);
-          ref.invalidate(securityHistoryProvider);
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -280,7 +250,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                     _SecToggleItem(
                       icon: Icons.security_outlined,
                       title: 'Verificação em 2 etapas',
-                      subtitle: 'Receba código via SMS a cada login',
+                      subtitle: 'Receba código via e-mail a cada login',
                       value: _twoFactor,
                       onChanged: (_) =>
                           _showUnavailable('Verificacao em 2 etapas'),
@@ -350,39 +320,6 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                           );
                         }),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // ── History ───────────────────────────────────────────────
-              const _SectionLabel('HISTÓRICO'),
-              const SizedBox(height: 8),
-              Container(
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Column(
-                  children: const [
-                    _HistoryItem(
-                      label: 'Login bem-sucedido · iPhone',
-                      time: 'hoje · 08:14',
-                      isAlert: false,
-                    ),
-                    Divider(height: 1, indent: 16),
-                    _HistoryItem(
-                      label: 'Senha alterada',
-                      time: '09 mar',
-                      isAlert: false,
-                    ),
-                    Divider(height: 1, indent: 16),
-                    _HistoryItem(
-                      label: '2 tentativas inválidas',
-                      time: '02 mar',
-                      isAlert: true,
                     ),
                   ],
                 ),
@@ -665,52 +602,6 @@ class _SessionItem extends StatelessWidget {
                 ),
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── History item ──────────────────────────────────────────────────────────────
-class _HistoryItem extends StatelessWidget {
-  final String label;
-  final String time;
-  final bool isAlert;
-  const _HistoryItem({
-    required this.label,
-    required this.time,
-    required this.isAlert,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: isAlert ? AppColors.error : AppColors.textTertiary,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                color: isAlert ? AppColors.error : AppColors.textPrimary,
-                fontWeight: isAlert ? FontWeight.w600 : FontWeight.normal,
-              ),
-            ),
-          ),
-          Text(
-            time,
-            style: const TextStyle(fontSize: 11, color: AppColors.textTertiary),
-          ),
         ],
       ),
     );

@@ -14,6 +14,78 @@ final orderDetailProvider = FutureProvider.family<OrderModel, String>((ref, id) 
   return OrderModel.fromJson(data['order'] ?? data);
 });
 
+Future<void> _showCancelDialog(
+    BuildContext context, String orderId, String codigoOs) async {
+  final motivoCtrl = TextEditingController();
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      title: Text('Cancelar $codigoOs?',
+          style: const TextStyle(fontWeight: FontWeight.w700)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Esta ação não pode ser desfeita. Informe o motivo:',
+            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: motivoCtrl,
+            maxLines: 2,
+            decoration: InputDecoration(
+              hintText: 'Ex: cliente desistiu, imprevisto...',
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Voltar')),
+        ElevatedButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.error,
+            foregroundColor: Colors.white,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+          child: const Text('Cancelar OS'),
+        ),
+      ],
+    ),
+  );
+
+  if (confirmed != true || !context.mounted) return;
+  final motivo = motivoCtrl.text.trim().isEmpty
+      ? 'Cancelado pelo usuário'
+      : motivoCtrl.text.trim();
+
+  try {
+    await ApiClient.dio.patch('/orders/$orderId/cancel', data: {'motivo': motivo});
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('OS cancelada com sucesso.')),
+      );
+      context.pop();
+    }
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(e.toString()), backgroundColor: AppColors.error),
+      );
+    }
+  }
+}
+
 class OrderDetailScreen extends ConsumerWidget {
   final String orderId;
   final bool isProvider;
@@ -34,37 +106,44 @@ class OrderDetailScreen extends ConsumerWidget {
           orderAsync.when(
             loading: () => const SizedBox(),
             error: (_, __) => const SizedBox(),
-            data: (order) => PopupMenuButton<String>(
-              icon: const Icon(Icons.more_horiz_rounded),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              onSelected: (v) {
-                if (v == 'disputa') {
-                  context.push(
-                    '/open-dispute/${order.id}?codigoOs=${order.codigoOs}&valor=${order.valorFinal}&prestadorNome=${Uri.encodeComponent(order.prestadorNome ?? '')}',
-                  );
-                } else if (v == 'cancelar') {
-                  // cancelar OS
-                }
-              },
-              itemBuilder: (_) => [
-                const PopupMenuItem(
-                  value: 'disputa',
-                  child: Row(children: [
-                    Icon(Icons.gavel_rounded, size: 18, color: AppColors.error),
-                    SizedBox(width: 10),
-                    Text('Abrir disputa', style: TextStyle(color: AppColors.error)),
-                  ]),
-                ),
-                const PopupMenuItem(
-                  value: 'cancelar',
-                  child: Row(children: [
-                    Icon(Icons.cancel_outlined, size: 18, color: AppColors.textSecondary),
-                    SizedBox(width: 10),
-                    Text('Cancelar OS'),
-                  ]),
-                ),
-              ],
-            ),
+            data: (order) {
+              final canCancel = ['AGUARDANDO_PAGAMENTO', 'AGENDADO'].contains(order.status);
+              final items = <PopupMenuEntry<String>>[
+                if (!isProvider)
+                  const PopupMenuItem(
+                    value: 'disputa',
+                    child: Row(children: [
+                      Icon(Icons.gavel_rounded, size: 18, color: AppColors.error),
+                      SizedBox(width: 10),
+                      Text('Abrir disputa', style: TextStyle(color: AppColors.error)),
+                    ]),
+                  ),
+                if (canCancel)
+                  const PopupMenuItem(
+                    value: 'cancelar',
+                    child: Row(children: [
+                      Icon(Icons.cancel_outlined, size: 18, color: AppColors.textSecondary),
+                      SizedBox(width: 10),
+                      Text('Cancelar OS'),
+                    ]),
+                  ),
+              ];
+              if (items.isEmpty) return const SizedBox();
+              return PopupMenuButton<String>(
+                icon: const Icon(Icons.more_horiz_rounded),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                onSelected: (v) {
+                  if (v == 'disputa') {
+                    context.push(
+                      '/open-dispute/${order.id}?codigoOs=${order.codigoOs}&valor=${order.valorFinal}&prestadorNome=${Uri.encodeComponent(order.prestadorNome ?? '')}',
+                    );
+                  } else if (v == 'cancelar') {
+                    _showCancelDialog(context, order.id, order.codigoOs);
+                  }
+                },
+                itemBuilder: (_) => items,
+              );
+            },
           ),
         ],
         bottom: const PreferredSize(preferredSize: Size.fromHeight(1), child: Divider(height: 1)),

@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
-import '../../auth/providers/auth_provider.dart';
+import '../../discovery/services/search_ia_service.dart';
 import '../../orders/models/order_model.dart';
 import '../../discovery/models/provider_model.dart';
 import '../providers/home_provider.dart';
@@ -19,7 +21,15 @@ class ClientHomeScreen extends ConsumerStatefulWidget {
 
 class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
   late final TextEditingController _searchCtrl;
+  final SearchIAService _searchIAService = const SearchIAService();
   String _searchQuery = '';
+  String _aiPreview = '';
+  bool _isAiPreviewLoading = false;
+  bool _hasAiProviderResult = false;
+  Timer? _aiPreviewDebounce;
+  int _aiPreviewRequestId = 0;
+  List<ProviderModel> _latestProviders = const [];
+  List<ProviderModel> _aiProviders = const [];
 
   @override
   void initState() {
@@ -30,6 +40,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
 
   @override
   void dispose() {
+    _aiPreviewDebounce?.cancel();
     _searchCtrl.removeListener(_onSearchChanged);
     _searchCtrl.dispose();
     super.dispose();
@@ -37,13 +48,19 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = ref.watch(currentUserProvider);
     final homeAsync = ref.watch(clientHomeProvider);
     final allProviders = homeAsync.maybeWhen(
       data: (data) => data.featuredProviders,
       orElse: () => const <ProviderModel>[],
     );
+    _latestProviders = allProviders;
     final filteredProviders = _filterProviders(allProviders, _searchQuery);
+    final shouldUseAiProviders =
+        _searchQuery.length >= 3 &&
+        (_hasAiProviderResult || _aiProviders.isNotEmpty);
+    final visibleProviders = shouldUseAiProviders
+        ? _aiProviders
+        : filteredProviders;
     final topPad = MediaQuery.of(context).padding.top;
 
     return Scaffold(
@@ -53,7 +70,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
           // ── MAP BACKGROUND ────────────────────────────────────────
           Positioned.fill(
             child: MapScreen(
-              providers: filteredProviders,
+              providers: visibleProviders,
               embedded: true,
               showFallbackMarkers: false,
             ),
@@ -63,115 +80,23 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
           Column(
             children: [
               SizedBox(height: topPad),
-
-              // ── Top bar: menu + search + avatar ──────────────────
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-                child: Row(
-                  children: [
-                    // Search bar
-                    Expanded(
-                      child: Container(
-                        height: 44,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(22),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.08),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.auto_awesome_rounded,
-                              size: 20,
-                              color: AppColors.primary,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: TextField(
-                                controller: _searchCtrl,
-                                textInputAction: TextInputAction.search,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  color: AppColors.textPrimary,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                decoration: InputDecoration(
-                                  hintText: 'O que voce precisa hoje?',
-                                  hintStyle: TextStyle(
-                                    fontSize: 13,
-                                    color: const Color.fromARGB(
-                                      255,
-                                      32,
-                                      32,
-                                      32,
-                                    ),
-                                  ),
-                                  border: InputBorder.none,
-                                  isDense: true,
-                                ),
-                                onSubmitted: (_) =>
-                                    FocusScope.of(context).unfocus(),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => context.push('/search?filters=1'),
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.08),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.tune_rounded,
-                          size: 21,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    // Avatar
-                    GestureDetector(
-                      onTap: () => context.push('/profile'),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.primary.withValues(alpha: 0.35),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: AppAvatar(
-                          name: user?.nome ?? 'Usuario',
-                          imageUrl: user?.fotoPerfil,
-                          radius: 22,
-                        ),
-                      ),
-                    ),
-                  ],
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                child: _MapSearchControls(
+                  controller: _searchCtrl,
+                  onAiSearch: _openAiSearch,
+                  onOpenFilters: () => context.push('/search?filters=1'),
+                ),
+              ),
+              _AiProviderPreviewCard(
+                query: _searchQuery,
+                providers: shouldUseAiProviders
+                    ? _aiProviders
+                    : filteredProviders,
+                summary: _aiPreview,
+                isLoading: _isAiPreviewLoading,
+                onProviderTap: (provider) => context.push(
+                  '/providers/${Uri.encodeComponent(provider.id)}',
                 ),
               ),
               const SizedBox(height: 12),
@@ -207,7 +132,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
               showDemoProviders: false,
             ),
             data: (d) => _HomeBottomSheet(
-              providers: filteredProviders,
+              providers: visibleProviders,
               activeOrders: d.activeOrders,
               proposals: d.pendingProposals.length,
               showDemoProviders: false,
@@ -222,6 +147,78 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
     final nextQuery = _searchCtrl.text.trim();
     if (nextQuery == _searchQuery) return;
     setState(() => _searchQuery = nextQuery);
+    _scheduleAiPreview(nextQuery);
+  }
+
+  void _scheduleAiPreview(String query) {
+    _aiPreviewDebounce?.cancel();
+    final requestId = ++_aiPreviewRequestId;
+    final term = query.trim();
+    if (term.length < 3) {
+      setState(() {
+        _aiPreview = '';
+        _aiProviders = const [];
+        _isAiPreviewLoading = false;
+        _hasAiProviderResult = false;
+      });
+      return;
+    }
+
+    setState(() => _isAiPreviewLoading = true);
+    _aiPreviewDebounce = Timer(const Duration(milliseconds: 650), () {
+      _loadAiPreview(term, requestId);
+    });
+  }
+
+  Future<void> _loadAiPreview(String query, int requestId) async {
+    try {
+      final result = await _searchIAService.searchProviders(
+        sessionId: 'client-home-search-preview',
+        message: query,
+      );
+      if (!mounted || requestId != _aiPreviewRequestId) return;
+      setState(() {
+        _aiProviders = result.providers;
+        _hasAiProviderResult = true;
+        _aiPreview = result.response.trim().isEmpty
+            ? _fallbackAiPreview(query, result.providers)
+            : result.response.trim();
+        _isAiPreviewLoading = false;
+      });
+    } catch (_) {
+      if (!mounted || requestId != _aiPreviewRequestId) return;
+      final fallbackProviders = _filterProviders(
+        _latestProviders,
+        query,
+      ).take(3).toList();
+      setState(() {
+        _aiProviders = fallbackProviders;
+        _hasAiProviderResult = true;
+        _aiPreview = _fallbackAiPreview(query, fallbackProviders);
+        _isAiPreviewLoading = false;
+      });
+    }
+  }
+
+  String _fallbackAiPreview(String query, List<ProviderModel> providers) {
+    if (providers.isEmpty) {
+      return 'Ainda nao encontrei prestadores com esse perfil. Tente descrever o servico de outro jeito.';
+    }
+    final best = providers.first;
+    final category = best.categorias.isNotEmpty
+        ? best.categorias.first
+        : 'servico solicitado';
+    return 'Para "$query", ${best.nome} parece uma boa opcao em $category, com nota ${best.avaliacao.toStringAsFixed(1)} e ${best.totalServicos} servicos realizados.';
+  }
+
+  void _openAiSearch() {
+    final query = _searchCtrl.text.trim();
+    FocusScope.of(context).unfocus();
+    if (query.isEmpty) {
+      context.push('/search?ia=1');
+      return;
+    }
+    context.push('/search?ia=1&q=${Uri.encodeQueryComponent(query)}');
   }
 
   List<ProviderModel> _filterProviders(
@@ -260,6 +257,324 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
 
 // ── Icon button ───────────────────────────────────────────────────────────────
 // ── Active OS banner (floating on map) ────────────────────────────────────────
+class _MapSearchControls extends StatelessWidget {
+  final TextEditingController controller;
+  final VoidCallback onAiSearch;
+  final VoidCallback onOpenFilters;
+
+  const _MapSearchControls({
+    required this.controller,
+    required this.onAiSearch,
+    required this.onOpenFilters,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        _MapCircleAction(
+          onTap: onAiSearch,
+          child: const Icon(
+            Icons.auto_awesome_rounded,
+            size: 21,
+            color: AppColors.primary,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Container(
+            height: 48,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.12),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: TextField(
+              controller: controller,
+              textInputAction: TextInputAction.search,
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w500,
+              ),
+              decoration: InputDecoration(
+                hintText: 'Descreva o servico que precisa',
+                hintStyle: const TextStyle(
+                  fontSize: 14,
+                  color: AppColors.textSecondary,
+                ),
+                suffixIcon: IconButton(
+                  onPressed: onAiSearch,
+                  icon: const Icon(
+                    Icons.send_rounded,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
+                  tooltip: 'Enviar busca',
+                ),
+                suffixIconConstraints: const BoxConstraints(
+                  minWidth: 42,
+                  minHeight: 42,
+                ),
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 16,
+                ),
+              ),
+              onSubmitted: (_) => FocusScope.of(context).unfocus(),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        _MapCircleAction(
+          onTap: onOpenFilters,
+          child: const Icon(
+            Icons.tune_rounded,
+            size: 21,
+            color: AppColors.textPrimary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _MapCircleAction extends StatelessWidget {
+  final VoidCallback onTap;
+  final Widget child;
+
+  const _MapCircleAction({required this.onTap, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Ink(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.12),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Center(child: child),
+        ),
+      ),
+    );
+  }
+}
+
+class _AiProviderPreviewCard extends StatelessWidget {
+  final String query;
+  final List<ProviderModel> providers;
+  final String summary;
+  final bool isLoading;
+  final ValueChanged<ProviderModel> onProviderTap;
+
+  const _AiProviderPreviewCard({
+    required this.query,
+    required this.providers,
+    required this.summary,
+    required this.isLoading,
+    required this.onProviderTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (query.trim().length < 3) return const SizedBox.shrink();
+
+    final visibleProviders = providers.take(3).toList();
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.black.withValues(alpha: 0.06)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.14),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.auto_awesome_rounded,
+                  color: AppColors.primary,
+                  size: 17,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Encontrado pela IA',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (isLoading)
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            isLoading && summary.isEmpty
+                ? 'Analisando prestadores para "$query"...'
+                : summary,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12.5,
+              height: 1.35,
+            ),
+          ),
+          if (visibleProviders.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            ...visibleProviders.map(
+              (provider) => _AiProviderSuggestionTile(
+                provider: provider,
+                onTap: () => onProviderTap(provider),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _AiProviderSuggestionTile extends StatelessWidget {
+  final ProviderModel provider;
+  final VoidCallback onTap;
+
+  const _AiProviderSuggestionTile({
+    required this.provider,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final subtitleParts = [
+      if (provider.categorias.isNotEmpty) provider.categorias.first,
+      if (provider.distanciaLabel.isNotEmpty) provider.distanciaLabel,
+      if (provider.precoFrom != null)
+        'a partir de ${AppFormatters.currency(provider.precoFrom!)}',
+    ];
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          child: Row(
+            children: [
+              AppAvatar(
+                name: provider.nome,
+                imageUrl: provider.fotoPerfil,
+                radius: 20,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      provider.nome,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitleParts.isEmpty
+                          ? 'Perfil recomendado para essa busca'
+                          : subtitleParts.join(' - '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.star_rounded,
+                    color: Color(0xFFFFB020),
+                    size: 16,
+                  ),
+                  const SizedBox(width: 3),
+                  Text(
+                    provider.avaliacao.toStringAsFixed(1),
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ActiveOsBanner extends StatelessWidget {
   final OrderModel order;
   const _ActiveOsBanner({required this.order});
@@ -1022,6 +1337,7 @@ class MapBackgroundLegacy extends StatelessWidget {
                       provider: marker.provider,
                       initials: marker.initials,
                       price: marker.price,
+                      imageUrl: marker.imageUrl,
                       color: marker.color,
                     ),
                   ),
@@ -1078,9 +1394,8 @@ class MapBackgroundLegacy extends StatelessWidget {
         _MapMarkerData(
           provider: visibleProviders[i],
           initials: _providerInitials(visibleProviders[i].nome),
-          price: visibleProviders[i].precoFrom != null
-              ? AppFormatters.currency(visibleProviders[i].precoFrom!)
-              : visibleProviders[i].distanciaLabel,
+          price: _providerMapLabel(visibleProviders[i]),
+          imageUrl: visibleProviders[i].fotoPerfil,
           offset: Offset(
             (size.width * spots[i % spots.length].dx)
                 .clamp(16, size.width - 92)
@@ -1108,12 +1423,22 @@ class MapBackgroundLegacy extends StatelessWidget {
         .substring(0, parts.first.length.clamp(0, 2))
         .toUpperCase();
   }
+
+  String _providerMapLabel(ProviderModel provider) {
+    if (provider.categorias.isNotEmpty) return provider.categorias.first;
+    if (provider.precoFrom != null) {
+      return AppFormatters.currency(provider.precoFrom!);
+    }
+    if (provider.distanciaLabel.isNotEmpty) return provider.distanciaLabel;
+    return provider.nome.split(' ').first;
+  }
 }
 
 class _MapMarkerData {
   final ProviderModel? provider;
   final String initials;
   final String price;
+  final String? imageUrl;
   final Offset offset;
   final Color color;
 
@@ -1121,6 +1446,7 @@ class _MapMarkerData {
     required this.provider,
     required this.initials,
     required this.price,
+    this.imageUrl,
     required this.offset,
     required this.color,
   });
@@ -1131,6 +1457,7 @@ class _MapMarkerData {
     required Offset offsetFactor,
     required this.color,
   }) : provider = null,
+       imageUrl = null,
        offset = offsetFactor;
 
   _MapMarkerData resolve(Size size) {
@@ -1138,6 +1465,7 @@ class _MapMarkerData {
       provider: provider,
       initials: initials,
       price: price,
+      imageUrl: imageUrl,
       offset: Offset(
         (size.width * offset.dx).clamp(16, size.width - 92).toDouble(),
         (size.height * offset.dy).clamp(120, size.height - 260).toDouble(),
@@ -1151,12 +1479,14 @@ class _MapProviderMarker extends StatelessWidget {
   final ProviderModel? provider;
   final String initials;
   final String price;
+  final String? imageUrl;
   final Color color;
 
   const _MapProviderMarker({
     required this.provider,
     required this.initials,
     required this.price,
+    this.imageUrl,
     required this.color,
   });
 
@@ -1176,7 +1506,7 @@ class _MapProviderMarker extends StatelessWidget {
               left: 18,
               top: 5,
               child: Container(
-                constraints: const BoxConstraints(minWidth: 68, maxWidth: 78),
+                constraints: const BoxConstraints(minWidth: 84, maxWidth: 112),
                 padding: const EdgeInsets.fromLTRB(22, 6, 9, 6),
                 decoration: BoxDecoration(
                   color: Colors.white,
@@ -1190,7 +1520,9 @@ class _MapProviderMarker extends StatelessWidget {
                   ],
                 ),
                 child: Text(
-                  price.isEmpty ? 'online' : price,
+                  price.isEmpty
+                      ? provider?.nome.split(' ').first ?? 'Disponivel'
+                      : price,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -1216,14 +1548,11 @@ class _MapProviderMarker extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Center(
-                child: Text(
-                  initials,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
+              child: ClipOval(
+                child: AppAvatar(
+                  name: provider?.nome ?? initials,
+                  imageUrl: imageUrl ?? provider?.fotoPerfil,
+                  radius: 17,
                 ),
               ),
             ),

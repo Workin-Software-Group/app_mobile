@@ -10,7 +10,7 @@ import '../models/chat_model.dart';
 final chatsProvider = FutureProvider<List<ChatModel>>((ref) async {
   final res = await ApiClient.dio.get('/chats');
   final data = res.data['data'] ?? res.data;
-  final list = data['chats'] ?? data;
+  final list = data is Map ? data['chats'] ?? data['data'] ?? [] : data;
   return (list as List<dynamic>).map((e) => ChatModel.fromJson(e as Map<String, dynamic>)).toList();
 });
 

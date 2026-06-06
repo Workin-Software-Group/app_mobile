@@ -113,7 +113,22 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen>
             data: (orders) {
               if (orders.isEmpty) {
                 final isAtivos = t.$1 == 'Ativos';
-                if (!widget.isProvider && isAtivos) {
+
+                if (widget.isProvider) {
+                  return EmptyState(
+                    type: EmptyStateType.orders,
+                    title: 'Nada por aqui ainda.',
+                    subtitle: isAtivos
+                        ? 'Suas OS aparecem aqui quando uma proposta sua for aceita pelo cliente.'
+                        : 'Nenhuma OS ${t.$1.toLowerCase()} no momento.',
+                    buttonLabel: isAtivos ? 'Ver solicitações disponíveis' : null,
+                    onButton: isAtivos
+                        ? () => context.go('/provider/requests')
+                        : null,
+                  );
+                }
+
+                if (isAtivos) {
                   return _OpenRequestsFallback(
                     requestsAsync: ref.watch(clientOpenRequestsProvider),
                     onRefresh: () async {
@@ -127,17 +142,7 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen>
                 return EmptyState(
                   type: EmptyStateType.orders,
                   title: 'Nada por aqui ainda.',
-                  subtitle: isAtivos
-                      ? 'Você ainda não solicitou nenhum serviço. Que tal começar contratando seu primeiro profissional?'
-                      : 'Nenhuma OS ${t.$1.toLowerCase()} no momento.',
-                  buttonLabel: isAtivos ? 'Buscar prestadores' : null,
-                  onButton: isAtivos ? () => context.push('/search') : null,
-                  linkLabel: isAtivos
-                      ? 'publicar uma solicitação aberta'
-                      : null,
-                  onLink: isAtivos
-                      ? () => context.push('/client/requests/new')
-                      : null,
+                  subtitle: 'Nenhuma OS ${t.$1.toLowerCase()} no momento.',
                 );
               }
               return RefreshIndicator(
