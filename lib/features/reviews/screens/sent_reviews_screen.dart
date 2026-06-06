@@ -96,7 +96,7 @@ class SentReviewsScreen extends ConsumerWidget {
             child: ListView.separated(
               padding: const EdgeInsets.all(16),
               itemCount: reviews.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
               itemBuilder: (_, index) =>
                   _SentReviewCard(review: reviews[index]),
             ),

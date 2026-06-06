@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../providers/auth_provider.dart';
@@ -70,13 +71,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                   width: 88,
                   height: 88,
                   decoration: BoxDecoration(
-                    color: AppColors.primary,
+                    color: Colors.transparent,
                     borderRadius: BorderRadius.circular(24),
                   ),
-                  child: const Icon(
-                    Icons.construction_rounded,
-                    color: AppColors.dark,
-                    size: 48,
+                  child: SvgPicture.asset(
+                    'assets/images/workin_logo.svg',
+                    width: 88,
+                    height: 88,
                   ),
                 ),
                 const SizedBox(height: 20),

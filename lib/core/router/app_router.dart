@@ -45,8 +45,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: '/',
     debugLogDiagnostics: true,
     routes: [
-      GoRoute(path: '/', builder: (_, __) => const SplashScreen()),
-      GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
+      GoRoute(path: '/', builder: (_, _) => const SplashScreen()),
+      GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(
         path: '/register',
         builder: (_, state) => RegisterScreen(
@@ -61,20 +61,20 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/forgot-password',
-        builder: (_, __) => const ForgotPasswordScreen(),
+        builder: (_, _) => const ForgotPasswordScreen(),
       ),
       GoRoute(
         path: '/role-selection',
-        builder: (_, __) => const RoleSelectionScreen(),
+        builder: (_, _) => const RoleSelectionScreen(),
       ),
 
       // Client shell
       ShellRoute(
-        builder: (_, __, child) => ClientShell(child: child),
+        builder: (_, _, child) => ClientShell(child: child),
         routes: [
           GoRoute(
             path: '/client',
-            builder: (_, __) => const ClientHomeScreen(),
+            builder: (_, _) => const ClientHomeScreen(),
           ),
           GoRoute(
             path: '/search',
@@ -85,15 +85,15 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/client/orders',
-            builder: (_, __) => const OrdersListScreen(isProvider: false),
+            builder: (_, _) => const OrdersListScreen(isProvider: false),
           ),
           GoRoute(
             path: '/messages',
-            builder: (_, __) => const ChatsListScreen(),
+            builder: (_, _) => const ChatsListScreen(),
           ),
           GoRoute(
             path: '/client/payments',
-            builder: (_, __) => const ClientPaymentsScreen(),
+            builder: (_, _) => const ClientPaymentsScreen(),
           ),
           GoRoute(
             path: '/client/cards',
@@ -101,26 +101,26 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/profile',
-            builder: (_, __) => const ProfileScreen(isProvider: false),
+            builder: (_, _) => const ProfileScreen(isProvider: false),
           ),
         ],
       ),
 
       // Provider shell
       ShellRoute(
-        builder: (_, __, child) => ProviderShell(child: child),
+        builder: (_, _, child) => ProviderShell(child: child),
         routes: [
           GoRoute(
             path: '/provider',
-            builder: (_, __) => const ProviderHomeScreen(),
+            builder: (_, _) => const ProviderHomeScreen(),
           ),
           GoRoute(
             path: '/provider/requests',
-            builder: (_, __) => const ProviderRequestsScreen(),
+            builder: (_, _) => const ProviderRequestsScreen(),
           ),
           GoRoute(
             path: '/provider/orders',
-            builder: (_, __) => const OrdersListScreen(isProvider: true),
+            builder: (_, _) => const OrdersListScreen(isProvider: true),
           ),
           GoRoute(
             path: '/provider/requests/:id',
@@ -130,11 +130,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/provider/messages',
-            builder: (_, __) => const ChatsListScreen(),
+            builder: (_, _) => const ChatsListScreen(),
           ),
           GoRoute(
             path: '/provider/profile',
-            builder: (_, __) => const ProfileScreen(isProvider: true),
+            builder: (_, _) => const ProfileScreen(isProvider: true),
           ),
         ],
       ),
@@ -179,18 +179,18 @@ final routerProvider = Provider<GoRouter>((ref) {
           );
         },
       ),
-      GoRoute(path: '/wallet', builder: (_, __) => const WalletScreen()),
+      GoRoute(path: '/wallet', builder: (_, _) => const WalletScreen()),
       GoRoute(
         path: '/notifications',
-        builder: (_, __) => const NotificationsScreen(),
+        builder: (_, _) => const NotificationsScreen(),
       ),
       GoRoute(
         path: '/client/requests/new',
-        builder: (_, __) => const CreateRequestScreen(),
+        builder: (_, _) => const CreateRequestScreen(),
       ),
       GoRoute(
         path: '/client/requests',
-        builder: (_, __) => const RequestsListScreen(),
+        builder: (_, _) => const RequestsListScreen(),
       ),
       GoRoute(
         path: '/client/requests/:id',
@@ -224,11 +224,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/profile/reviews',
-        builder: (_, __) => const SentReviewsScreen(),
+        builder: (_, _) => const SentReviewsScreen(),
       ),
       GoRoute(
         path: '/provider/schedule',
-        builder: (_, __) => const sched.ScheduleScreen(),
+        builder: (_, _) => const sched.ScheduleScreen(),
       ),
       GoRoute(
         path: '/disputes/:id',
@@ -237,7 +237,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/disputes',
-        builder: (_, __) => const DisputesListScreen(),
+        builder: (_, _) => const DisputesListScreen(),
       ),
       GoRoute(
         path: '/open-dispute/:osId',
@@ -253,27 +253,27 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/profile/edit',
-        builder: (_, __) => const EditProfileScreen(),
+        builder: (_, _) => const EditProfileScreen(),
       ),
       GoRoute(
         path: '/provider/professional-profile',
-        builder: (_, __) => const ProfessionalProfileScreen(),
+        builder: (_, _) => const ProfessionalProfileScreen(),
       ),
       GoRoute(
         path: '/provider/professional-profile/onboarding',
-        builder: (_, __) => const ProfessionalProfileScreen(isOnboarding: true),
+        builder: (_, _) => const ProfessionalProfileScreen(isOnboarding: true),
       ),
       GoRoute(
         path: '/profile/addresses',
-        builder: (_, __) => const AddressesScreen(),
+        builder: (_, _) => const AddressesScreen(),
       ),
       GoRoute(
         path: '/profile/security',
-        builder: (_, __) => const SecurityScreen(),
+        builder: (_, _) => const SecurityScreen(),
       ),
       GoRoute(
         path: '/onboarding/kyc',
-        builder: (_, __) => const KycPlaceholderScreen(),
+        builder: (_, _) => const KycPlaceholderScreen(),
       ),
       GoRoute(
         path: '/payment-success',

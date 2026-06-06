@@ -4,6 +4,21 @@ import '../../../core/network/api_client.dart';
 import '../../../core/storage/secure_storage.dart';
 import '../models/user_model.dart';
 
+class GoogleUserNotFoundException implements Exception {
+  final String nome;
+  final String email;
+  final String googleIdToken;
+
+  const GoogleUserNotFoundException({
+    required this.nome,
+    required this.email,
+    required this.googleIdToken,
+  });
+
+  @override
+  String toString() => 'Usuario Google nao cadastrado';
+}
+
 class AuthRepository {
   final Dio _dio = ApiClient.dio;
 

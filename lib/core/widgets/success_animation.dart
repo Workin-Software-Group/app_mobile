@@ -115,7 +115,7 @@ class _SuccessScreenState extends State<SuccessScreen>
           preferredSize: const Size.fromHeight(3),
           child: AnimatedBuilder(
             animation: _progressAnim,
-            builder: (_, __) => Align(
+            builder: (_, _) => Align(
               alignment: Alignment.centerLeft,
               child: Container(
                 height: 3,
@@ -251,7 +251,7 @@ class _PulseRingState extends State<_PulseRing> with SingleTickerProviderStateMi
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: _ctrl,
-      builder: (_, __) => Transform.scale(
+      builder: (_, _) => Transform.scale(
         scale: _scale.value,
         child: Opacity(
           opacity: _opacity.value,

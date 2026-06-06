@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
@@ -101,10 +102,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       width: 36,
                       height: 36,
                       decoration: BoxDecoration(
-                        color: AppColors.primary,
+                        color: Colors.transparent,
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.construction_rounded, color: AppColors.dark, size: 20),
+                      child: SvgPicture.asset(
+                        'assets/images/workin_logo.svg',
+                        width: 36,
+                        height: 36,
+                      ),
                     ),
                     const SizedBox(width: 8),
                     const Text(
