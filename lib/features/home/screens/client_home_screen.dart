@@ -310,6 +310,19 @@ class _MapSearchControls extends StatelessWidget {
                   fontSize: 14,
                   color: AppColors.textSecondary,
                 ),
+                suffixIcon: IconButton(
+                  onPressed: onAiSearch,
+                  icon: const Icon(
+                    Icons.send_rounded,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
+                  tooltip: 'Enviar busca',
+                ),
+                suffixIconConstraints: const BoxConstraints(
+                  minWidth: 42,
+                  minHeight: 42,
+                ),
                 border: InputBorder.none,
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(
@@ -1324,6 +1337,7 @@ class MapBackgroundLegacy extends StatelessWidget {
                       provider: marker.provider,
                       initials: marker.initials,
                       price: marker.price,
+                      imageUrl: marker.imageUrl,
                       color: marker.color,
                     ),
                   ),
@@ -1380,9 +1394,8 @@ class MapBackgroundLegacy extends StatelessWidget {
         _MapMarkerData(
           provider: visibleProviders[i],
           initials: _providerInitials(visibleProviders[i].nome),
-          price: visibleProviders[i].precoFrom != null
-              ? AppFormatters.currency(visibleProviders[i].precoFrom!)
-              : visibleProviders[i].distanciaLabel,
+          price: _providerMapLabel(visibleProviders[i]),
+          imageUrl: visibleProviders[i].fotoPerfil,
           offset: Offset(
             (size.width * spots[i % spots.length].dx)
                 .clamp(16, size.width - 92)
@@ -1410,12 +1423,22 @@ class MapBackgroundLegacy extends StatelessWidget {
         .substring(0, parts.first.length.clamp(0, 2))
         .toUpperCase();
   }
+
+  String _providerMapLabel(ProviderModel provider) {
+    if (provider.categorias.isNotEmpty) return provider.categorias.first;
+    if (provider.precoFrom != null) {
+      return AppFormatters.currency(provider.precoFrom!);
+    }
+    if (provider.distanciaLabel.isNotEmpty) return provider.distanciaLabel;
+    return provider.nome.split(' ').first;
+  }
 }
 
 class _MapMarkerData {
   final ProviderModel? provider;
   final String initials;
   final String price;
+  final String? imageUrl;
   final Offset offset;
   final Color color;
 
@@ -1423,6 +1446,7 @@ class _MapMarkerData {
     required this.provider,
     required this.initials,
     required this.price,
+    this.imageUrl,
     required this.offset,
     required this.color,
   });
@@ -1433,6 +1457,7 @@ class _MapMarkerData {
     required Offset offsetFactor,
     required this.color,
   }) : provider = null,
+       imageUrl = null,
        offset = offsetFactor;
 
   _MapMarkerData resolve(Size size) {
@@ -1440,6 +1465,7 @@ class _MapMarkerData {
       provider: provider,
       initials: initials,
       price: price,
+      imageUrl: imageUrl,
       offset: Offset(
         (size.width * offset.dx).clamp(16, size.width - 92).toDouble(),
         (size.height * offset.dy).clamp(120, size.height - 260).toDouble(),
@@ -1453,12 +1479,14 @@ class _MapProviderMarker extends StatelessWidget {
   final ProviderModel? provider;
   final String initials;
   final String price;
+  final String? imageUrl;
   final Color color;
 
   const _MapProviderMarker({
     required this.provider,
     required this.initials,
     required this.price,
+    this.imageUrl,
     required this.color,
   });
 
@@ -1478,7 +1506,7 @@ class _MapProviderMarker extends StatelessWidget {
               left: 18,
               top: 5,
               child: Container(
-                constraints: const BoxConstraints(minWidth: 68, maxWidth: 78),
+                constraints: const BoxConstraints(minWidth: 84, maxWidth: 112),
                 padding: const EdgeInsets.fromLTRB(22, 6, 9, 6),
                 decoration: BoxDecoration(
                   color: Colors.white,
@@ -1492,7 +1520,9 @@ class _MapProviderMarker extends StatelessWidget {
                   ],
                 ),
                 child: Text(
-                  price.isEmpty ? 'online' : price,
+                  price.isEmpty
+                      ? provider?.nome.split(' ').first ?? 'Disponivel'
+                      : price,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -1518,14 +1548,11 @@ class _MapProviderMarker extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Center(
-                child: Text(
-                  initials,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
+              child: ClipOval(
+                child: AppAvatar(
+                  name: provider?.nome ?? initials,
+                  imageUrl: imageUrl ?? provider?.fotoPerfil,
+                  radius: 17,
                 ),
               ),
             ),
