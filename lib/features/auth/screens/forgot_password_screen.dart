@@ -14,42 +14,50 @@ class ForgotPasswordScreen extends ConsumerStatefulWidget {
 }
 
 class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
-  // ── Step control ─────────────────────────────────────────────────────────────
-  int _step = 1; // 1 = email, 2 = OTP + nova senha
+  // step 1 = email, step 2 = código, step 3 = nova senha
+  int _step = 1;
+  bool _loading = false;
 
-  // ── Step 1 ───────────────────────────────────────────────────────────────────
+  // Step 1
   final _emailCtrl = TextEditingController();
-  bool _loadingStep1 = false;
 
-  // ── Step 2 ───────────────────────────────────────────────────────────────────
-  final List<TextEditingController> _otpCtrl =
-      List.generate(6, (_) { return TextEditingController(); });
-  final List<FocusNode> _otpFocus =
-      List.generate(6, (_) { return FocusNode(); });
-
-  final _senhaCtrl = TextEditingController();
-  final _confirmCtrl = TextEditingController();
-  bool _showSenha = false;
-  bool _showConfirm = false;
-  bool _loadingStep2 = false;
-
-  // ── Timer ────────────────────────────────────────────────────────────────────
+  // Step 2
+  final List<TextEditingController> _digitCtrl = List.generate(6, (_) => TextEditingController());
+  final List<FocusNode> _digitFocus = List.generate(6, (_) => FocusNode());
   Timer? _timer;
-  int _segundos = 40;
+  int _segundos = 0;
+
+  // Step 3
+  final _passCtrl = TextEditingController();
+  final _confirmCtrl = TextEditingController();
+  bool _passVisible = false;
+  bool _confirmVisible = false;
 
   @override
   void dispose() {
     _emailCtrl.dispose();
-    for (final c in _otpCtrl) { c.dispose(); }
-    for (final f in _otpFocus) { f.dispose(); }
-    _senhaCtrl.dispose();
+    for (final c in _digitCtrl) { c.dispose(); }
+    for (final f in _digitFocus) { f.dispose(); }
+    _passCtrl.dispose();
     _confirmCtrl.dispose();
     _timer?.cancel();
     super.dispose();
   }
 
+  // ── Helpers ──────────────────────────────────────────────────────────────────
+
+  String get _codigo => _digitCtrl.map((c) => c.text).join();
+
+  String _maskEmail(String email) {
+    final parts = email.split('@');
+    if (parts.length != 2) return email;
+    final name = parts[0];
+    if (name.length <= 2) return '${name[0]}•••@${parts[1]}';
+    return '${name[0]}${'•' * (name.length - 2)}${name[name.length - 1]}@${parts[1]}';
+  }
+
   void _startTimer() {
-    _segundos = 40;
+    _segundos = 60;
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (_segundos > 0) {
@@ -60,118 +68,101 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     });
   }
 
-  // ── Mask email ────────────────────────────────────────────────────────────────
-  String _maskEmail(String email) {
-    final parts = email.split('@');
-    if (parts.length != 2) return email;
-    final name = parts[0];
-    final domain = parts[1];
-    if (name.length <= 2) return '${name[0]}•••@$domain';
-    return '${name[0]}${'•' * (name.length - 2)}${name[name.length - 1]}@$domain';
-  }
-
-  // ── Password strength ─────────────────────────────────────────────────────────
-  _PasswordStrength _checkStrength(String senha) {
-    if (senha.isEmpty) return _PasswordStrength.none;
-    final hasLen = senha.length >= 8;
-    final hasUpper = senha.contains(RegExp(r'[A-Z]'));
-    final hasNum = senha.contains(RegExp(r'[0-9]'));
-    final hasSpecial = senha.contains(RegExp(r'[!@#$%^&*(),.?":{}|<>]'));
-    final score = [hasLen, hasUpper, hasNum, hasSpecial].where((b) => b).length;
-    if (score <= 1) return _PasswordStrength.weak;
-    if (score <= 2) return _PasswordStrength.medium;
-    if (score == 3) return _PasswordStrength.good;
-    return _PasswordStrength.strong;
-  }
-
-  // ── OTP box input handler ─────────────────────────────────────────────────────
-  void _onOtpChanged(String val, int index) {
-    if (val.length == 1 && index < 5) {
-      _otpFocus[index + 1].requestFocus();
-    } else if (val.isEmpty && index > 0) {
-      _otpFocus[index - 1].requestFocus();
-    }
-    setState(() {});
-  }
-
-  String get _otpCode => _otpCtrl.map((c) => c.text).join();
-
-  // ── Step 1: send code ─────────────────────────────────────────────────────────
-  Future<void> _sendCode() async {
-    final email = _emailCtrl.text.trim();
-    if (email.isEmpty || !email.contains('@')) {
-      _showError('Digite um e-mail válido');
-      return;
-    }
-    setState(() => _loadingStep1 = true);
-    try {
-      await ref.read(authRepositoryProvider).forgotPassword(email);
-      _startTimer();
-      setState(() { _step = 2; _loadingStep1 = false; });
-      // auto-focus first OTP box
-      Future.delayed(const Duration(milliseconds: 300), () {
-        if (mounted) _otpFocus[0].requestFocus();
-      });
-    } catch (e) {
-      setState(() => _loadingStep1 = false);
-      _showError(e.toString());
-    }
-  }
-
-  // ── Step 2: reset password ────────────────────────────────────────────────────
-  Future<void> _resetPassword() async {
-    if (_otpCode.length < 6) {
-      _showError('Insira o código de 6 dígitos');
-      return;
-    }
-    if (_senhaCtrl.text.length < 8) {
-      _showError('A senha deve ter pelo menos 8 caracteres');
-      return;
-    }
-    if (_senhaCtrl.text != _confirmCtrl.text) {
-      _showError('As senhas não coincidem');
-      return;
-    }
-    setState(() => _loadingStep2 = true);
-    try {
-      await ref.read(authRepositoryProvider).resetPassword(
-        token: _otpCode,
-        novaSenha: _senhaCtrl.text,
-      );
-      if (mounted) {
-        _showSuccess('Senha redefinida com sucesso!');
-        context.go('/login');
-      }
-    } catch (e) {
-      setState(() => _loadingStep2 = false);
-      _showError(e.toString());
-    }
-  }
-
   void _showError(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(msg), backgroundColor: AppColors.error),
     );
   }
 
-  void _showSuccess(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: AppColors.success),
-    );
+  // ── Actions ───────────────────────────────────────────────────────────────────
+
+  Future<void> _sendCode() async {
+    final email = _emailCtrl.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      _showError('Digite um e-mail válido');
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      await ref.read(authRepositoryProvider).forgotPassword(email);
+      _startTimer();
+      setState(() { _step = 2; _loading = false; });
+    } catch (e) {
+      setState(() => _loading = false);
+      _showError(e.toString());
+    }
   }
 
-  // ── Resend ────────────────────────────────────────────────────────────────────
-  Future<void> _resend() async {
+  Future<void> _resendCode() async {
     if (_segundos > 0) return;
     try {
       await ref.read(authRepositoryProvider).forgotPassword(_emailCtrl.text.trim());
       _startTimer();
+      // Clear digit fields
+      for (final c in _digitCtrl) { c.clear(); }
+      _digitFocus[0].requestFocus();
+      setState(() {});
     } catch (e) {
       _showError(e.toString());
     }
   }
 
+  Future<void> _verifyCode() async {
+    if (_codigo.length < 6) {
+      _showError('Digite os 6 dígitos do código');
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      await ref.read(authRepositoryProvider).verifyResetCode(
+        email: _emailCtrl.text.trim(),
+        codigo: _codigo,
+      );
+      setState(() { _step = 3; _loading = false; });
+    } catch (e) {
+      setState(() => _loading = false);
+      // Shake / clear all digits and refocus
+      for (final c in _digitCtrl) { c.clear(); }
+      _digitFocus[0].requestFocus();
+      _showError('Código inválido ou expirado');
+    }
+  }
+
+  Future<void> _resetPassword() async {
+    final pass = _passCtrl.text;
+    final confirm = _confirmCtrl.text;
+    if (pass.length < 8) {
+      _showError('A senha deve ter pelo menos 8 caracteres');
+      return;
+    }
+    if (pass != confirm) {
+      _showError('As senhas não coincidem');
+      return;
+    }
+    setState(() => _loading = true);
+    try {
+      await ref.read(authRepositoryProvider).resetPassword(
+        email: _emailCtrl.text.trim(),
+        codigo: _codigo,
+        novaSenha: pass,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Senha redefinida com sucesso!'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+        context.go('/login');
+      }
+    } catch (e) {
+      setState(() => _loading = false);
+      _showError(e.toString());
+    }
+  }
+
   // ── Build ─────────────────────────────────────────────────────────────────────
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -179,73 +170,112 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // ── Top bar ──────────────────────────────────────────────────────
+            // Top bar
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
               child: Row(
                 children: [
                   IconButton(
                     onPressed: () {
-                      if (_step == 2) {
-                        setState(() { _step = 1; _timer?.cancel(); });
+                      if (_step > 1) {
+                        setState(() {
+                          _step--;
+                          if (_step == 1) _timer?.cancel();
+                        });
                       } else {
                         context.pop();
                       }
                     },
                     icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
                   ),
+                  // Progress dots
                   const Spacer(),
-                  // Step indicator
-                  _StepIndicator(currentStep: _step),
+                  Row(
+                    children: List.generate(3, (i) => _StepDot(active: i + 1 == _step, done: i + 1 < _step)),
+                  ),
+                  const Spacer(),
+                  const SizedBox(width: 40), // balance
                 ],
               ),
             ),
 
-            // ── Scrollable body ───────────────────────────────────────────────
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-                child: _step == 1 ? _buildStep1() : _buildStep2(),
+                child: switch (_step) {
+                  1 => _buildEmailStep(),
+                  2 => _buildCodeStep(),
+                  _ => _buildPasswordStep(),
+                },
               ),
             ),
 
-            // ── Bottom action ─────────────────────────────────────────────────
-            _buildBottomBar(),
+            // Bottom bar
+            Container(
+              padding: EdgeInsets.fromLTRB(24, 16, 24, MediaQuery.of(context).padding.bottom + 16),
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                border: Border(top: BorderSide(color: AppColors.border)),
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _loading ? null : _onPrimary,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    elevation: 0,
+                  ),
+                  child: _loading
+                      ? const SizedBox(
+                          width: 22, height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : Text(
+                          switch (_step) {
+                            1 => 'Enviar código',
+                            2 => 'Verificar código',
+                            _ => 'Redefinir senha',
+                          },
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                        ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  // ══════════════════════════════════════════════════════════════════════════════
-  // STEP 1
-  // ══════════════════════════════════════════════════════════════════════════════
-  Widget _buildStep1() {
+  void _onPrimary() {
+    switch (_step) {
+      case 1: _sendCode(); break;
+      case 2: _verifyCode(); break;
+      default: _resetPassword();
+    }
+  }
+
+  // ── Passo 1: E-mail ────────────────────────────────────────────────────────────
+
+  Widget _buildEmailStep() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Icon
-        Center(
-          child: _DashedCircleIcon(
-            icon: Icons.mail_outline_rounded,
-            color: AppColors.primary,
-          ),
-        ),
+        Center(child: _IconCircle(icon: Icons.mail_outline_rounded, color: AppColors.primary)),
         const SizedBox(height: 28),
-
-        // Title
         const Text(
           'Esqueceu sua senha?\nA gente te ajuda.',
           style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.2),
         ),
         const SizedBox(height: 10),
         const Text(
-          'Digite o e-mail da sua conta Workin. Enviaremos um código de 6 dígitos em poucos segundos.',
+          'Digite o e-mail da sua conta. Enviaremos um código de 6 dígitos para redefinir sua senha.',
           style: TextStyle(fontSize: 14, color: AppColors.textSecondary, height: 1.5),
         ),
         const SizedBox(height: 32),
-
-        // Email field
         const Text(
           'E-MAIL CADASTRADO',
           style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textSecondary, letterSpacing: 0.8),
@@ -262,37 +292,23 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             filled: true,
             fillColor: AppColors.background,
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppColors.primary, width: 2),
-            ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.border)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.border)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.primary, width: 2)),
           ),
         ),
         const SizedBox(height: 16),
-
-        // Security note
         Container(
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceVariant,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
+          decoration: BoxDecoration(color: AppColors.surfaceVariant, borderRadius: BorderRadius.circular(12)),
+          child: const Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.lock_outline_rounded, size: 16, color: AppColors.textTertiary),
-              const SizedBox(width: 8),
-              const Expanded(
+              Icon(Icons.lock_outline_rounded, size: 16, color: AppColors.textTertiary),
+              SizedBox(width: 8),
+              Expanded(
                 child: Text(
-                  'Por segurança, não revelamos se o e-mail existe. Cheque sua caixa de entrada.',
+                  'Por segurança, não confirmamos se o e-mail existe.',
                   style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4),
                 ),
               ),
@@ -303,520 +319,273 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     );
   }
 
-  // ══════════════════════════════════════════════════════════════════════════════
-  // STEP 2
-  // ══════════════════════════════════════════════════════════════════════════════
-  Widget _buildStep2() {
-    final strength = _checkStrength(_senhaCtrl.text);
-    final senhaCoincide = _confirmCtrl.text.isNotEmpty &&
-        _senhaCtrl.text == _confirmCtrl.text;
+  // ── Passo 2: Código ────────────────────────────────────────────────────────────
 
+  Widget _buildCodeStep() {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Icon
-        Center(
-          child: _DashedCircleIcon(
-            icon: Icons.lock_outline_rounded,
-            color: AppColors.primary,
-          ),
-        ),
+        Center(child: _IconCircle(icon: Icons.pin_outlined, color: AppColors.primary)),
         const SizedBox(height: 28),
-
-        // Title
         const Text(
-          'Cole o código que enviamos.',
-          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.2),
+          'Digite o código',
+          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+          textAlign: TextAlign.center,
         ),
         const SizedBox(height: 10),
         RichText(
+          textAlign: TextAlign.center,
           text: TextSpan(
             style: const TextStyle(fontSize: 14, color: AppColors.textSecondary, height: 1.5),
             children: [
-              const TextSpan(text: 'Enviamos para '),
+              const TextSpan(text: 'Enviamos um código de 6 dígitos para '),
               TextSpan(
                 text: _maskEmail(_emailCtrl.text.trim()),
-                style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-              ),
-              TextSpan(
-                text: '. O código expira em 0:${_segundos.toString().padLeft(2, '0')}',
+                style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 28),
+        const SizedBox(height: 36),
 
         // OTP boxes
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: List.generate(6, (i) => _OtpBox(
-            controller: _otpCtrl[i],
-            focusNode: _otpFocus[i],
-            onChanged: (val) => _onOtpChanged(val, i),
-          )),
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: List.generate(6, (i) => _buildDigitBox(i)),
         ),
-        const SizedBox(height: 12),
 
-        // Resend
-        Center(
-          child: GestureDetector(
-            onTap: _segundos == 0 ? _resend : null,
-            child: Text(
-              _segundos > 0
-                  ? 'Não recebeu? Reenviar em $_segundos s'
-                  : 'Não recebeu? Reenviar agora',
-              style: TextStyle(
-                fontSize: 13,
-                color: _segundos > 0 ? AppColors.textTertiary : AppColors.primary,
-                fontWeight: _segundos == 0 ? FontWeight.w600 : FontWeight.w400,
-                decoration: _segundos == 0 ? TextDecoration.underline : null,
-              ),
+        const SizedBox(height: 32),
+
+        // Reenviar
+        GestureDetector(
+          onTap: _segundos == 0 ? _resendCode : null,
+          child: Text(
+            _segundos > 0
+                ? 'Reenviar código em $_segundos s'
+                : 'Não recebeu? Reenviar código',
+            style: TextStyle(
+              fontSize: 13,
+              color: _segundos > 0 ? AppColors.textTertiary : AppColors.primary,
+              fontWeight: _segundos == 0 ? FontWeight.w600 : FontWeight.w400,
+              decoration: _segundos == 0 ? TextDecoration.underline : null,
             ),
           ),
         ),
-        const SizedBox(height: 28),
+        const SizedBox(height: 8),
+        const Text(
+          'Cheque também a pasta de spam.',
+          style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
+        ),
+      ],
+    );
+  }
 
-        // Nova senha
+  Widget _buildDigitBox(int i) {
+    final isFocused = _digitFocus[i].hasFocus;
+    final hasValue = _digitCtrl[i].text.isNotEmpty;
+    return Container(
+      width: 44,
+      height: 54,
+      margin: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isFocused ? AppColors.primary : (hasValue ? AppColors.primary.withValues(alpha: 0.4) : AppColors.border),
+          width: isFocused ? 2 : 1.5,
+        ),
+      ),
+      child: TextField(
+        controller: _digitCtrl[i],
+        focusNode: _digitFocus[i],
+        keyboardType: TextInputType.number,
+        textAlign: TextAlign.center,
+        maxLength: 1,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+        decoration: const InputDecoration(
+          counterText: '',
+          border: InputBorder.none,
+          contentPadding: EdgeInsets.zero,
+        ),
+        onChanged: (val) {
+          setState(() {});
+          if (val.isNotEmpty) {
+            if (i < 5) {
+              _digitFocus[i + 1].requestFocus();
+            } else {
+              // Last digit filled — auto-verify
+              _digitFocus[i].unfocus();
+              if (_codigo.length == 6) _verifyCode();
+            }
+          } else if (i > 0) {
+            _digitFocus[i - 1].requestFocus();
+          }
+        },
+        onTap: () => setState(() {}),
+      ),
+    );
+  }
+
+  // ── Passo 3: Nova senha ────────────────────────────────────────────────────────
+
+  Widget _buildPasswordStep() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Center(child: _IconCircle(icon: Icons.lock_reset_rounded, color: AppColors.success)),
+        const SizedBox(height: 28),
+        const Text(
+          'Crie uma nova senha',
+          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.2),
+        ),
+        const SizedBox(height: 10),
+        const Text(
+          'Escolha uma senha segura com pelo menos 8 caracteres.',
+          style: TextStyle(fontSize: 14, color: AppColors.textSecondary, height: 1.5),
+        ),
+        const SizedBox(height: 32),
+
         const Text(
           'NOVA SENHA',
           style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textSecondary, letterSpacing: 0.8),
         ),
         const SizedBox(height: 8),
-        ValueListenableBuilder(
-          valueListenable: _senhaCtrl,
-          builder: (context2, value, child) {
-            return TextField(
-              controller: _senhaCtrl,
-              obscureText: !_showSenha,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                hintText: '••••••••',
-                prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20, color: AppColors.textTertiary),
-                suffixIcon: IconButton(
-                  icon: Icon(
-                    _showSenha ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                    size: 20,
-                    color: AppColors.textTertiary,
-                  ),
-                  onPressed: () => setState(() => _showSenha = !_showSenha),
-                ),
-                filled: true,
-                fillColor: AppColors.background,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.border)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.border)),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.primary, width: 2)),
-              ),
-            );
-          },
+        TextField(
+          controller: _passCtrl,
+          obscureText: !_passVisible,
+          textInputAction: TextInputAction.next,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: '••••••••',
+            prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20, color: AppColors.textTertiary),
+            suffixIcon: IconButton(
+              onPressed: () => setState(() => _passVisible = !_passVisible),
+              icon: Icon(_passVisible ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20, color: AppColors.textTertiary),
+            ),
+            filled: true,
+            fillColor: AppColors.background,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.border)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.border)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.primary, width: 2)),
+          ),
         ),
 
-        // Strength indicator
-        if (_senhaCtrl.text.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          _PasswordStrengthBar(strength: strength),
-          const SizedBox(height: 6),
-          _PasswordStrengthHints(senha: _senhaCtrl.text),
-        ],
+        const SizedBox(height: 8),
+        _PasswordStrengthBar(password: _passCtrl.text),
 
-        const SizedBox(height: 16),
-
-        // Confirmar senha
+        const SizedBox(height: 20),
         const Text(
-          'CONFIRMAR NOVA SENHA',
+          'CONFIRMAR SENHA',
           style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textSecondary, letterSpacing: 0.8),
         ),
         const SizedBox(height: 8),
         TextField(
           controller: _confirmCtrl,
-          obscureText: !_showConfirm,
-          onChanged: (_) => setState(() {}),
+          obscureText: !_confirmVisible,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _resetPassword(),
           decoration: InputDecoration(
             hintText: '••••••••',
             prefixIcon: const Icon(Icons.lock_outline_rounded, size: 20, color: AppColors.textTertiary),
-            suffixIcon: _confirmCtrl.text.isEmpty
-                ? IconButton(
-                    icon: Icon(
-                      _showConfirm ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                      size: 20,
-                      color: AppColors.textTertiary,
-                    ),
-                    onPressed: () => setState(() => _showConfirm = !_showConfirm),
-                  )
-                : Icon(
-                    senhaCoincide ? Icons.check_circle_rounded : Icons.cancel_rounded,
-                    size: 20,
-                    color: senhaCoincide ? AppColors.success : AppColors.error,
-                  ),
+            suffixIcon: IconButton(
+              onPressed: () => setState(() => _confirmVisible = !_confirmVisible),
+              icon: Icon(_confirmVisible ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20, color: AppColors.textTertiary),
+            ),
             filled: true,
             fillColor: AppColors.background,
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.border)),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide(
-                color: _confirmCtrl.text.isEmpty
-                    ? AppColors.border
-                    : senhaCoincide
-                        ? AppColors.success
-                        : AppColors.error,
-              ),
-            ),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.border)),
             focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.primary, width: 2)),
           ),
         ),
       ],
     );
   }
-
-  // ── Bottom bar ────────────────────────────────────────────────────────────────
-  Widget _buildBottomBar() {
-    return Container(
-      padding: EdgeInsets.fromLTRB(24, 16, 24, MediaQuery.of(context).padding.bottom + 16),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.border)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Action button
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: (_loadingStep1 || _loadingStep2)
-                  ? null
-                  : (_step == 1 ? _sendCode : _resetPassword),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                elevation: 0,
-              ),
-              child: (_loadingStep1 || _loadingStep2)
-                  ? const SizedBox(
-                      width: 22, height: 22,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                    )
-                  : Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          _step == 1 ? 'Enviar código' : 'Redefinir senha',
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(width: 8),
-                        const Icon(Icons.arrow_forward_rounded, size: 18),
-                      ],
-                    ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          // Back to login
-          GestureDetector(
-            onTap: () => context.go('/login'),
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.arrow_back_rounded, size: 14, color: AppColors.textSecondary),
-                SizedBox(width: 4),
-                Text(
-                  'Voltar para o login',
-                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
-// Step indicator
-// ══════════════════════════════════════════════════════════════════════════════
-class _StepIndicator extends StatelessWidget {
-  final int currentStep;
-  const _StepIndicator({required this.currentStep});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _StepDot(index: 1, currentStep: currentStep),
-        Container(
-          width: 32,
-          height: 2,
-          decoration: BoxDecoration(
-            color: currentStep >= 2 ? AppColors.primary : AppColors.border,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-        _StepDot(index: 2, currentStep: currentStep),
-        const SizedBox(width: 8),
-        Text(
-          '$currentStep/2',
-          style: const TextStyle(fontSize: 12, color: AppColors.textTertiary, fontWeight: FontWeight.w600),
-        ),
-      ],
-    );
-  }
-}
+// ── Widgets auxiliares ────────────────────────────────────────────────────────
 
 class _StepDot extends StatelessWidget {
-  final int index;
-  final int currentStep;
-  const _StepDot({required this.index, required this.currentStep});
+  final bool active;
+  final bool done;
+  const _StepDot({required this.active, required this.done});
 
   @override
   Widget build(BuildContext context) {
-    final done = index < currentStep;
-    final active = index == currentStep;
-
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
-      width: 24,
-      height: 24,
+      duration: const Duration(milliseconds: 250),
+      margin: const EdgeInsets.symmetric(horizontal: 3),
+      width: active ? 20 : 8,
+      height: 8,
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: (done || active) ? AppColors.primary : Colors.transparent,
-        border: Border.all(
-          color: (done || active) ? AppColors.primary : AppColors.border,
-          width: 2,
-        ),
-      ),
-      child: Center(
-        child: done
-            ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
-            : active
-                ? Text('$index', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white))
-                : Text('$index', style: const TextStyle(fontSize: 12, color: AppColors.textTertiary)),
+        color: (active || done) ? AppColors.primary : AppColors.border,
+        borderRadius: BorderRadius.circular(4),
       ),
     );
   }
 }
 
-// ══════════════════════════════════════════════════════════════════════════════
-// Dashed circle icon
-// ══════════════════════════════════════════════════════════════════════════════
-class _DashedCircleIcon extends StatelessWidget {
+class _IconCircle extends StatelessWidget {
   final IconData icon;
   final Color color;
-  const _DashedCircleIcon({required this.icon, required this.color});
+  const _IconCircle({required this.icon, required this.color});
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _DashedCirclePainter(color: color),
-      child: Container(
-        width: 90,
-        height: 90,
-        alignment: Alignment.center,
-        child: Container(
-          width: 66,
-          height: 66,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: color.withValues(alpha: 0.10),
-          ),
-          child: Icon(icon, size: 30, color: color),
-        ),
-      ),
-    );
-  }
-}
-
-class _DashedCirclePainter extends CustomPainter {
-  final Color color;
-  const _DashedCirclePainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color.withValues(alpha: 0.35)
-      ..strokeWidth = 1.5
-      ..style = PaintingStyle.stroke;
-
-    const dashCount = 24;
-    const dashAngle = 3.14159 * 2 / dashCount;
-    final radius = size.width / 2 - 1;
-    final center = Offset(size.width / 2, size.height / 2);
-
-    for (int i = 0; i < dashCount; i++) {
-      final startAngle = i * dashAngle;
-      final endAngle = startAngle + dashAngle * 0.55;
-      canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
-        startAngle,
-        endAngle - startAngle,
-        false,
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedCirclePainter old) => old.color != color;
-}
-
-// ══════════════════════════════════════════════════════════════════════════════
-// OTP box
-// ══════════════════════════════════════════════════════════════════════════════
-class _OtpBox extends StatefulWidget {
-  final TextEditingController controller;
-  final FocusNode focusNode;
-  final ValueChanged<String> onChanged;
-  const _OtpBox({required this.controller, required this.focusNode, required this.onChanged});
-
-  @override
-  State<_OtpBox> createState() => _OtpBoxState();
-}
-
-class _OtpBoxState extends State<_OtpBox> {
-  bool _focused = false;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.focusNode.addListener(() => setState(() => _focused = widget.focusNode.hasFocus));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final filled = widget.controller.text.isNotEmpty;
-
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
-      width: 46,
-      height: 54,
+    return Container(
+      width: 80, height: 80,
       decoration: BoxDecoration(
-        color: _focused ? AppColors.primaryLight : AppColors.background,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: _focused
-              ? AppColors.primary
-              : filled
-                  ? AppColors.primary.withValues(alpha: 0.4)
-                  : AppColors.border,
-          width: _focused ? 2 : 1.5,
-        ),
+        shape: BoxShape.circle,
+        color: color.withValues(alpha: 0.10),
+        border: Border.all(color: color.withValues(alpha: 0.25), width: 1.5),
       ),
-      child: TextField(
-        controller: widget.controller,
-        focusNode: widget.focusNode,
-        textAlign: TextAlign.center,
-        keyboardType: TextInputType.number,
-        maxLength: 1,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.primary),
-        decoration: const InputDecoration(
-          counterText: '',
-          border: InputBorder.none,
-          contentPadding: EdgeInsets.zero,
-        ),
-        onChanged: widget.onChanged,
-      ),
+      child: Icon(icon, size: 36, color: color),
     );
   }
 }
-
-// ══════════════════════════════════════════════════════════════════════════════
-// Password strength
-// ══════════════════════════════════════════════════════════════════════════════
-enum _PasswordStrength { none, weak, medium, good, strong }
 
 class _PasswordStrengthBar extends StatelessWidget {
-  final _PasswordStrength strength;
-  const _PasswordStrengthBar({required this.strength});
+  final String password;
+  const _PasswordStrengthBar({required this.password});
 
-  Color get _color {
-    switch (strength) {
-      case _PasswordStrength.weak: return AppColors.error;
-      case _PasswordStrength.medium: return AppColors.warning;
-      case _PasswordStrength.good: return AppColors.info;
-      case _PasswordStrength.strong: return AppColors.success;
-      case _PasswordStrength.none: return AppColors.border;
-    }
-  }
-
-  double get _fill {
-    switch (strength) {
-      case _PasswordStrength.weak: return 0.25;
-      case _PasswordStrength.medium: return 0.5;
-      case _PasswordStrength.good: return 0.75;
-      case _PasswordStrength.strong: return 1.0;
-      case _PasswordStrength.none: return 0;
-    }
-  }
-
-  String get _label {
-    switch (strength) {
-      case _PasswordStrength.weak: return 'Senha fraca';
-      case _PasswordStrength.medium: return 'Senha razoável';
-      case _PasswordStrength.good: return 'Senha boa';
-      case _PasswordStrength.strong: return 'Senha forte';
-      case _PasswordStrength.none: return '';
-    }
+  (int, String, Color) get _strength {
+    if (password.isEmpty) return (0, '', AppColors.border);
+    int score = 0;
+    if (password.length >= 8) score++;
+    if (password.contains(RegExp(r'[A-Z]'))) score++;
+    if (password.contains(RegExp(r'[0-9]'))) score++;
+    if (password.contains(RegExp(r'[!@#\$%^&*]'))) score++;
+    return switch (score) {
+      1 => (1, 'Fraca', Colors.red),
+      2 => (2, 'Razoável', Colors.orange),
+      3 => (3, 'Boa', Colors.lightGreen),
+      4 => (4, 'Forte', AppColors.success),
+      _ => (0, '', AppColors.border),
+    };
   }
 
   @override
   Widget build(BuildContext context) {
+    final (score, label, color) = _strength;
+    if (score == 0) return const SizedBox.shrink();
     return Row(
       children: [
         Expanded(
           child: ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
-              value: _fill,
-              minHeight: 4,
+              value: score / 4,
               backgroundColor: AppColors.border,
-              valueColor: AlwaysStoppedAnimation<Color>(_color),
+              valueColor: AlwaysStoppedAnimation(color),
+              minHeight: 4,
             ),
           ),
         ),
         const SizedBox(width: 8),
-        Text(_label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _color)),
-      ],
-    );
-  }
-}
-
-class _PasswordStrengthHints extends StatelessWidget {
-  final String senha;
-  const _PasswordStrengthHints({required this.senha});
-
-  @override
-  Widget build(BuildContext context) {
-    final checks = [
-      (senha.length >= 8, '8+ chars'),
-      (senha.contains(RegExp(r'[A-Z]')), 'maiúscula'),
-      (senha.contains(RegExp(r'[0-9]')), 'número'),
-      (senha.contains(RegExp(r'[!@#$%^&*(),.?":{}|<>]')), 'especial'),
-    ];
-
-    final allOk = checks.every((c) => c.$1);
-
-    return Row(
-      children: [
-        Icon(
-          allOk ? Icons.check_circle_rounded : Icons.check_circle_outline_rounded,
-          size: 14,
-          color: allOk ? AppColors.success : AppColors.textTertiary,
-        ),
-        const SizedBox(width: 4),
-        Expanded(
-          child: Text(
-            checks.map((c) => c.$2).join(' · '),
-            style: TextStyle(
-              fontSize: 11,
-              color: allOk ? AppColors.success : AppColors.textTertiary,
-            ),
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
+        Text(label, style: TextStyle(fontSize: 11, color: color, fontWeight: FontWeight.w600)),
       ],
     );
   }
