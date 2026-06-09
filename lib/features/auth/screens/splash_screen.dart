@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../providers/auth_provider.dart';
@@ -74,8 +73,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                     color: Colors.transparent,
                     borderRadius: BorderRadius.circular(24),
                   ),
-                  child: SvgPicture.asset(
-                    'assets/images/workin_logo.svg',
+                  child: Image.asset(
+                    'assets/images/workin_logo.png',
                     width: 88,
                     height: 88,
                   ),

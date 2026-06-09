@@ -2,9 +2,12 @@ import 'package:dio/dio.dart';
 import '../storage/secure_storage.dart';
 
 class ApiClient {
-  // 10.0.2.2   → Android Emulator (aponta para 127.0.0.1 do PC)
-  // 192.168.1.14 → Celular físico na mesma rede Wi-Fi
-  static const String baseUrl = 'http://192.168.0.232:8000/api/v1';
+  // 10.0.2.2   -> Android Emulator (aponta para 127.0.0.1 do PC)
+  // 10.0.0.113 -> Celular fisico na mesma rede Wi-Fi desta maquina
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://10.0.2.2:8000/api/v1',
+  );
 
   static Dio? _dio;
 
@@ -14,20 +17,27 @@ class ApiClient {
   }
 
   static Dio _createDio() {
-    final dio = Dio(BaseOptions(
-      baseUrl: baseUrl,
-      connectTimeout: const Duration(seconds: 30),
-      receiveTimeout: const Duration(seconds: 30),
-      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-    ));
+    final dio = Dio(
+      BaseOptions(
+        baseUrl: baseUrl,
+        connectTimeout: const Duration(seconds: 30),
+        receiveTimeout: const Duration(seconds: 30),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+      ),
+    );
 
     dio.interceptors.add(AuthInterceptor());
-    dio.interceptors.add(LogInterceptor(
-      request: true,
-      responseBody: true,
-      error: true,
-      requestBody: true,
-    ));
+    dio.interceptors.add(
+      LogInterceptor(
+        request: true,
+        responseBody: true,
+        error: true,
+        requestBody: true,
+      ),
+    );
 
     return dio;
   }
@@ -35,9 +45,39 @@ class ApiClient {
   static void reset() => _dio = null;
 }
 
+class SearchIAClient {
+  // searchIA roda em 8001 no docker-compose do projeto.
+  static const String baseUrl = String.fromEnvironment(
+    'SEARCH_IA_BASE_URL',
+    defaultValue: 'http://10.0.2.2:8001',
+  );
+
+  static Dio? _dio;
+
+  static Dio get dio {
+    _dio ??= Dio(
+      BaseOptions(
+        baseUrl: baseUrl,
+        connectTimeout: const Duration(seconds: 30),
+        receiveTimeout: const Duration(seconds: 45),
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+      ),
+    );
+    return _dio!;
+  }
+
+  static void reset() => _dio = null;
+}
+
 class AuthInterceptor extends Interceptor {
   @override
-  Future<void> onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
+  Future<void> onRequest(
+    RequestOptions options,
+    RequestInterceptorHandler handler,
+  ) async {
     final token = await SecureStorage.getAccessToken();
     if (token != null) {
       options.headers['Authorization'] = 'Bearer $token';
@@ -46,7 +86,10 @@ class AuthInterceptor extends Interceptor {
   }
 
   @override
-  Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
+  Future<void> onError(
+    DioException err,
+    ErrorInterceptorHandler handler,
+  ) async {
     if (err.response?.statusCode == 401) {
       final refreshed = await _tryRefresh();
       if (refreshed) {
@@ -84,13 +127,6 @@ class AuthInterceptor extends Interceptor {
   }
 }
 
-class GoogleUserNotFoundException implements Exception {
-  final String nome;
-  final String email;
-  final String googleIdToken;
-  GoogleUserNotFoundException({required this.nome, required this.email, required this.googleIdToken});
-}
-
 class ApiException implements Exception {
   final String message;
   final String? code;
@@ -104,8 +140,15 @@ class ApiException implements Exception {
     String? code;
 
     if (data is Map && data['error'] != null) {
-      message = data['error']['message'] ?? message;
-      code = data['error']['code'];
+      final error = data['error'];
+      if (error is Map) {
+        message = error['message'] ?? message;
+        code = error['code'];
+      } else if (error is String) {
+        message = error;
+      }
+    } else if (data is Map && data['detail'] != null) {
+      message = _detailMessage(data['detail']);
     } else if (e.type == DioExceptionType.connectionTimeout) {
       message = 'Tempo de conexão esgotado';
     } else if (e.type == DioExceptionType.receiveTimeout) {
@@ -118,9 +161,24 @@ class ApiException implements Exception {
       message = 'Muitas tentativas. Aguarde um momento.';
     }
 
-    return ApiException(message, code: code, statusCode: e.response?.statusCode);
+    return ApiException(
+      message,
+      code: code,
+      statusCode: e.response?.statusCode,
+    );
   }
 
   @override
   String toString() => message;
+
+  static String _detailMessage(dynamic detail) {
+    if (detail is String) return detail;
+    if (detail is List && detail.isNotEmpty) {
+      final first = detail.first;
+      if (first is Map && first['msg'] != null) {
+        return first['msg'].toString();
+      }
+    }
+    return 'Dados invalidos. Verifique as informacoes e tente novamente.';
+  }
 }
