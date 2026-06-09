@@ -5,7 +5,33 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../auth/models/user_model.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../requests/models/request_model.dart';
+import '../../requests/screens/requests_list_screen.dart';
 import 'addresses_screen.dart';
+
+class _RequestsSummary {
+  final int active;
+  final int historical;
+
+  const _RequestsSummary({required this.active, required this.historical});
+
+  factory _RequestsSummary.fromRequests(List<RequestModel> requests) {
+    var active = 0;
+    var historical = 0;
+    for (final request in requests) {
+      final status = request.normalizedStatus;
+      if (status == 'FECHADA' || status == 'CANCELADA') {
+        historical++;
+      } else {
+        active++;
+      }
+    }
+    return _RequestsSummary(active: active, historical: historical);
+  }
+
+  String get label =>
+      '$active ativa${active == 1 ? '' : 's'} · $historical historica${historical == 1 ? '' : 's'}';
+}
 
 class ProfileScreen extends ConsumerStatefulWidget {
   final bool isProvider;
@@ -24,6 +50,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final addressesCount = ref
         .watch(addressesProvider)
         .maybeWhen(data: (addresses) => addresses.length, orElse: () => null);
+    final requestsSummary = ref
+        .watch(clientRequestsProvider)
+        .maybeWhen(data: _RequestsSummary.fromRequests, orElse: () => null);
     final topPad = MediaQuery.of(context).padding.top;
 
     if (user == null) {
@@ -183,8 +212,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     _Item(
                       icon: Icons.receipt_long_outlined,
                       title: 'Minhas solicitações',
-                      subtitle: '2 ativas · 14 históricas',
+                      subtitle: requestsSummary?.label ?? 'Carregando...',
                       onTap: () => context.push('/client/requests'),
+                    ),
+                    _Item(
+                      icon: Icons.calendar_today_outlined,
+                      title: 'Agenda',
+                      subtitle: 'Marque e acompanhe serviços agendados',
+                      onTap: () => context.push('/client/schedule'),
                     ),
                     _Item(
                       icon: Icons.star_outline_rounded,

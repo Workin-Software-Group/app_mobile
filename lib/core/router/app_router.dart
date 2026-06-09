@@ -101,6 +101,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (context, state) => const ClientCardsScreen(),
           ),
           GoRoute(
+            path: '/client/schedule',
+            builder: (_, _) => const sched.ScheduleScreen(isProvider: false),
+          ),
+          GoRoute(
             path: '/profile',
             builder: (_, _) => const ProfileScreen(isProvider: false),
           ),

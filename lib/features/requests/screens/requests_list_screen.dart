@@ -10,16 +10,55 @@ import '../../../core/widgets/status_chip.dart';
 import '../models/request_model.dart';
 
 final clientRequestsProvider = FutureProvider<List<RequestModel>>((ref) async {
-  final res = await ApiClient.dio.get(
-    '/requests',
-    queryParameters: {'limit': 100, 'status': ''},
-  );
-  final data = res.data['data'] ?? res.data;
-  final list = data is Map ? data['requests'] ?? data['data'] ?? [] : data;
-  return (list as List<dynamic>)
-      .map((e) => RequestModel.fromJson(e as Map<String, dynamic>))
-      .toList();
+  const statuses = ['ABERTA', 'EM_NEGOCIACAO', 'FECHADA', 'CANCELADA'];
+  final responses = await Future.wait([
+    _loadClientRequests(),
+    for (final status in statuses) _loadClientRequests(status: status),
+  ]);
+
+  final byId = <String, RequestModel>{};
+  for (final list in responses) {
+    for (final item in list) {
+      final request = RequestModel.fromJson(item as Map<String, dynamic>);
+      if (request.id.isNotEmpty) byId[request.id] = request;
+    }
+  }
+
+  final requests = byId.values.toList()
+    ..sort((a, b) {
+      final aDate = a.criadoEm;
+      final bDate = b.criadoEm;
+      if (aDate == null && bDate == null) return 0;
+      if (aDate == null) return 1;
+      if (bDate == null) return -1;
+      return bDate.compareTo(aDate);
+    });
+  return requests;
 });
+
+Future<List<dynamic>> _loadClientRequests({String? status}) async {
+  final params = <String, dynamic>{'limit': 100};
+  if (status != null) params['status'] = status;
+  final res = await ApiClient.dio.get('/requests', queryParameters: params);
+  return _extractRequestsList(res.data);
+}
+
+List<dynamic> _extractRequestsList(dynamic responseData) {
+  final data = responseData is Map && responseData.containsKey('data')
+      ? responseData['data']
+      : responseData;
+  if (data is List) return data;
+  if (data is Map) {
+    final list =
+        data['requests'] ??
+        data['solicitacoes'] ??
+        data['items'] ??
+        data['data'] ??
+        [];
+    if (list is List) return list;
+  }
+  return const [];
+}
 
 class RequestsListScreen extends ConsumerStatefulWidget {
   const RequestsListScreen({super.key});
@@ -31,21 +70,23 @@ class RequestsListScreen extends ConsumerStatefulWidget {
 class _RequestsListScreenState extends ConsumerState<RequestsListScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tab;
+  int _selectedTabIndex = 0;
 
-  static const _tabs = [
-    ('Ativas', ['ABERTA', 'EM_NEGOCIACAO']),
-    ('Fechadas', ['FECHADA']),
-    ('Canceladas', ['CANCELADA']),
-  ];
+  static const _tabs = ['Ativas', 'Fechadas', 'Canceladas'];
 
   @override
   void initState() {
     super.initState();
     _tab = TabController(length: _tabs.length, vsync: this);
+    _tab.addListener(_onTabChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.invalidate(clientRequestsProvider);
+    });
   }
 
   @override
   void dispose() {
+    _tab.removeListener(_onTabChanged);
     _tab.dispose();
     super.dispose();
   }
@@ -69,7 +110,7 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen>
           labelColor: AppColors.textPrimary,
           unselectedLabelColor: AppColors.textTertiary,
           indicatorColor: AppColors.primary,
-          tabs: _tabs.map((tab) => Tab(text: tab.$1)).toList(),
+          tabs: _tabs.map((tab) => Tab(text: tab)).toList(),
         ),
       ),
       body: requestsAsync.when(
@@ -84,45 +125,16 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen>
             onSupport: () {},
           ),
         ),
-        data: (requests) => TabBarView(
-          controller: _tab,
-          children: _tabs.map((tab) {
-            final filtered = requests
-                .where((request) => tab.$2.contains(request.status))
-                .toList();
-            if (filtered.isEmpty) {
-              final isActiveTab = tab.$1 == 'Ativas';
-              return EmptyState(
-                type: EmptyStateType.proposals,
-                title: 'Nada por aqui ainda.',
-                subtitle: isActiveTab
-                    ? 'Voce ainda nao tem solicitacoes abertas.'
-                    : 'Nenhuma solicitacao ${tab.$1.toLowerCase()} no momento.',
-                buttonLabel: isActiveTab ? 'Criar solicitacao' : null,
-                onButton: isActiveTab
-                    ? () => context.push('/client/requests/new')
-                    : null,
-              );
-            }
-
-            return RefreshIndicator(
-              color: AppColors.primary,
-              onRefresh: () => ref.refresh(clientRequestsProvider.future),
-              child: ListView.separated(
-                padding: const EdgeInsets.all(16),
-                itemCount: filtered.length,
-                separatorBuilder: (context, index) =>
-                    const SizedBox(height: 10),
-                itemBuilder: (context, index) =>
-                    _RequestCard(request: filtered[index]),
-              ),
-            );
-          }).toList(),
+        data: (requests) => _RequestsTabContent(
+          tab: _tabs[_selectedTabIndex],
+          requests: _filterByTab(requests, _tabs[_selectedTabIndex]),
+          onRefresh: () => ref.refresh(clientRequestsProvider.future),
+          onCreate: _openCreateRequest,
         ),
       ),
       floatingActionButton: FloatingActionButton(
         heroTag: 'new-client-request',
-        onPressed: () => context.push('/client/requests/new'),
+        onPressed: _openCreateRequest,
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.black,
         tooltip: 'Nova solicitacao',
@@ -139,12 +151,124 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen>
     return 'REQUESTS_LOAD_ERROR';
   }
 
+  void _onTabChanged() {
+    if (_tab.index == _selectedTabIndex) return;
+    setState(() => _selectedTabIndex = _tab.index);
+  }
+
+  Future<void> _openCreateRequest() async {
+    await context.push('/client/requests/new');
+    if (mounted) ref.invalidate(clientRequestsProvider);
+  }
+
+  List<RequestModel> _filterByTab(List<RequestModel> requests, String tab) {
+    return requests.where((request) {
+      final status = request.normalizedStatus;
+      return switch (tab) {
+        'Fechadas' => status == 'FECHADA',
+        'Canceladas' => status == 'CANCELADA',
+        _ => status != 'FECHADA' && status != 'CANCELADA',
+      };
+    }).toList();
+  }
+
   void _goBack() {
     if (context.canPop()) {
       context.pop();
     } else {
       context.go('/client');
     }
+  }
+}
+
+class _EmptyRequestsTab extends StatelessWidget {
+  final EmptyStateType type;
+  final String title;
+  final String subtitle;
+  final String? buttonLabel;
+  final VoidCallback? onButton;
+  final Future<void> Function() onRefresh;
+
+  const _EmptyRequestsTab({
+    required this.type,
+    required this.title,
+    required this.subtitle,
+    required this.onRefresh,
+    this.buttonLabel,
+    this.onButton,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      color: AppColors.primary,
+      onRefresh: onRefresh,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.zero,
+            children: [
+              SizedBox(
+                height: constraints.maxHeight,
+                child: EmptyState(
+                  type: type,
+                  title: title,
+                  subtitle: subtitle,
+                  buttonLabel: buttonLabel,
+                  onButton: onButton,
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _RequestsTabContent extends StatelessWidget {
+  final String tab;
+  final List<RequestModel> requests;
+  final Future<void> Function() onRefresh;
+  final VoidCallback onCreate;
+
+  const _RequestsTabContent({
+    required this.tab,
+    required this.requests,
+    required this.onRefresh,
+    required this.onCreate,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (requests.isEmpty) {
+      final isActiveTab = tab == 'Ativas';
+      return _EmptyRequestsTab(
+        type: EmptyStateType.proposals,
+        title: isActiveTab
+            ? 'Nenhuma solicitacao ativa.'
+            : 'Nada por aqui ainda.',
+        subtitle: isActiveTab
+            ? 'As solicitacoes abertas ou em negociacao aparecerao aqui.'
+            : 'Nenhuma solicitacao ${tab.toLowerCase()} no momento.',
+        buttonLabel: isActiveTab ? 'Criar solicitacao' : null,
+        onButton: isActiveTab ? onCreate : null,
+        onRefresh: onRefresh,
+      );
+    }
+
+    return RefreshIndicator(
+      color: AppColors.primary,
+      onRefresh: onRefresh,
+      child: ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        itemCount: requests.length,
+        separatorBuilder: (context, index) => const SizedBox(height: 10),
+        itemBuilder: (context, index) => _RequestCard(request: requests[index]),
+      ),
+    );
   }
 }
 
@@ -215,8 +339,8 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
   @override
   Widget build(BuildContext context) {
     final request = widget.request;
-    final canCancel =
-        request.status == 'ABERTA' || request.status == 'EM_NEGOCIACAO';
+    final status = request.normalizedStatus;
+    final canCancel = status == 'ABERTA' || status == 'EM_NEGOCIACAO';
 
     return Container(
       decoration: BoxDecoration(
@@ -247,7 +371,7 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
                   children: [
                     Row(
                       children: [
-                        StatusChip(status: request.status),
+                        StatusChip(status: status),
                         const SizedBox(width: 8),
                         UrgencyChip(urgency: request.urgencia),
                         const Spacer(),

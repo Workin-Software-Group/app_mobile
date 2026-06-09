@@ -73,7 +73,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     }
     setState(() => _isLoading = true);
     try {
-      final res = await ApiClient.dio.post(
+      await ApiClient.dio.post(
         '/requests',
         data: {
           'titulo': _tituloCtrl.text.trim(),
@@ -84,10 +84,11 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
         },
       );
       if (mounted) {
-        final data = res.data['data'] ?? res.data;
-        final id = (data['request'] ?? data)['id'];
         ref.invalidate(clientRequestsProvider);
-        context.pushReplacement('/client/requests/$id');
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Solicitacao criada com sucesso')),
+        );
+        context.go('/client/requests');
       }
     } on DioException catch (e) {
       if (mounted) _showSnack(_submitErrorMessage(e), isError: true);

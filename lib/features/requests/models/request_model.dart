@@ -58,9 +58,32 @@ class RequestModel {
       clienteId: cliente?['id'] ?? json['cliente_id'] ?? '',
       clienteNome: cliente?['nome'],
       clienteFoto: cliente?['foto_perfil'],
-      criadoEm: json['criado_em'] != null ? DateTime.tryParse(json['criado_em']) : null,
+      criadoEm: json['criado_em'] != null
+          ? DateTime.tryParse(json['criado_em'])
+          : null,
       totalPropostas: json['total_propostas'],
-      minhaPropostaId: (json['minha_proposta'] as Map<String, dynamic>?)?['id']?.toString(),
+      minhaPropostaId: (json['minha_proposta'] as Map<String, dynamic>?)?['id']
+          ?.toString(),
     );
+  }
+
+  String get normalizedStatus {
+    final value = status.trim().toUpperCase();
+    return switch (value) {
+      '' => 'ABERTA',
+      'ABERTO' => 'ABERTA',
+      'ATIVA' => 'ABERTA',
+      'ATIVO' => 'ABERTA',
+      'PUBLICADA' => 'ABERTA',
+      'PUBLICADO' => 'ABERTA',
+      'NEGOCIACAO' => 'EM_NEGOCIACAO',
+      'EM NEGOCIACAO' => 'EM_NEGOCIACAO',
+      'FINALIZADA' => 'FECHADA',
+      'FINALIZADO' => 'FECHADA',
+      'CONCLUIDA' => 'FECHADA',
+      'CONCLUIDO' => 'FECHADA',
+      'CANCELADO' => 'CANCELADA',
+      _ => value,
+    };
   }
 }
