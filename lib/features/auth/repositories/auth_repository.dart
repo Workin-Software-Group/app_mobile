@@ -145,9 +145,17 @@ class AuthRepository {
     }
   }
 
-  Future<void> resetPassword({required String token, required String novaSenha}) async {
+  Future<void> verifyResetCode({required String email, required String codigo}) async {
     try {
-      await _dio.post('/auth/reset-password', data: {'token': token, 'nova_senha': novaSenha});
+      await _dio.post('/auth/verify-reset-code', data: {'email': email, 'codigo': codigo});
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
+  }
+
+  Future<void> resetPassword({required String email, required String codigo, required String novaSenha}) async {
+    try {
+      await _dio.post('/auth/reset-password', data: {'email': email, 'codigo': codigo, 'nova_senha': novaSenha});
     } on DioException catch (e) {
       throw ApiException.fromDio(e);
     }
