@@ -193,6 +193,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       onTap: () => context.push('/profile/reviews'),
                     ),
                     _Item(
+                      icon: Icons.payments_outlined,
+                      title: 'Pagamentos',
+                      subtitle: 'Pague OS e acompanhe cobrancas',
+                      onTap: () => context.push('/client/payments'),
+                    ),
+                    _Item(
                       icon: Icons.account_balance_wallet_outlined,
                       title: 'Meus cartoes',
                       subtitle: 'Cartoes cadastrados para pagamentos',

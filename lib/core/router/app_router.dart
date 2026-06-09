@@ -72,10 +72,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ShellRoute(
         builder: (_, _, child) => ClientShell(child: child),
         routes: [
-          GoRoute(
-            path: '/client',
-            builder: (_, _) => const ClientHomeScreen(),
-          ),
+          GoRoute(path: '/client', builder: (_, _) => const ClientHomeScreen()),
           GoRoute(
             path: '/search',
             builder: (_, state) => SearchScreen(
@@ -86,6 +83,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/client/orders',
             builder: (_, _) => const OrdersListScreen(isProvider: false),
+          ),
+          GoRoute(
+            path: '/client/requests',
+            builder: (_, _) => const RequestsListScreen(),
           ),
           GoRoute(
             path: '/messages',
@@ -189,10 +190,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const CreateRequestScreen(),
       ),
       GoRoute(
-        path: '/client/requests',
-        builder: (_, _) => const RequestsListScreen(),
-      ),
-      GoRoute(
         path: '/client/requests/:id',
         builder: (_, state) =>
             RequestDetailScreen(requestId: state.pathParameters['id']!),
@@ -235,10 +232,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) =>
             DisputeDetailScreen(disputeId: state.pathParameters['id']!),
       ),
-      GoRoute(
-        path: '/disputes',
-        builder: (_, _) => const DisputesListScreen(),
-      ),
+      GoRoute(path: '/disputes', builder: (_, _) => const DisputesListScreen()),
       GoRoute(
         path: '/open-dispute/:osId',
         builder: (_, state) => OpenDisputeScreen(

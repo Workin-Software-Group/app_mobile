@@ -180,7 +180,7 @@ class _MapScreenState extends State<MapScreen>
     if (providers.isEmpty) return const [];
 
     return [
-      for (var i = 0; i < providers.take(8).length; i++)
+      for (var i = 0; i < providers.length; i++)
         MapItem(
           id: providers[i].id,
           title: providers[i].nome,

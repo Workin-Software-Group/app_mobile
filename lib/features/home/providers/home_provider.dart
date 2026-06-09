@@ -46,7 +46,7 @@ final clientHomeProvider = FutureProvider<ClientHomeData>((ref) async {
     dio.get('/proposals', queryParameters: {'status': 'ENVIADA', 'limit': 10}),
     dio.get(
       '/providers',
-      queryParameters: {'order_by': 'relevancia', 'limit': 6},
+      queryParameters: {'order_by': 'relevancia', 'limit': 100},
     ),
   ]);
 

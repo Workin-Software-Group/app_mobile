@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
+import 'requests_list_screen.dart';
 
 final categoriesProvider = FutureProvider<List<Map<String, dynamic>>>((
   ref,
@@ -85,6 +86,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       if (mounted) {
         final data = res.data['data'] ?? res.data;
         final id = (data['request'] ?? data)['id'];
+        ref.invalidate(clientRequestsProvider);
         context.pushReplacement('/client/requests/$id');
       }
     } on DioException catch (e) {
@@ -288,10 +290,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       backgroundColor: AppColors.surface,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
-        leading: BackButton(
-          onPressed: () => context.pop(),
-          color: AppColors.textPrimary,
-        ),
+        leading: BackButton(onPressed: _goBack, color: AppColors.textPrimary),
         title: Column(
           children: [
             const Text(
@@ -595,7 +594,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: () => context.pop(),
+                    onPressed: _goBack,
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 15),
                       shape: RoundedRectangleBorder(
@@ -677,6 +676,14 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     if (n.contains('jardin')) return Icons.yard_rounded;
     if (n.contains('marce')) return Icons.carpenter_rounded;
     return Icons.construction_rounded;
+  }
+
+  void _goBack() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/client/requests');
+    }
   }
 }
 

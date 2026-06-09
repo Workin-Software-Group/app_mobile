@@ -12,7 +12,7 @@ import '../models/request_model.dart';
 final clientRequestsProvider = FutureProvider<List<RequestModel>>((ref) async {
   final res = await ApiClient.dio.get(
     '/requests',
-    queryParameters: {'limit': 100},
+    queryParameters: {'limit': 100, 'status': ''},
   );
   final data = res.data['data'] ?? res.data;
   final list = data is Map ? data['requests'] ?? data['data'] ?? [] : data;
@@ -58,17 +58,12 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen>
       backgroundColor: AppColors.surface,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
-        leading: BackButton(onPressed: () => context.pop()),
+        leading: BackButton(onPressed: _goBack),
         title: const Text(
           'Minhas solicitacoes',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
-        actions: [
-          IconButton(
-            onPressed: () => context.push('/client/requests/new'),
-            icon: const Icon(Icons.add_rounded),
-          ),
-        ],
+        actions: [const SizedBox(width: 8)],
         bottom: TabBar(
           controller: _tab,
           labelColor: AppColors.textPrimary,
@@ -125,6 +120,14 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen>
           }).toList(),
         ),
       ),
+      floatingActionButton: FloatingActionButton(
+        heroTag: 'new-client-request',
+        onPressed: () => context.push('/client/requests/new'),
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.black,
+        tooltip: 'Nova solicitacao',
+        child: const Icon(Icons.add_rounded),
+      ),
     );
   }
 
@@ -134,6 +137,14 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen>
     if (text.contains('403')) return 'FORBIDDEN_403';
     if (text.contains('TIMEOUT')) return 'NETWORK_TIMEOUT_408';
     return 'REQUESTS_LOAD_ERROR';
+  }
+
+  void _goBack() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/client');
+    }
   }
 }
 
@@ -148,6 +159,12 @@ class _RequestCard extends ConsumerStatefulWidget {
 
 class _RequestCardState extends ConsumerState<_RequestCard> {
   bool _isCancelling = false;
+
+  void _editRequest() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Edicao de solicitacao em breve.')),
+    );
+  }
 
   Future<void> _cancelRequest() async {
     final ok = await showDialog<bool>(
@@ -201,87 +218,136 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
     final canCancel =
         request.status == 'ABERTA' || request.status == 'EM_NEGOCIACAO';
 
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: () => context.push('/client/requests/${request.id}'),
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
           ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: () => context.push('/client/requests/${request.id}'),
+          borderRadius: BorderRadius.circular(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  StatusChip(status: request.status),
-                  const SizedBox(width: 8),
-                  UrgencyChip(urgency: request.urgencia),
-                  const Spacer(),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    color: AppColors.textTertiary,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                request.titulo,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                request.descricao,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13,
-                  height: 1.4,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              if (request.criadoEm != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'Criada em ${AppFormatters.dateTime(request.criadoEm!)}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textTertiary,
-                  ),
-                ),
-              ],
-              if (canCancel) ...[
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: _isCancelling ? null : _cancelRequest,
-                    icon: _isCancelling
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.close_rounded, size: 16),
-                    label: Text(_isCancelling ? 'Cancelando...' : 'Cancelar'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.error,
-                      visualDensity: VisualDensity.compact,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        StatusChip(status: request.status),
+                        const SizedBox(width: 8),
+                        UrgencyChip(urgency: request.urgencia),
+                        const Spacer(),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppColors.textTertiary,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      request.titulo,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
                       ),
                     ),
+                    const SizedBox(height: 6),
+                    Text(
+                      request.descricao,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        height: 1.4,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    if (request.criadoEm != null) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.schedule_rounded,
+                            size: 14,
+                            color: AppColors.textTertiary,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Criada em ${AppFormatters.dateTime(request.criadoEm!)}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textTertiary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (canCancel) ...[
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                  child: Row(
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _editRequest,
+                        icon: const Icon(Icons.edit_outlined, size: 16),
+                        label: const Text('Editar'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          side: BorderSide(
+                            color: AppColors.primary.withValues(alpha: 0.35),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      IconButton(
+                        onPressed: _isCancelling ? null : _cancelRequest,
+                        tooltip: 'Excluir solicitacao',
+                        style: IconButton.styleFrom(
+                          foregroundColor: AppColors.error,
+                          backgroundColor: AppColors.errorLight,
+                          disabledForegroundColor: AppColors.textTertiary,
+                          disabledBackgroundColor: AppColors.surfaceVariant,
+                          visualDensity: VisualDensity.compact,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        icon: _isCancelling
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.delete_outline_rounded),
+                      ),
+                    ],
                   ),
                 ),
               ],

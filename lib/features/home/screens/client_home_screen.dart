@@ -823,7 +823,7 @@ class _BottomPanel extends StatelessWidget {
                             ),
                             const SizedBox(width: 5),
                             Text(
-                              '${providers.isNotEmpty || !showDemoProviders ? providers.length : 12} prestadores ativos - raio 3 km',
+                              '${providers.isNotEmpty || !showDemoProviders ? providers.length : 12} prestadores ativos',
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: AppColors.success,

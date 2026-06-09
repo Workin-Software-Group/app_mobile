@@ -21,13 +21,19 @@ class ClientShell extends StatelessWidget {
   }
 
   int _indexForPath(String path) {
-    if (path.startsWith('/client/orders') ||
-        path.startsWith('/client/proposals')) {
+    if (path.startsWith('/client/requests')) {
       return 1;
     }
-    if (path.startsWith('/messages') || path.startsWith('/chat')) return 2;
-    if (path.startsWith('/client/payments')) return 3;
-    if (path.startsWith('/profile')) return 4;
+    if (path.startsWith('/client/orders') ||
+        path.startsWith('/client/proposals')) {
+      return 2;
+    }
+    if (path.startsWith('/messages') || path.startsWith('/chat')) return 3;
+    if (path.startsWith('/profile') ||
+        path.startsWith('/client/payments') ||
+        path.startsWith('/client/cards')) {
+      return 4;
+    }
     return 0;
   }
 
@@ -36,11 +42,11 @@ class ClientShell extends StatelessWidget {
       case 0:
         context.go('/client');
       case 1:
-        context.go('/client/orders');
+        context.go('/client/requests');
       case 2:
-        context.go('/messages');
+        context.go('/client/orders');
       case 3:
-        context.go('/client/payments');
+        context.go('/messages');
       case 4:
         context.go('/profile');
     }
@@ -68,7 +74,9 @@ class ProviderShell extends StatelessWidget {
   int _indexForPath(String path) {
     if (path.startsWith('/provider/requests')) return 1;
     if (path.startsWith('/provider/orders')) return 2;
-    if (path.startsWith('/provider/messages') || path.startsWith('/chat')) return 3;
+    if (path.startsWith('/provider/messages') || path.startsWith('/chat')) {
+      return 3;
+    }
     if (path.startsWith('/provider/profile')) return 4;
     return 0;
   }
@@ -103,16 +111,12 @@ class _FloatingNav extends StatelessWidget {
 
   static const _clientItems = [
     _NavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
+    _NavItem(Icons.list_alt_outlined, Icons.list_alt_rounded, 'Solicitação'),
     _NavItem(Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'OS'),
     _NavItem(
       Icons.chat_bubble_outline_rounded,
       Icons.chat_bubble_rounded,
       'Chat',
-    ),
-    _NavItem(
-      Icons.account_balance_wallet_outlined,
-      Icons.account_balance_wallet_rounded,
-      'Pagamento',
     ),
     _NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'Perfil'),
   ];
@@ -231,8 +235,9 @@ class _NavButtonState extends State<_NavButton> {
                   duration: const Duration(milliseconds: 180),
                   style: TextStyle(
                     fontSize: 9,
-                    fontWeight:
-                        widget.selected ? FontWeight.w700 : FontWeight.w500,
+                    fontWeight: widget.selected
+                        ? FontWeight.w700
+                        : FontWeight.w500,
                     color: color,
                     letterSpacing: 0.2,
                   ),
