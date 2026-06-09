@@ -151,7 +151,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
       body: TabBarView(
         controller: _tab,
         children: [
-          _DayView(events: weekAsync.when(data: (e) => e, loading: () => [], error: (_, __) => []), day: _weekStart.add(Duration(days: _selectedDay))),
+          _DayView(events: weekAsync.when(data: (e) => e, loading: () => [], error: (_, _) => []), day: _weekStart.add(Duration(days: _selectedDay))),
           _WeekView(
             weekStart: _weekStart,
             selectedDay: _selectedDay,
@@ -196,7 +196,7 @@ class _WeekView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final events = eventsAsync.when(data: (e) => e, loading: () => <ScheduleEvent>[], error: (_, __) => <ScheduleEvent>[]);
+    final events = eventsAsync.when(data: (e) => e, loading: () => <ScheduleEvent>[], error: (_, _) => <ScheduleEvent>[]);
 
     return Column(
       children: [
@@ -371,9 +371,9 @@ class _WeekView extends StatelessWidget {
           ),
           child: Row(
             children: [
-              _StatBox(label: 'OS NA SEMANA', value: eventsAsync.when(data: (e) => '${e.length}', loading: () => '—', error: (_, __) => '—')),
+              _StatBox(label: 'OS NA SEMANA', value: eventsAsync.when(data: (e) => '${e.length}', loading: () => '—', error: (_, _) => '—')),
               const _StatDivider(),
-              _StatBox(label: 'HORAS OCUPADAS', value: eventsAsync.when(data: (e) => '${e.length * 1}h', loading: () => '—', error: (_, __) => '—')),
+              _StatBox(label: 'HORAS OCUPADAS', value: eventsAsync.when(data: (e) => '${e.length * 1}h', loading: () => '—', error: (_, _) => '—')),
               const _StatDivider(),
               const _StatBox(label: 'HORAS LIVRES', value: '33h'),
             ],
@@ -458,7 +458,7 @@ class _DayView extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.all(16),
       itemCount: dayEvents.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (_, i) {
         final e = dayEvents[i];
         return Container(
@@ -526,7 +526,7 @@ class _BlocksView extends ConsumerWidget {
     final blocksAsync = ref.watch(blocksProvider);
     return blocksAsync.when(
       loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-      error: (_, __) => const Center(child: Text('Erro ao carregar bloqueios')),
+      error: (_, _) => const Center(child: Text('Erro ao carregar bloqueios')),
       data: (blocks) {
         if (blocks.isEmpty) {
           return const Center(
@@ -545,7 +545,7 @@ class _BlocksView extends ConsumerWidget {
         return ListView.separated(
           padding: const EdgeInsets.all(16),
           itemCount: blocks.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
           itemBuilder: (_, i) {
             final b = blocks[i];
             return Container(

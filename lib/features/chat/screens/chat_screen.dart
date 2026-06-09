@@ -47,7 +47,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   WebSocketChannel? _channel;
   final List<MessageModel> _local = [];
   String _userId = '';
-  bool _isTyping = false;
 
   @override
   void initState() {
@@ -141,7 +140,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           Expanded(
             child: historyAsync.when(
               loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-              error: (_, __) => const Center(child: Text('Erro ao carregar mensagens')),
+              error: (_, _) => const Center(child: Text('Erro ao carregar mensagens')),
               data: (history) {
                 final all = [...history, ..._local];
                 _scrollToBottom();
@@ -168,7 +167,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           _InputBar(
             ctrl: _msgCtrl,
             onSend: _send,
-            onChanged: (v) => setState(() => _isTyping = v.isNotEmpty),
+            onChanged: (_) {},
           ),
         ],
       ),
@@ -290,8 +289,11 @@ class _DateDivider extends StatelessWidget {
     String label;
     if (dt.day == now.day) {
       label = 'Hoje';
-    } else if (dt.day == now.day - 1) label = 'Ontem';
-    else label = AppFormatters.date(dt).toUpperCase();
+    } else if (dt.day == now.day - 1) {
+      label = 'Ontem';
+    } else {
+      label = AppFormatters.date(dt).toUpperCase();
+    }
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 14),

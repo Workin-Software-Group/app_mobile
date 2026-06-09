@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
@@ -86,11 +87,30 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
         final id = (data['request'] ?? data)['id'];
         context.pushReplacement('/client/requests/$id');
       }
-    } catch (e) {
-      if (mounted) _showSnack(e.toString(), isError: true);
+    } on DioException catch (e) {
+      if (mounted) _showSnack(_submitErrorMessage(e), isError: true);
+    } catch (_) {
+      if (mounted) {
+        _showSnack(
+          'Nao foi possivel publicar a solicitacao. Tente novamente.',
+          isError: true,
+        );
+      }
     } finally {
       setState(() => _isLoading = false);
     }
+  }
+
+  String _submitErrorMessage(DioException e) {
+    final status = e.response?.statusCode;
+    if (status == 400) return ApiException.fromDio(e).message;
+    if (status == 401) return 'Sua sessao expirou. Faca login novamente.';
+    if (status == 403) return 'Apenas clientes podem criar solicitacoes.';
+    if (status == 404) return ApiException.fromDio(e).message;
+    if (status != null && status >= 500) {
+      return 'Nao foi possivel publicar agora. Tente novamente em instantes.';
+    }
+    return ApiException.fromDio(e).message;
   }
 
   void _showSnack(String msg, {bool isError = false}) {

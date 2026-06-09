@@ -98,13 +98,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 Row(
                   children: [
                     Container(
-                      width: 36,
-                      height: 36,
+                      width: 44,
+                      height: 44,
                       decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(10),
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(Icons.construction_rounded, color: AppColors.dark, size: 20),
+                      child: Image.asset(
+                        'assets/images/workin_logo.png',
+                        width: 44,
+                        height: 44,
+                      ),
                     ),
                     const SizedBox(width: 8),
                     const Text(

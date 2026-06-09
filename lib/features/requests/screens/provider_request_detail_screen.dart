@@ -443,7 +443,7 @@ class _ProposalSheetState extends ConsumerState<_ProposalSheet> {
 
             // ── Prazo ─────────────────────────────────────
             DropdownButtonFormField<int>(
-              value: _prazoDias,
+              initialValue: _prazoDias,
               decoration: InputDecoration(
                 labelText: 'Prazo',
                 prefixIcon: const Icon(Icons.calendar_today_outlined),

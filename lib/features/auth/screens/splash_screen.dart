@@ -70,13 +70,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                   width: 88,
                   height: 88,
                   decoration: BoxDecoration(
-                    color: AppColors.primary,
+                    color: Colors.transparent,
                     borderRadius: BorderRadius.circular(24),
                   ),
-                  child: const Icon(
-                    Icons.construction_rounded,
-                    color: AppColors.dark,
-                    size: 48,
+                  child: Image.asset(
+                    'assets/images/workin_logo.png',
+                    width: 88,
+                    height: 88,
                   ),
                 ),
                 const SizedBox(height: 20),

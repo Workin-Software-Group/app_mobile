@@ -105,7 +105,7 @@ class OrderDetailScreen extends ConsumerWidget {
         actions: [
           orderAsync.when(
             loading: () => const SizedBox(),
-            error: (_, __) => const SizedBox(),
+            error: (_, _) => const SizedBox(),
             data: (order) {
               final canCancel = ['AGUARDANDO_PAGAMENTO', 'AGENDADO'].contains(order.status);
               final items = <PopupMenuEntry<String>>[
