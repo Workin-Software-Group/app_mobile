@@ -79,16 +79,25 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
       }
       ref.invalidate(
         ordersProvider((
-          isProvider: false,
+          isProvider: !widget.isClient,
           status:
               'AGUARDANDO_PAGAMENTO,AGENDADO,EM_ANDAMENTO,CONCLUIDO,EM_DISPUTA',
         )),
       );
       if (mounted) {
-        // Vai para tela de pagamento com o valor
-        context.push(
-          '/payment/$orderId?valor=$valor&titulo=${Uri.encodeComponent(widget.requestTitle)}',
-        );
+        if (widget.isClient) {
+          // Vai para tela de pagamento com o valor
+          context.push(
+            '/payment/$orderId?valor=$valor&titulo=${Uri.encodeComponent(widget.requestTitle)}',
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Proposta aceita! Aguardando pagamento do cliente.'),
+            ),
+          );
+          context.pop();
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -107,7 +116,9 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
   Future<void> _reject(String id) async {
     final ok = await _confirm(
       'Recusar proposta?',
-      'O prestador será notificado. Você poderá aceitar outras propostas.',
+      widget.isClient
+          ? 'O prestador será notificado. Você poderá aceitar outras propostas.'
+          : 'O cliente será notificado da recusa.',
     );
     if (!ok || !mounted) return;
     await ApiClient.dio.patch('/proposals/$id/reject');
@@ -235,7 +246,11 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
             );
           }
           final latest = rounds.last;
-          final isMyTurn = widget.isClient && latest.status == 'ENVIADA';
+          final canRespond = latest.status == 'ENVIADA' || latest.status == 'CONTRAPROPOSTA';
+          // Rodadas ímpares são enviadas pelo prestador (vez do cliente);
+          // rodadas pares são contrapropostas do cliente (vez do prestador).
+          final sentByProvider = latest.rodadaNegociacao.isOdd;
+          final isMyTurn = canRespond && (widget.isClient ? sentByProvider : !sentByProvider);
 
           _scrollBottom();
 
@@ -243,7 +258,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
             children: [
               // ── Banner "Sua vez de responder" ───────────
               if (isMyTurn)
-                _TurnBanner(proposal: latest, totalRounds: rounds.length),
+                _TurnBanner(proposal: latest, totalRounds: rounds.length, isClient: widget.isClient),
 
               // ── Lista de propostas/contrapropostas ───────
               Expanded(
@@ -253,7 +268,8 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
                   itemCount: rounds.length,
                   itemBuilder: (_, i) {
                     final p = rounds[i];
-                    final isProvider = p.prestadorId.isNotEmpty;
+                    // Rodadas ímpares são enviadas pelo prestador, pares pelo cliente.
+                    final isProvider = p.rodadaNegociacao.isOdd;
                     final isLast = i == rounds.length - 1;
                     return _NegoBubble(
                       proposal: p,
@@ -266,9 +282,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
               ),
 
               // ── Painel inferior ──────────────────────────
-              if (!_showCounter &&
-                  widget.isClient &&
-                  latest.status == 'ENVIADA')
+              if (!_showCounter && isMyTurn)
                 _ActionBar(
                   valor: latest.valor,
                   isLoading: _isLoading,
@@ -297,8 +311,9 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
 class _TurnBanner extends StatelessWidget {
   final ProposalModel proposal;
   final int totalRounds;
+  final bool isClient;
 
-  const _TurnBanner({required this.proposal, required this.totalRounds});
+  const _TurnBanner({required this.proposal, required this.totalRounds, required this.isClient});
 
   @override
   Widget build(BuildContext context) {
@@ -344,7 +359,9 @@ class _TurnBanner extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'O prestador leu uma contraproposta há ${AppFormatters.timeAgo(proposal.criadoEm ?? DateTime.now())}',
+                  isClient
+                      ? 'O prestador enviou uma proposta há ${AppFormatters.timeAgo(proposal.criadoEm ?? DateTime.now())}'
+                      : 'O cliente enviou uma contraproposta há ${AppFormatters.timeAgo(proposal.criadoEm ?? DateTime.now())}',
                   style: const TextStyle(color: Colors.white60, fontSize: 11),
                 ),
               ],

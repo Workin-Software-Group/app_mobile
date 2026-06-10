@@ -79,7 +79,7 @@ final providerHomeProvider = FutureProvider<ProviderHomeData>((ref) async {
   final dio = ApiClient.dio;
   final futures = await Future.wait([
     dio.get('/orders', queryParameters: {'role': 'provider', 'status': 'AGENDADO', 'limit': 20}),
-    dio.get('/requests/available', queryParameters: {'limit': 6}),
+    dio.get('/requests/available', queryParameters: {'limit': 50}),
     dio.get('/providers/me'),
     dio.get('/kyc/status'),
   ]);

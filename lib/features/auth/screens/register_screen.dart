@@ -91,7 +91,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       if (user.isAmbos) {
         context.go('/role-selection');
       } else if (user.isPrestador) {
-        context.go('/provider');
+        context.go('/provider/professional-profile/onboarding');
       } else {
         context.go('/client');
       }
@@ -260,7 +260,6 @@ class _RoleSelector extends StatelessWidget {
           icon: Icons.search_rounded,
           value: 'CLIENTE',
           groupValue: value,
-          badge: 'MAIS USADO',
           onTap: () => onChanged('CLIENTE'),
         ),
         const SizedBox(height: 10),
@@ -271,15 +270,6 @@ class _RoleSelector extends StatelessWidget {
           value: 'PRESTADOR',
           groupValue: value,
           onTap: () => onChanged('PRESTADOR'),
-        ),
-        const SizedBox(height: 10),
-        _RoleCard(
-          title: 'Os dois — sou versátil',
-          subtitle: 'Use os dois lados da plataforma com um único cadastro e troque a qualquer hora.',
-          icon: Icons.bolt_rounded,
-          value: 'AMBOS',
-          groupValue: value,
-          onTap: () => onChanged('AMBOS'),
         ),
       ],
     );
@@ -292,7 +282,6 @@ class _RoleCard extends StatelessWidget {
   final IconData icon;
   final String value;
   final String groupValue;
-  final String? badge;
   final VoidCallback onTap;
 
   const _RoleCard({
@@ -302,7 +291,6 @@ class _RoleCard extends StatelessWidget {
     required this.value,
     required this.groupValue,
     required this.onTap,
-    this.badge,
   });
 
   @override
@@ -337,31 +325,13 @@ class _RoleCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          title,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: selected ? Colors.white : AppColors.textPrimary,
-                          ),
-                        ),
-                      ),
-                      if (badge != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            badge!,
-                            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.dark),
-                          ),
-                        ),
-                    ],
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? Colors.white : AppColors.textPrimary,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
