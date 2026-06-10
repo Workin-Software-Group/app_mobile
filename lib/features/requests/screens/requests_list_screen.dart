@@ -9,38 +9,48 @@ import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../models/request_model.dart';
 
-final clientRequestsProvider = FutureProvider<List<RequestModel>>((ref) async {
-  const statuses = ['ABERTA', 'EM_NEGOCIACAO', 'FECHADA', 'CANCELADA'];
-  final responses = await Future.wait([
-    _loadClientRequests(),
-    for (final status in statuses) _loadClientRequests(status: status),
-  ]);
+final clientRequestsProvider = FutureProvider.autoDispose<List<RequestModel>>((
+  ref,
+) async {
+  final list = await _loadClientRequests(
+    status: 'ABERTA,EM_NEGOCIACAO,FECHADA,CANCELADA',
+  );
+  final requests = list
+      .whereType<Map>()
+      .map((item) => RequestModel.fromJson(Map<String, dynamic>.from(item)))
+      .where((request) => request.id.isNotEmpty)
+      .toList();
 
-  final byId = <String, RequestModel>{};
-  for (final list in responses) {
-    for (final item in list) {
-      final request = RequestModel.fromJson(item as Map<String, dynamic>);
-      if (request.id.isNotEmpty) byId[request.id] = request;
-    }
-  }
-
-  final requests = byId.values.toList()
-    ..sort((a, b) {
-      final aDate = a.criadoEm;
-      final bDate = b.criadoEm;
-      if (aDate == null && bDate == null) return 0;
-      if (aDate == null) return 1;
-      if (bDate == null) return -1;
-      return bDate.compareTo(aDate);
-    });
+  requests.sort((a, b) {
+    final aDate = a.criadoEm;
+    final bDate = b.criadoEm;
+    if (aDate == null && bDate == null) return 0;
+    if (aDate == null) return 1;
+    if (bDate == null) return -1;
+    return bDate.compareTo(aDate);
+  });
   return requests;
 });
 
 Future<List<dynamic>> _loadClientRequests({String? status}) async {
-  final params = <String, dynamic>{'limit': 100};
-  if (status != null) params['status'] = status;
-  final res = await ApiClient.dio.get('/requests', queryParameters: params);
-  return _extractRequestsList(res.data);
+  final requests = <dynamic>[];
+  String? cursor;
+
+  do {
+    final params = <String, dynamic>{
+      'limit': 100,
+      ...cursor == null ? const {} : {'cursor': cursor},
+    };
+    if (status case final status?) params['status'] = status;
+
+    final res = await ApiClient.dio.get('/requests', queryParameters: params);
+    requests.addAll(_extractRequestsList(res.data));
+
+    final meta = res.data is Map ? res.data['meta'] : null;
+    cursor = meta is Map ? meta['next_cursor']?.toString() : null;
+  } while (cursor != null && cursor.isNotEmpty);
+
+  return requests;
 }
 
 List<dynamic> _extractRequestsList(dynamic responseData) {
@@ -79,9 +89,6 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen>
     super.initState();
     _tab = TabController(length: _tabs.length, vsync: this);
     _tab.addListener(_onTabChanged);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.invalidate(clientRequestsProvider);
-    });
   }
 
   @override

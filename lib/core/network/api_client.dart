@@ -6,7 +6,7 @@ class ApiClient {
   // 10.0.0.113 -> Celular fisico na mesma rede Wi-Fi desta maquina
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:8000/api/v1',
+    defaultValue: 'http://10.0.0.102:8000/api/v1',
   );
 
   static Dio? _dio;

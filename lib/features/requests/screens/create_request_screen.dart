@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
+import '../../discovery/services/search_ia_service.dart';
 import 'requests_list_screen.dart';
 
 final categoriesProvider = FutureProvider<List<Map<String, dynamic>>>((
@@ -40,6 +41,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
   final _formKey = GlobalKey<FormState>();
   final _tituloCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
+  final _searchIAService = const SearchIAService();
   String? _categoriaId;
   String? _enderecoId;
   String _urgencia = 'MEDIA';
@@ -130,8 +132,11 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) =>
-          _AiRequestSheet(categories: categories, buildDraft: _buildAiDraft),
+      builder: (_) => _AiRequestSheet(
+        categories: categories,
+        buildDraft: _buildAiDraft,
+        generateDraft: _generateAiDraft,
+      ),
     );
 
     if (draft == null || !mounted) return;
@@ -157,6 +162,31 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       description: description,
       urgency: _suggestUrgency(cleanPrompt),
       categoryId: _suggestCategoryId(cleanPrompt, categories),
+    );
+  }
+
+  Future<_AiRequestDraft> _generateAiDraft(
+    String prompt,
+    List<Map<String, dynamic>> categories,
+  ) async {
+    final result = await _searchIAService.generateRequestDraft(
+      message: prompt,
+      categories: categories
+          .map((category) => category['nome']?.toString() ?? '')
+          .where((name) => name.trim().isNotEmpty)
+          .toList(),
+    );
+    return _AiRequestDraft(
+      title: result.title.trim().isNotEmpty
+          ? result.title.trim()
+          : _suggestTitle(prompt),
+      description: result.description.trim().isNotEmpty
+          ? result.description.trim()
+          : _suggestDescription(prompt),
+      urgency: _normalizeUrgency(result.urgency),
+      categoryId:
+          _categoryIdFromHint(result.categoryHint, categories) ??
+          _suggestCategoryId(prompt, categories),
     );
   }
 
@@ -203,6 +233,35 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       return 'BAIXA';
     }
     return 'MEDIA';
+  }
+
+  String _normalizeUrgency(String value) {
+    final normalized = value.trim().toUpperCase();
+    if (normalized == 'BAIXA' ||
+        normalized == 'MEDIA' ||
+        normalized == 'ALTA') {
+      return normalized;
+    }
+    return 'MEDIA';
+  }
+
+  String? _categoryIdFromHint(
+    String? hint,
+    List<Map<String, dynamic>> categories,
+  ) {
+    final normalizedHint = _normalize(hint ?? '');
+    if (normalizedHint.isEmpty) return null;
+
+    for (final category in categories) {
+      final id = category['id'] as String?;
+      final name = _normalize(category['nome']?.toString() ?? '');
+      if (id != null &&
+          name.isNotEmpty &&
+          (normalizedHint.contains(name) || name.contains(normalizedHint))) {
+        return id;
+      }
+    }
+    return null;
   }
 
   String? _suggestCategoryId(
@@ -705,8 +764,14 @@ class _AiRequestDraft {
 class _AiRequestSheet extends StatefulWidget {
   final List<Map<String, dynamic>> categories;
   final _AiRequestDraft Function(String, List<Map<String, dynamic>>) buildDraft;
+  final Future<_AiRequestDraft> Function(String, List<Map<String, dynamic>>)
+  generateDraft;
 
-  const _AiRequestSheet({required this.categories, required this.buildDraft});
+  const _AiRequestSheet({
+    required this.categories,
+    required this.buildDraft,
+    required this.generateDraft,
+  });
 
   @override
   State<_AiRequestSheet> createState() => _AiRequestSheetState();
@@ -716,6 +781,7 @@ class _AiRequestSheetState extends State<_AiRequestSheet> {
   final _promptCtrl = TextEditingController();
   _AiRequestDraft? _draft;
   bool _isGenerating = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -727,14 +793,25 @@ class _AiRequestSheetState extends State<_AiRequestSheet> {
     final prompt = _promptCtrl.text.trim();
     if (prompt.length < 12) return;
 
-    setState(() => _isGenerating = true);
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    if (!mounted) return;
-
     setState(() {
-      _draft = widget.buildDraft(prompt, widget.categories);
-      _isGenerating = false;
+      _isGenerating = true;
+      _error = null;
     });
+
+    try {
+      final draft = await widget.generateDraft(prompt, widget.categories);
+      if (!mounted) return;
+      setState(() => _draft = draft);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _draft = widget.buildDraft(prompt, widget.categories);
+        _error =
+            'Nao foi possivel consultar a IA agora. Geramos um rascunho local.';
+      });
+    } finally {
+      if (mounted) setState(() => _isGenerating = false);
+    }
   }
 
   @override
@@ -826,6 +903,16 @@ class _AiRequestSheetState extends State<_AiRequestSheet> {
                 ),
               ),
               const SizedBox(height: 12),
+              if (_error != null) ...[
+                Text(
+                  _error!,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               if (_draft != null) _AiDraftPreview(draft: _draft!),
               const SizedBox(height: 16),
               Row(

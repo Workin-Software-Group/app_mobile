@@ -87,6 +87,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/client/requests',
             builder: (_, _) => const RequestsListScreen(),
+            routes: [
+              GoRoute(
+                path: 'new',
+                builder: (_, _) => const CreateRequestScreen(),
+              ),
+              GoRoute(
+                path: ':id',
+                builder: (_, state) =>
+                    RequestDetailScreen(requestId: state.pathParameters['id']!),
+              ),
+            ],
           ),
           GoRoute(
             path: '/messages',
@@ -188,15 +199,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/notifications',
         builder: (_, _) => const NotificationsScreen(),
-      ),
-      GoRoute(
-        path: '/client/requests/new',
-        builder: (_, _) => const CreateRequestScreen(),
-      ),
-      GoRoute(
-        path: '/client/requests/:id',
-        builder: (_, state) =>
-            RequestDetailScreen(requestId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/payment/:orderId',
