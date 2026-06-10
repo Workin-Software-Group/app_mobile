@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
-import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/status_chip.dart';
@@ -80,22 +79,51 @@ class RequestsListScreen extends ConsumerStatefulWidget {
 class _RequestsListScreenState extends ConsumerState<RequestsListScreen>
     with SingleTickerProviderStateMixin {
   late final TabController _tab;
-  int _selectedTabIndex = 0;
 
-  static const _tabs = ['Ativas', 'Fechadas', 'Canceladas'];
+  static const _tabs = ['Abertas', 'Fechadas', 'Canceladas'];
 
   @override
   void initState() {
     super.initState();
     _tab = TabController(length: _tabs.length, vsync: this);
-    _tab.addListener(_onTabChanged);
   }
 
   @override
   void dispose() {
-    _tab.removeListener(_onTabChanged);
     _tab.dispose();
     super.dispose();
+  }
+
+  List<RequestModel> _filterByTab(List<RequestModel> requests, String tab) {
+    return requests.where((request) {
+      final status = request.normalizedStatus;
+      return switch (tab) {
+        'Fechadas' => status == 'FECHADA',
+        'Canceladas' => status == 'CANCELADA',
+        _ => status != 'FECHADA' && status != 'CANCELADA',
+      };
+    }).toList();
+  }
+
+  String _errorCode(Object error) {
+    final text = error.toString().toUpperCase();
+    if (text.contains('401')) return 'UNAUTHORIZED_401';
+    if (text.contains('403')) return 'FORBIDDEN_403';
+    if (text.contains('TIMEOUT')) return 'NETWORK_TIMEOUT_408';
+    return 'REQUESTS_LOAD_ERROR';
+  }
+
+  Future<void> _openCreateRequest() async {
+    await context.push('/client/requests/new');
+    if (mounted) ref.invalidate(clientRequestsProvider);
+  }
+
+  void _goBack() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/client');
+    }
   }
 
   @override
@@ -117,9 +145,20 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen>
           labelColor: AppColors.textPrimary,
           unselectedLabelColor: AppColors.textTertiary,
           indicatorColor: AppColors.primary,
-          tabs: _tabs.map((tab) => Tab(text: tab)).toList(),
+          tabs: _tabs
+              .map(
+                (tab) => Tab(
+                  text: requestsAsync.maybeWhen(
+                    data: (requests) =>
+                        '$tab (${_filterByTab(requests, tab).length})',
+                    orElse: () => tab,
+                  ),
+                ),
+              )
+              .toList(),
         ),
       ),
+      // ─── CORREÇÃO: TabBarView sincronizado com o TabController ───────────
       body: requestsAsync.when(
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppColors.primary),
@@ -132,13 +171,22 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen>
             onSupport: () {},
           ),
         ),
-        data: (requests) => _RequestsTabContent(
-          tab: _tabs[_selectedTabIndex],
-          requests: _filterByTab(requests, _tabs[_selectedTabIndex]),
-          onRefresh: () => ref.refresh(clientRequestsProvider.future),
-          onCreate: _openCreateRequest,
-        ),
+        data: (requests) {
+          return TabBarView(
+            controller: _tab,
+            children: _tabs.map((tab) {
+              final filtered = _filterByTab(requests, tab);
+              return _RequestsTabContent(
+                tab: tab,
+                requests: filtered,
+                onRefresh: () => ref.refresh(clientRequestsProvider.future),
+                onCreate: _openCreateRequest,
+              );
+            }).toList(),
+          );
+        },
       ),
+      // ─────────────────────────────────────────────────────────────────────
       floatingActionButton: FloatingActionButton(
         heroTag: 'new-client-request',
         onPressed: _openCreateRequest,
@@ -149,44 +197,9 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen>
       ),
     );
   }
-
-  String _errorCode(Object error) {
-    final text = error.toString().toUpperCase();
-    if (text.contains('401')) return 'UNAUTHORIZED_401';
-    if (text.contains('403')) return 'FORBIDDEN_403';
-    if (text.contains('TIMEOUT')) return 'NETWORK_TIMEOUT_408';
-    return 'REQUESTS_LOAD_ERROR';
-  }
-
-  void _onTabChanged() {
-    if (_tab.index == _selectedTabIndex) return;
-    setState(() => _selectedTabIndex = _tab.index);
-  }
-
-  Future<void> _openCreateRequest() async {
-    await context.push('/client/requests/new');
-    if (mounted) ref.invalidate(clientRequestsProvider);
-  }
-
-  List<RequestModel> _filterByTab(List<RequestModel> requests, String tab) {
-    return requests.where((request) {
-      final status = request.normalizedStatus;
-      return switch (tab) {
-        'Fechadas' => status == 'FECHADA',
-        'Canceladas' => status == 'CANCELADA',
-        _ => status != 'FECHADA' && status != 'CANCELADA',
-      };
-    }).toList();
-  }
-
-  void _goBack() {
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go('/client');
-    }
-  }
 }
+
+// ─── Widgets auxiliares ────────────────────────────────────────────────────────
 
 class _EmptyRequestsTab extends StatelessWidget {
   final EmptyStateType type;
@@ -250,11 +263,11 @@ class _RequestsTabContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (requests.isEmpty) {
-      final isActiveTab = tab == 'Ativas';
+      final isActiveTab = tab == 'Abertas';
       return _EmptyRequestsTab(
         type: EmptyStateType.proposals,
         title: isActiveTab
-            ? 'Nenhuma solicitacao ativa.'
+            ? 'Nenhuma solicitacao aberta.'
             : 'Nada por aqui ainda.',
         subtitle: isActiveTab
             ? 'As solicitacoes abertas ou em negociacao aparecerao aqui.'
@@ -265,153 +278,130 @@ class _RequestsTabContent extends StatelessWidget {
       );
     }
 
-    return RefreshIndicator(
-      color: AppColors.primary,
-      onRefresh: onRefresh,
-      child: ListView.separated(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        itemCount: requests.length,
-        separatorBuilder: (context, index) => const SizedBox(height: 10),
-        itemBuilder: (context, index) => _RequestCard(request: requests[index]),
+    return Container(
+      color: AppColors.background,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: _RequestsCountHeader(tab: tab, count: requests.length),
+          ),
+          Expanded(
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+              itemCount: requests.length,
+              itemBuilder: (context, index) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _RequestCard(request: requests[index]),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _RequestCard extends ConsumerStatefulWidget {
+class _RequestsCountHeader extends StatelessWidget {
+  final String tab;
+  final int count;
+
+  const _RequestsCountHeader({required this.tab, required this.count});
+
+  @override
+  Widget build(BuildContext context) {
+    final label = count == 1 ? '1 solicitacao' : '$count solicitacoes';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Text(
+        '$label ${tab.toLowerCase()}',
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textSecondary,
+        ),
+      ),
+    );
+  }
+}
+
+class _RequestCard extends StatelessWidget {
   final RequestModel request;
 
   const _RequestCard({required this.request});
 
   @override
-  ConsumerState<_RequestCard> createState() => _RequestCardState();
-}
-
-class _RequestCardState extends ConsumerState<_RequestCard> {
-  bool _isCancelling = false;
-
-  void _editRequest() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Edicao de solicitacao em breve.')),
-    );
-  }
-
-  Future<void> _cancelRequest() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Cancelar solicitacao?'),
-        content: const Text(
-          'Prestadores nao poderao mais enviar propostas para esta solicitacao.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Voltar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.error),
-            child: const Text('Cancelar'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-
-    setState(() => _isCancelling = true);
-    try {
-      await ApiClient.dio.patch('/requests/${widget.request.id}/cancel');
-      ref.invalidate(clientRequestsProvider);
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Solicitacao cancelada')));
-      }
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(error.toString()),
-            backgroundColor: AppColors.error,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isCancelling = false);
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final request = widget.request;
     final status = request.normalizedStatus;
-    final canCancel = status == 'ABERTA' || status == 'EM_NEGOCIACAO';
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          onTap: () => context.push('/client/requests/${request.id}'),
-          borderRadius: BorderRadius.circular(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: () => context.push('/client/requests/${request.id}'),
+        borderRadius: BorderRadius.circular(12),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        StatusChip(status: status),
-                        const SizedBox(width: 8),
-                        UrgencyChip(urgency: request.urgencia),
-                        const Spacer(),
-                        const Icon(
-                          Icons.chevron_right_rounded,
-                          color: AppColors.textTertiary,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      request.titulo,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
+              Container(
+                width: 5,
+                decoration: BoxDecoration(
+                  color: status == 'EM_NEGOCIACAO'
+                      ? AppColors.warning
+                      : AppColors.info,
+                  borderRadius: const BorderRadius.horizontal(
+                    left: Radius.circular(12),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 10, 10),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          StatusChip(status: status),
+                          const SizedBox(width: 8),
+                          UrgencyChip(urgency: request.urgencia),
+                          const Spacer(),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppColors.textTertiary,
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      request.descricao,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        height: 1.4,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                    if (request.criadoEm != null) ...[
                       const SizedBox(height: 10),
+                      Text(
+                        request.titulo.isEmpty
+                            ? 'Solicitacao sem titulo'
+                            : request.titulo,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        request.descricao.isEmpty
+                            ? 'Sem descricao informada.'
+                            : request.descricao,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          height: 1.35,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 9),
                       Row(
                         children: [
                           const Icon(
@@ -420,72 +410,37 @@ class _RequestCardState extends ConsumerState<_RequestCard> {
                             color: AppColors.textTertiary,
                           ),
                           const SizedBox(width: 4),
-                          Text(
-                            'Criada em ${AppFormatters.dateTime(request.criadoEm!)}',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: AppColors.textTertiary,
+                          Expanded(
+                            child: Text(
+                              'Criada em ${_createdAtLabel(request.criadoEm)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.textTertiary,
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ],
-                  ],
-                ),
-              ),
-              if (canCancel) ...[
-                const Divider(height: 1),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-                  child: Row(
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: _editRequest,
-                        icon: const Icon(Icons.edit_outlined, size: 16),
-                        label: const Text('Editar'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.primary,
-                          side: BorderSide(
-                            color: AppColors.primary.withValues(alpha: 0.35),
-                          ),
-                          visualDensity: VisualDensity.compact,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        onPressed: _isCancelling ? null : _cancelRequest,
-                        tooltip: 'Excluir solicitacao',
-                        style: IconButton.styleFrom(
-                          foregroundColor: AppColors.error,
-                          backgroundColor: AppColors.errorLight,
-                          disabledForegroundColor: AppColors.textTertiary,
-                          disabledBackgroundColor: AppColors.surfaceVariant,
-                          visualDensity: VisualDensity.compact,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        icon: _isCancelling
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.delete_outline_rounded),
-                      ),
-                    ],
                   ),
                 ),
-              ],
+              ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  String _createdAtLabel(DateTime? date) {
+    if (date == null) return 'data nao informada';
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final year = date.year.toString();
+    final hour = date.hour.toString().padLeft(2, '0');
+    final minute = date.minute.toString().padLeft(2, '0');
+    return '$day/$month/$year $hour:$minute';
   }
 }
