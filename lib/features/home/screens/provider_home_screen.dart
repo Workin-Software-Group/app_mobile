@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../chat/screens/chats_list_screen.dart';
@@ -18,45 +17,6 @@ class ProviderHomeScreen extends ConsumerStatefulWidget {
 }
 
 class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
-  bool _isOnline = true;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final home = ref.read(providerHomeProvider);
-      home.whenData((d) {
-        if (mounted) setState(() => _isOnline = d.isAtivo);
-      });
-    });
-  }
-
-  Future<void> _toggleOnline() async {
-    if (_isOnline) {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (_) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Text('Ficar offline?', style: TextStyle(fontWeight: FontWeight.w700)),
-          content: const Text('Você deixará de receber novas solicitações.'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.error, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-              child: const Text('Confirmar'),
-            ),
-          ],
-        ),
-      );
-      if (ok != true) return;
-    }
-    try {
-      await ApiClient.dio.put('/providers/me', data: {'is_ativo': !_isOnline});
-      setState(() => _isOnline = !_isOnline);
-    } catch (_) {}
-  }
-
   String get _greeting {
     final h = DateTime.now().hour;
     if (h < 12) return 'BOM DIA ✨';
@@ -158,70 +118,6 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // ── Online toggle card ──────────────────────────
-                    GestureDetector(
-                      onTap: _toggleOnline,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                        decoration: BoxDecoration(
-                          color: _isOnline ? AppColors.primary : Colors.white.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Row(
-                          children: [
-                            // Icon circle
-                            Container(
-                              width: 42,
-                              height: 42,
-                              decoration: BoxDecoration(
-                                color: _isOnline ? Colors.white.withValues(alpha: 0.2) : Colors.white.withValues(alpha: 0.06),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                _isOnline ? Icons.wifi_rounded : Icons.wifi_off_rounded,
-                                color: Colors.white,
-                                size: 20,
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            // Text
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _isOnline ? 'VOCÊ ESTÁ ONLINE' : 'VOCÊ ESTÁ OFFLINE',
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
-                                      letterSpacing: 0.3,
-                                    ),
-                                  ),
-                                  Text(
-                                    _isOnline ? 'Recebendo solicitações na sua área' : 'Ative para receber solicitações',
-                                    style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            // Switch
-                            Switch(
-                              value: _isOnline,
-                              onChanged: (_) => _toggleOnline(),
-                              activeTrackColor: Colors.white.withValues(alpha: 0.3),
-                              activeThumbColor: Colors.white,
-                              inactiveThumbColor: Colors.white38,
-                              inactiveTrackColor: Colors.white12,
-                              trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
                     // ── Stats row ───────────────────────────────────
                     homeAsync.when(
                       loading: () => const SizedBox(height: 70),
@@ -274,7 +170,14 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                   ),
                   child: Row(
                     children: [
-                      _QuickAction(icon: Icons.description_outlined, label: 'Solicitações', onTap: () => context.go('/provider/requests')),
+                      _QuickAction(
+                        icon: Icons.description_outlined,
+                        label: 'Solicitações',
+                        badge: (homeAsync.valueOrNull?.availableRequests.length ?? 0) > 0
+                            ? '${homeAsync.valueOrNull!.availableRequests.length}'
+                            : null,
+                        onTap: () => context.go('/provider/requests'),
+                      ),
                       _QuickAction(icon: Icons.calendar_today_outlined, label: 'Agenda', onTap: () => context.push('/provider/schedule')),
                       _QuickAction(icon: Icons.account_balance_wallet_outlined, label: 'Carteira', onTap: () => context.push('/wallet')),
                       _QuickAction(icon: Icons.chat_bubble_outline_rounded, label: 'Chats', badge: totalUnread > 0 ? '$totalUnread' : null, onTap: () => context.push('/provider/messages')),
@@ -323,7 +226,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                           scrollDirection: Axis.horizontal,
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                           children: reqs.isNotEmpty
-                              ? reqs.map((r) => Padding(
+                              ? reqs.take(6).map((r) => Padding(
                                   padding: const EdgeInsets.only(right: 12),
                                   child: _RequestCard(request: r),
                                 )).toList()

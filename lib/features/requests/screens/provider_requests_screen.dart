@@ -8,6 +8,7 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/status_chip.dart';
+import '../../proposals/models/proposal_model.dart';
 import '../models/request_model.dart';
 
 final providerAvailableRequestsProvider =
@@ -22,6 +23,16 @@ final providerAvailableRequestsProvider =
       .toList();
 });
 
+final providerMyProposalsProvider = FutureProvider<List<ProposalModel>>((ref) async {
+  final res = await ApiClient.dio.get('/proposals', queryParameters: {'limit': 50});
+  final data = res.data['data'] ?? res.data;
+  final list = data is Map ? data['proposals'] ?? data['data'] ?? [] : data;
+  return (list as List<dynamic>)
+      .map((e) => ProposalModel.fromJson(e as Map<String, dynamic>))
+      .where((p) => p.status == 'ENVIADA' || p.status == 'CONTRAPROPOSTA')
+      .toList();
+});
+
 class ProviderRequestsScreen extends ConsumerStatefulWidget {
   const ProviderRequestsScreen({super.key});
 
@@ -31,10 +42,12 @@ class ProviderRequestsScreen extends ConsumerStatefulWidget {
 
 class _ProviderRequestsScreenState extends ConsumerState<ProviderRequestsScreen> {
   String _urgenciaFilter = '';
+  int _tab = 0;
 
   @override
   Widget build(BuildContext context) {
     final requestsAsync = ref.watch(providerAvailableRequestsProvider(_urgenciaFilter));
+    final myProposalsAsync = ref.watch(providerMyProposalsProvider);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -52,91 +65,156 @@ class _ProviderRequestsScreenState extends ConsumerState<ProviderRequestsScreen>
       ),
       body: Column(
         children: [
-          // ── Filter chips ──────────────────────────────────
+          // ── Tab selector ──────────────────────────────────
           Container(
             color: AppColors.surface,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                children: [
-                  _UrgencyFilter(
-                    label: 'Todas',
-                    selected: _urgenciaFilter.isEmpty,
-                    onTap: () => setState(() => _urgenciaFilter = ''),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _SectionTab(
+                    label: 'Disponíveis',
+                    selected: _tab == 0,
+                    onTap: () => setState(() => _tab = 0),
                   ),
-                  const SizedBox(width: 8),
-                  _UrgencyFilter(
-                    label: 'Urgente',
-                    color: AppColors.error,
-                    selected: _urgenciaFilter == 'ALTA',
-                    onTap: () => setState(() => _urgenciaFilter = 'ALTA'),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _SectionTab(
+                    label: 'Minhas propostas',
+                    badge: (myProposalsAsync.valueOrNull?.length ?? 0) > 0
+                        ? '${myProposalsAsync.valueOrNull!.length}'
+                        : null,
+                    selected: _tab == 1,
+                    onTap: () => setState(() => _tab = 1),
                   ),
-                  const SizedBox(width: 8),
-                  _UrgencyFilter(
-                    label: 'Média',
-                    color: AppColors.warning,
-                    selected: _urgenciaFilter == 'MEDIA',
-                    onTap: () => setState(() => _urgenciaFilter = 'MEDIA'),
-                  ),
-                  const SizedBox(width: 8),
-                  _UrgencyFilter(
-                    label: 'Baixa',
-                    color: AppColors.success,
-                    selected: _urgenciaFilter == 'BAIXA',
-                    onTap: () => setState(() => _urgenciaFilter = 'BAIXA'),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
+
+          if (_tab == 0)
+            // ── Filter chips ──────────────────────────────────
+            Container(
+              color: AppColors.surface,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: Row(
+                  children: [
+                    _UrgencyFilter(
+                      label: 'Todas',
+                      selected: _urgenciaFilter.isEmpty,
+                      onTap: () => setState(() => _urgenciaFilter = ''),
+                    ),
+                    const SizedBox(width: 8),
+                    _UrgencyFilter(
+                      label: 'Urgente',
+                      color: AppColors.error,
+                      selected: _urgenciaFilter == 'ALTA',
+                      onTap: () => setState(() => _urgenciaFilter = 'ALTA'),
+                    ),
+                    const SizedBox(width: 8),
+                    _UrgencyFilter(
+                      label: 'Média',
+                      color: AppColors.warning,
+                      selected: _urgenciaFilter == 'MEDIA',
+                      onTap: () => setState(() => _urgenciaFilter = 'MEDIA'),
+                    ),
+                    const SizedBox(width: 8),
+                    _UrgencyFilter(
+                      label: 'Baixa',
+                      color: AppColors.success,
+                      selected: _urgenciaFilter == 'BAIXA',
+                      onTap: () => setState(() => _urgenciaFilter = 'BAIXA'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           const Divider(height: 1),
 
           // ── List ─────────────────────────────────────────
           Expanded(
-            child: requestsAsync.when(
-              loading: () => ListView.separated(
-                padding: const EdgeInsets.all(16),
-                itemCount: 5,
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
-                itemBuilder: (_, _) => const _RequestCardSkeleton(),
-              ),
-              error: (e, _) => Center(
-                child: ErrorState(
-                  subtitle: 'Não conseguimos carregar as solicitações disponíveis.',
-                  errorCode: _errorCode(e),
-                  onRetry: () =>
-                      ref.invalidate(providerAvailableRequestsProvider(_urgenciaFilter)),
-                  onSupport: () {},
-                ),
-              ),
-              data: (requests) {
-                if (requests.isEmpty) {
-                  return EmptyState(
-                    type: EmptyStateType.proposals,
-                    title: 'Nenhuma solicitação disponível',
-                    subtitle: _urgenciaFilter.isEmpty
-                        ? 'Não há solicitações abertas no momento. Verifique mais tarde.'
-                        : 'Nenhuma solicitação com essa urgência. Tente outro filtro.',
-                    buttonLabel: _urgenciaFilter.isNotEmpty ? 'Ver todas' : null,
-                    onButton: _urgenciaFilter.isNotEmpty
-                        ? () => setState(() => _urgenciaFilter = '')
-                        : null,
-                  );
-                }
-                return RefreshIndicator(
-                  color: AppColors.primary,
-                  onRefresh: () =>
-                      ref.refresh(providerAvailableRequestsProvider(_urgenciaFilter).future),
-                  child: ListView.separated(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: requests.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (_, i) => _RequestCard(request: requests[i]),
+            child: _tab == 0
+                ? requestsAsync.when(
+                    loading: () => ListView.separated(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: 5,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      itemBuilder: (_, _) => const _RequestCardSkeleton(),
+                    ),
+                    error: (e, _) => Center(
+                      child: ErrorState(
+                        subtitle: 'Não conseguimos carregar as solicitações disponíveis.',
+                        errorCode: _errorCode(e),
+                        onRetry: () =>
+                            ref.invalidate(providerAvailableRequestsProvider(_urgenciaFilter)),
+                        onSupport: () {},
+                      ),
+                    ),
+                    data: (requests) {
+                      if (requests.isEmpty) {
+                        return EmptyState(
+                          type: EmptyStateType.proposals,
+                          title: 'Nenhuma solicitação disponível',
+                          subtitle: _urgenciaFilter.isEmpty
+                              ? 'Não há solicitações abertas no momento. Verifique mais tarde.'
+                              : 'Nenhuma solicitação com essa urgência. Tente outro filtro.',
+                          buttonLabel: _urgenciaFilter.isNotEmpty ? 'Ver todas' : null,
+                          onButton: _urgenciaFilter.isNotEmpty
+                              ? () => setState(() => _urgenciaFilter = '')
+                              : null,
+                        );
+                      }
+                      return RefreshIndicator(
+                        color: AppColors.primary,
+                        onRefresh: () =>
+                            ref.refresh(providerAvailableRequestsProvider(_urgenciaFilter).future),
+                        child: ListView.separated(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: requests.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 10),
+                          itemBuilder: (_, i) => _RequestCard(request: requests[i]),
+                        ),
+                      );
+                    },
+                  )
+                : myProposalsAsync.when(
+                    loading: () => ListView.separated(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: 5,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      itemBuilder: (_, _) => const _RequestCardSkeleton(),
+                    ),
+                    error: (e, _) => Center(
+                      child: ErrorState(
+                        subtitle: 'Não conseguimos carregar suas propostas.',
+                        errorCode: _errorCode(e),
+                        onRetry: () => ref.invalidate(providerMyProposalsProvider),
+                        onSupport: () {},
+                      ),
+                    ),
+                    data: (proposals) {
+                      if (proposals.isEmpty) {
+                        return const EmptyState(
+                          type: EmptyStateType.proposals,
+                          title: 'Nenhuma proposta enviada',
+                          subtitle: 'As propostas que você enviar e estiverem aguardando resposta do cliente aparecem aqui.',
+                        );
+                      }
+                      return RefreshIndicator(
+                        color: AppColors.primary,
+                        onRefresh: () => ref.refresh(providerMyProposalsProvider.future),
+                        child: ListView.separated(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: proposals.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 10),
+                          itemBuilder: (_, i) => _MyProposalCard(proposal: proposals[i]),
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
           ),
         ],
       ),
@@ -149,6 +227,67 @@ class _ProviderRequestsScreenState extends ConsumerState<ProviderRequestsScreen>
     if (s.contains('403')) return 'FORBIDDEN_403';
     if (s.contains('TIMEOUT')) return 'NETWORK_TIMEOUT_408';
     return 'REQUESTS_LOAD_ERROR';
+  }
+}
+
+// ── Section tab ───────────────────────────────────────────────────────────────
+class _SectionTab extends StatelessWidget {
+  final String label;
+  final String? badge;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _SectionTab({
+    required this.label,
+    this.badge,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.dark : AppColors.background,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: selected ? Colors.white : AppColors.textSecondary,
+              ),
+            ),
+            if (badge != null) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: selected ? AppColors.primary : AppColors.primary.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  badge!,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: selected ? Colors.white : AppColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -299,6 +438,87 @@ class _RequestCard extends StatelessWidget {
                           fontSize: 11, color: AppColors.textTertiary),
                     ),
                 ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── My proposal card ─────────────────────────────────────────────────────────
+class _MyProposalCard extends StatelessWidget {
+  final ProposalModel proposal;
+
+  const _MyProposalCard({required this.proposal});
+
+  @override
+  Widget build(BuildContext context) {
+    final isCounter = proposal.status == 'CONTRAPROPOSTA';
+    final statusLabel = isCounter ? 'Contraproposta do cliente' : 'Aguardando resposta do cliente';
+    final statusColor = isCounter ? AppColors.warning : AppColors.info;
+
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: () => context.push(
+          '/proposals/${proposal.id}/negotiate?title=${Uri.encodeComponent(proposal.solicitacaoTitulo ?? 'Negociação')}&role=provider',
+        ),
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      statusLabel,
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: statusColor),
+                    ),
+                  ),
+                  const Spacer(),
+                  const Icon(Icons.chevron_right_rounded, color: AppColors.textTertiary, size: 20),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                proposal.solicitacaoTitulo ?? 'Solicitação',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.25),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  if (proposal.clienteNome != null) ...[
+                    const Icon(Icons.person_outline_rounded, size: 14, color: AppColors.textTertiary),
+                    const SizedBox(width: 4),
+                    Text(
+                      proposal.clienteNome!,
+                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  Text('Prazo: ${proposal.prazoLabel}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'R\$ ${proposal.valor.toStringAsFixed(2)}',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary),
               ),
             ],
           ),

@@ -12,6 +12,10 @@ class ProposalModel {
   final int rodadaNegociacao;
   final String? propostaPaiId;
   final DateTime? criadoEm;
+  final String? solicitacaoTitulo;
+  final String? solicitacaoStatus;
+  final String? solicitacaoUrgencia;
+  final String? clienteNome;
 
   const ProposalModel({
     required this.id,
@@ -27,10 +31,15 @@ class ProposalModel {
     this.rodadaNegociacao = 1,
     this.propostaPaiId,
     this.criadoEm,
+    this.solicitacaoTitulo,
+    this.solicitacaoStatus,
+    this.solicitacaoUrgencia,
+    this.clienteNome,
   });
 
   factory ProposalModel.fromJson(Map<String, dynamic> json) {
     final prestador = json['prestador'] as Map<String, dynamic>?;
+    final solicitacao = json['solicitacao'] as Map<String, dynamic>?;
     return ProposalModel(
       id: json['id']?.toString() ?? '',
       solicitacaoId: json['solicitacao_id']?.toString() ?? '',
@@ -45,6 +54,10 @@ class ProposalModel {
       rodadaNegociacao: json['rodada_negociacao'] ?? 1,
       propostaPaiId: json['proposta_pai_id'],
       criadoEm: json['criado_em'] != null ? DateTime.tryParse(json['criado_em']) : null,
+      solicitacaoTitulo: solicitacao?['titulo'],
+      solicitacaoStatus: solicitacao?['status'],
+      solicitacaoUrgencia: solicitacao?['urgencia'],
+      clienteNome: solicitacao?['cliente_nome'],
     );
   }
 
