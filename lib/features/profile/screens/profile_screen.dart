@@ -179,12 +179,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           context.push('/provider/professional-profile'),
                     ),
                     _Item(
-                      icon: Icons.calendar_today_outlined,
-                      title: 'Agenda & disponibilidade',
-                      subtitle: 'Configure seus horários',
-                      onTap: () => context.push('/provider/schedule'),
-                    ),
-                    _Item(
                       icon: Icons.verified_user_outlined,
                       title: 'Verificação KYC',
                       subtitle: 'Identidade e documentos',

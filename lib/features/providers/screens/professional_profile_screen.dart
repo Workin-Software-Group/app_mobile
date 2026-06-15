@@ -17,6 +17,19 @@ final providerProfileProvider = FutureProvider<Map<String, dynamic>>((ref) async
   }
 });
 
+final providerCategoriesProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  try {
+    final res = await ApiClient.dio.get('/categories');
+    final data = res.data['data'] ?? res.data;
+    final list = data is Map ? (data['categories'] ?? data['data'] ?? []) : data;
+    return (list as List<dynamic>)
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+  } catch (_) {
+    return [];
+  }
+});
+
 class ProfessionalProfileScreen extends ConsumerStatefulWidget {
   final bool isOnboarding;
   const ProfessionalProfileScreen({super.key, this.isOnboarding = false});
@@ -28,9 +41,8 @@ class ProfessionalProfileScreen extends ConsumerStatefulWidget {
 class _ProfessionalProfileScreenState extends ConsumerState<ProfessionalProfileScreen> {
   final _sobreMimCtrl = TextEditingController();
   final _profissaoCtrl = TextEditingController();
-  final _especialidadeCtrl = TextEditingController();
 
-  List<String> _especialidades = [];
+  Set<String> _categoriaIds = {};
   bool _loading = false;
   bool _initialized = false;
 
@@ -46,30 +58,28 @@ class _ProfessionalProfileScreenState extends ConsumerState<ProfessionalProfileS
   void dispose() {
     _sobreMimCtrl.dispose();
     _profissaoCtrl.dispose();
-    _especialidadeCtrl.dispose();
     super.dispose();
   }
 
   void _initFromData(Map<String, dynamic> data) {
     if (_initialized) return;
     _initialized = true;
-    _sobreMimCtrl.text = data['bio'] ?? data['sobre_mim'] ?? '';
+    _sobreMimCtrl.text = data['descricao'] ?? data['bio'] ?? data['sobre_mim'] ?? '';
     _profissaoCtrl.text = data['profissao'] ?? data['categoria'] ?? '';
-    final sps = data['especialidades'] ?? data['skills'] ?? [];
-    _especialidades = List<String>.from(sps as List);
-  }
-
-  void _addEspecialidade() {
-    final text = _especialidadeCtrl.text.trim();
-    if (text.isEmpty || _especialidades.contains(text)) return;
+    final ids = data['categoria_ids'] ?? [];
     setState(() {
-      _especialidades.add(text);
-      _especialidadeCtrl.clear();
+      _categoriaIds = Set<String>.from((ids as List).map((e) => e.toString()));
     });
   }
 
-  void _removeEspecialidade(String esp) {
-    setState(() => _especialidades.remove(esp));
+  void _toggleCategoria(String id) {
+    setState(() {
+      if (_categoriaIds.contains(id)) {
+        _categoriaIds.remove(id);
+      } else {
+        _categoriaIds.add(id);
+      }
+    });
   }
 
   Future<void> _save() async {
@@ -79,10 +89,9 @@ class _ProfessionalProfileScreenState extends ConsumerState<ProfessionalProfileS
     }
     setState(() => _loading = true);
     try {
-      await ApiClient.dio.patch('/providers/me', data: {
-        'bio': _sobreMimCtrl.text.trim(),
-        'profissao': _profissaoCtrl.text.trim(),
-        'especialidades': _especialidades,
+      await ApiClient.dio.put('/providers/me', data: {
+        'descricao': _sobreMimCtrl.text.trim(),
+        'categoria_ids': _categoriaIds.toList(),
       });
       _snack('Perfil salvo com sucesso!');
       if (widget.isOnboarding && mounted) {
@@ -112,36 +121,38 @@ class _ProfessionalProfileScreenState extends ConsumerState<ProfessionalProfileS
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        leading: BackButton(
-          onPressed: () => widget.isOnboarding ? context.go('/provider') : context.pop(),
-        ),
-        title: const Column(
-          children: [
-            Text('Meu perfil profissional', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-            Text('É como clientes te enxergam', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-          ],
-        ),
-        centerTitle: true,
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: GestureDetector(
-              onTap: () => context.push('/providers/${user?.id ?? ''}'),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: AppColors.dark,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Text('Visualizar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+      appBar: widget.isOnboarding
+          ? null
+          : AppBar(
+              backgroundColor: AppColors.surface,
+              leading: BackButton(
+                onPressed: () => context.pop(),
               ),
+              title: const Column(
+                children: [
+                  Text('Meu perfil profissional', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  Text('É como clientes te enxergam', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                ],
+              ),
+              centerTitle: true,
+              actions: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: GestureDetector(
+                    onTap: () => context.push('/providers/${user?.id ?? ''}'),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppColors.dark,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text('Visualizar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+                    ),
+                  ),
+                ),
+              ],
+              bottom: const PreferredSize(preferredSize: Size.fromHeight(1), child: Divider(height: 1)),
             ),
-          ),
-        ],
-        bottom: const PreferredSize(preferredSize: Size.fromHeight(1), child: Divider(height: 1)),
-      ),
       body: Column(
         children: [
           Expanded(
@@ -220,21 +231,22 @@ class _ProfessionalProfileScreenState extends ConsumerState<ProfessionalProfileS
                         const SizedBox(height: 8),
 
                         // Badges
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (user?.isVerificado == true)
-                              _Badge(label: '✓ KYC APROVADO', color: AppColors.success),
-                            if (user?.isVerificado == true) const SizedBox(width: 8),
-                            profileAsync.whenOrNull(
-                              data: (d) {
-                                final avg = (d['avaliacao'] ?? d['media_avaliacao'] ?? 0.0) as num;
-                                if (avg <= 0) return null;
-                                return _Badge(label: '★ ${avg.toStringAsFixed(1)}', color: AppColors.warning);
-                              },
-                            ) ?? const SizedBox(),
-                          ],
-                        ),
+                        if (!widget.isOnboarding)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (user?.isVerificado == true)
+                                _Badge(label: '✓ KYC APROVADO', color: AppColors.success),
+                              if (user?.isVerificado == true) const SizedBox(width: 8),
+                              profileAsync.whenOrNull(
+                                data: (d) {
+                                  final avg = (d['avaliacao'] ?? d['media_avaliacao'] ?? 0.0) as num;
+                                  if (avg <= 0) return null;
+                                  return _Badge(label: '★ ${avg.toStringAsFixed(1)}', color: AppColors.warning);
+                                },
+                              ) ?? const SizedBox(),
+                            ],
+                          ),
                       ],
                     ),
                   ),
@@ -277,74 +289,50 @@ class _ProfessionalProfileScreenState extends ConsumerState<ProfessionalProfileS
                   const SizedBox(height: 20),
 
                   // ── Especialidades ──────────────────────────────────
-                  Row(
-                    children: [
-                      const Text('Especialidades', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                      const Spacer(),
-                      GestureDetector(
-                        onTap: () => _showAddEspecialidade(context),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.add_circle_outline_rounded, size: 15, color: AppColors.primary),
-                            SizedBox(width: 4),
-                            Text('+ adicionar', style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w600)),
-                          ],
-                        ),
-                      ),
-                    ],
+                  const Text('Especialidades', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Selecione as categorias de serviço que você oferece',
+                    style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
                   ),
                   const SizedBox(height: 10),
-                  if (_especialidades.isEmpty)
-                    GestureDetector(
-                      onTap: () => _showAddEspecialidade(context),
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppColors.border, width: 1.5, style: BorderStyle.solid),
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final categoriesAsync = ref.watch(providerCategoriesProvider);
+                      return categoriesAsync.when(
+                        loading: () => const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 12),
+                          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
                         ),
-                        child: const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.add_rounded, size: 18, color: AppColors.textTertiary),
-                            SizedBox(width: 8),
-                            Text('Adicione suas especialidades', style: TextStyle(color: AppColors.textTertiary, fontSize: 13)),
-                          ],
+                        error: (_, __) => const Text(
+                          'Não foi possível carregar as categorias',
+                          style: TextStyle(color: AppColors.textTertiary, fontSize: 13),
                         ),
-                      ),
-                    )
-                  else
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        ..._especialidades.map((esp) => _EspChip(
-                          label: esp,
-                          onRemove: () => _removeEspecialidade(esp),
-                        )),
-                        GestureDetector(
-                          onTap: () => _showAddEspecialidade(context),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryLight,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.add_rounded, size: 14, color: AppColors.primary),
-                                SizedBox(width: 4),
-                                Text('nova', style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w600)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                        data: (categorias) {
+                          if (categorias.isEmpty) {
+                            return const Text(
+                              'Nenhuma categoria disponível no momento',
+                              style: TextStyle(color: AppColors.textTertiary, fontSize: 13),
+                            );
+                          }
+                          return Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: categorias.map((cat) {
+                              final id = cat['id'].toString();
+                              final nome = cat['nome']?.toString() ?? '';
+                              final selected = _categoriaIds.contains(id);
+                              return _EspChip(
+                                label: nome,
+                                selected: selected,
+                                onTap: () => _toggleCategoria(id),
+                              );
+                            }).toList(),
+                          );
+                        },
+                      );
+                    },
+                  ),
                   const SizedBox(height: 20),
 
                   // ── Área de atuação ─────────────────────────────────
@@ -524,55 +512,6 @@ class _ProfessionalProfileScreenState extends ConsumerState<ProfessionalProfileS
     );
   }
 
-  void _showAddEspecialidade(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-        child: Container(
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2))),
-              const SizedBox(height: 16),
-              const Text('Adicionar especialidade', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _especialidadeCtrl,
-                autofocus: true,
-                textCapitalization: TextCapitalization.words,
-                decoration: InputDecoration(
-                  hintText: 'Ex: Instalações elétricas',
-                  filled: true,
-                  fillColor: AppColors.background,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.border)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.border)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.primary, width: 2)),
-                ),
-                onSubmitted: (_) { _addEspecialidade(); Navigator.of(context).pop(); },
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () { _addEspecialidade(); Navigator.of(context).pop(); },
-                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), elevation: 0),
-                  child: const Text('Adicionar', style: TextStyle(fontWeight: FontWeight.w700)),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 // ── Onboarding progress ───────────────────────────────────────────────────────
@@ -632,27 +571,38 @@ class _OnboardingProgress extends StatelessWidget {
 // ── Especialidade chip ────────────────────────────────────────────────────────
 class _EspChip extends StatelessWidget {
   final String label;
-  final VoidCallback onRemove;
-  const _EspChip({required this.label, required this.onRemove});
+  final bool selected;
+  final VoidCallback onTap;
+  const _EspChip({required this.label, required this.selected, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: AppColors.dark,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
-          const SizedBox(width: 6),
-          GestureDetector(
-            onTap: onRemove,
-            child: const Icon(Icons.close_rounded, size: 14, color: Colors.white60),
-          ),
-        ],
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.dark : AppColors.surface,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: selected ? AppColors.dark : AppColors.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (selected) ...[
+              const Icon(Icons.check_rounded, size: 14, color: Colors.white),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: selected ? Colors.white : AppColors.textPrimary,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
