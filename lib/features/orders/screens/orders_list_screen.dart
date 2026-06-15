@@ -121,7 +121,9 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen>
                     subtitle: isAtivos
                         ? 'Suas OS aparecem aqui quando uma proposta sua for aceita pelo cliente.'
                         : 'Nenhuma OS ${t.$1.toLowerCase()} no momento.',
-                    buttonLabel: isAtivos ? 'Ver solicitações disponíveis' : null,
+                    buttonLabel: isAtivos
+                        ? 'Ver solicitações disponíveis'
+                        : null,
                     onButton: isAtivos
                         ? () => context.go('/provider/requests')
                         : null,
@@ -163,16 +165,6 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen>
           );
         }).toList(),
       ),
-      floatingActionButton: widget.isProvider
-          ? null
-          : FloatingActionButton(
-              heroTag: 'new-service-request',
-              onPressed: () => context.push('/client/requests/new'),
-              backgroundColor: AppColors.primary,
-              foregroundColor: AppColors.dark,
-              tooltip: 'Nova solicitacao',
-              child: const Icon(Icons.add_rounded),
-            ),
     );
   }
 
@@ -212,8 +204,6 @@ class _OpenRequestsFallback extends StatelessWidget {
             'Suas ordens aparecem aqui depois que uma proposta for aceita.',
         buttonLabel: 'Buscar prestadores',
         onButton: () => context.push('/search'),
-        linkLabel: 'publicar uma solicitacao aberta',
-        onLink: () => context.push('/client/requests/new'),
       ),
       data: (requests) {
         if (requests.isEmpty) {
@@ -224,8 +214,6 @@ class _OpenRequestsFallback extends StatelessWidget {
                 'Voce ainda nao solicitou nenhum servico. Que tal comecar contratando seu primeiro profissional?',
             buttonLabel: 'Buscar prestadores',
             onButton: () => context.push('/search'),
-            linkLabel: 'publicar uma solicitacao aberta',
-            onLink: () => context.push('/client/requests/new'),
           );
         }
 

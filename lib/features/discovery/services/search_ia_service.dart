@@ -27,6 +27,29 @@ class SearchIAResult {
   }
 }
 
+class RequestDraftResult {
+  final String title;
+  final String description;
+  final String urgency;
+  final String? categoryHint;
+
+  const RequestDraftResult({
+    required this.title,
+    required this.description,
+    required this.urgency,
+    this.categoryHint,
+  });
+
+  factory RequestDraftResult.fromJson(Map<String, dynamic> json) {
+    return RequestDraftResult(
+      title: json['title']?.toString() ?? '',
+      description: json['description']?.toString() ?? '',
+      urgency: json['urgency']?.toString() ?? 'MEDIA',
+      categoryHint: json['category_hint']?.toString(),
+    );
+  }
+}
+
 class SearchIAService {
   const SearchIAService();
 
@@ -50,5 +73,16 @@ class SearchIAService {
       data: {'message': message, 'session_id': sessionId},
     );
     return SearchIAResult.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  Future<RequestDraftResult> generateRequestDraft({
+    required String message,
+    required List<String> categories,
+  }) async {
+    final response = await SearchIAClient.dio.post(
+      '/chat/request-drafts',
+      data: {'message': message, 'categories': categories},
+    );
+    return RequestDraftResult.fromJson(response.data as Map<String, dynamic>);
   }
 }
