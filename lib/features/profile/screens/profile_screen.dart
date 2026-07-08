@@ -272,6 +272,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           ),
                           const Divider(height: 1, indent: 56),
                           _NavItem(
+                            icon: Icons.tune_rounded,
+                            title: 'Configuracao plataforma',
+                            onTap: () =>
+                                context.push('/profile/platform-settings'),
+                          ),
+                          const Divider(height: 1, indent: 56),
+                          _NavItem(
                             icon: Icons.help_outline_rounded,
                             title: 'Central de ajuda',
                             onTap: () => _showComingSoon('Central de ajuda'),
