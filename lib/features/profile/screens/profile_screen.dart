@@ -5,6 +5,8 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../auth/models/user_model.dart';
 import '../../auth/providers/auth_provider.dart';
+
+import '../../providers/providers/provider_profile_provider.dart';
 import '../../requests/models/request_model.dart';
 import '../../requests/screens/requests_list_screen.dart';
 import 'addresses_screen.dart';
@@ -53,6 +55,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final requestsSummary = ref
         .watch(clientRequestsProvider)
         .maybeWhen(data: _RequestsSummary.fromRequests, orElse: () => null);
+    String? providerId;
+    if (widget.isProvider) {
+      final providerProfile = ref.watch(providerProfileProvider).valueOrNull;
+      providerId = providerProfile == null
+          ? null
+          : providerProfile['id']?.toString();
+    }
     final topPad = MediaQuery.of(context).padding.top;
 
     if (user == null) {
@@ -160,7 +169,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 _Section(
                   title: 'Atuação profissional',
                   trailing: GestureDetector(
-                    onTap: () => context.push('/providers/${user.id}'),
+                    onTap: providerId == null || providerId.isEmpty
+                        ? null
+                        : () => _openPublicProfile(providerId!),
                     child: const Text(
                       'Ver perfil público',
                       style: TextStyle(
@@ -324,6 +335,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         backgroundColor: AppColors.textPrimary,
       ),
     );
+  }
+
+  void _openPublicProfile(String providerId) {
+    final target = '/providers/$providerId';
+    if (GoRouterState.of(context).uri.toString() == target) return;
+    context.push(target);
   }
 }
 
