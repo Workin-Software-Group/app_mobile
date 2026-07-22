@@ -175,7 +175,6 @@ class _StatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isEmAnalise = dispute.status == 'EM_ANALISE';
     final isFinalizada = dispute.status == 'FINALIZADA';
 
     return Container(

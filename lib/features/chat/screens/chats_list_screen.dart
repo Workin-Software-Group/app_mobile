@@ -46,7 +46,7 @@ class ChatsListScreen extends ConsumerWidget {
             onRefresh: () => ref.refresh(chatsProvider.future),
             child: ListView.separated(
               itemCount: chats.length,
-              separatorBuilder: (_, __) => const Divider(height: 1, indent: 72),
+              separatorBuilder: (_, _) => const Divider(height: 1, indent: 72),
               itemBuilder: (_, i) => _ChatTile(chat: chats[i]),
             ),
           );

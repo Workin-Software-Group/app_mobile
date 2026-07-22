@@ -31,12 +31,20 @@ class MapScreen extends StatefulWidget {
   final List<ProviderModel> providers;
   final bool embedded;
   final bool showFallbackMarkers;
+  final double? radiusKm;
+  final bool showRadiusCircle;
+  final bool showProviderMarkers;
+  final bool showUserLocationMarker;
 
   const MapScreen({
     super.key,
     this.providers = const [],
     this.embedded = false,
     this.showFallbackMarkers = true,
+    this.radiusKm,
+    this.showRadiusCircle = false,
+    this.showProviderMarkers = true,
+    this.showUserLocationMarker = false,
   });
 
   @override
@@ -83,7 +91,8 @@ class _MapScreenState extends State<MapScreen>
   void didUpdateWidget(covariant MapScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!_sameProviders(oldWidget.providers, widget.providers) ||
-        oldWidget.showFallbackMarkers != widget.showFallbackMarkers) {
+        oldWidget.showFallbackMarkers != widget.showFallbackMarkers ||
+        oldWidget.showProviderMarkers != widget.showProviderMarkers) {
       _refreshMarkers();
     }
   }
@@ -114,7 +123,32 @@ class _MapScreenState extends State<MapScreen>
           retinaMode: false,
           tileDisplay: const TileDisplay.instantaneous(),
         ),
-        MarkerLayer(markers: _markers),
+        if (widget.showRadiusCircle && widget.radiusKm != null)
+          CircleLayer(
+            circles: [
+              CircleMarker(
+                point: _initialCenter,
+                radius: widget.radiusKm! * 1000,
+                useRadiusInMeter: true,
+                color: const Color(0xFF8A05BE).withValues(alpha: 0.14),
+                borderColor: const Color(0xFF8A05BE).withValues(alpha: 0.55),
+                borderStrokeWidth: 2,
+              ),
+            ],
+          ),
+        MarkerLayer(
+          markers: [
+            if (widget.showUserLocationMarker)
+              Marker(
+                point: _initialCenter,
+                width: 92,
+                height: 92,
+                alignment: Alignment.center,
+                child: const _UserLocationMarker(),
+              ),
+            ..._markers,
+          ],
+        ),
       ],
     );
 
@@ -127,6 +161,12 @@ class _MapScreenState extends State<MapScreen>
   bool get wantKeepAlive => true;
 
   void _refreshMarkers() {
+    if (!widget.showProviderMarkers) {
+      _items = const [];
+      _markers = const [];
+      return;
+    }
+
     _items = _itemsFromProviders(widget.providers);
     _markers = [
       for (final item in _items)
@@ -180,7 +220,7 @@ class _MapScreenState extends State<MapScreen>
     if (providers.isEmpty) return const [];
 
     return [
-      for (var i = 0; i < providers.take(8).length; i++)
+      for (var i = 0; i < providers.length; i++)
         MapItem(
           id: providers[i].id,
           title: providers[i].nome,
@@ -284,6 +324,48 @@ class _MapMarker extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _UserLocationMarker extends StatelessWidget {
+  const _UserLocationMarker();
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Container(
+          width: 74,
+          height: 74,
+          decoration: BoxDecoration(
+            color: const Color(0xFF8A05BE).withValues(alpha: 0.14),
+            shape: BoxShape.circle,
+          ),
+        ),
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            border: Border.all(color: const Color(0xFF8A05BE), width: 3),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.18),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: const Icon(
+            Icons.my_location_rounded,
+            color: Color(0xFF8A05BE),
+            size: 22,
+          ),
+        ),
+      ],
     );
   }
 }

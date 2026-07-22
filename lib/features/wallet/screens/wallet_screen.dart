@@ -54,7 +54,7 @@ class WalletScreen extends ConsumerWidget {
                   color: AppColors.dark,
                   child: walletAsync.when(
                     loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-                    error: (_, __) => const SizedBox(),
+                    error: (_, _) => const SizedBox(),
                     data: (wallet) => Padding(
                       padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
                       child: Column(
@@ -130,7 +130,7 @@ class WalletScreen extends ConsumerWidget {
             ),
             txAsync.when(
               loading: () => const SliverToBoxAdapter(child: Center(child: CircularProgressIndicator(color: AppColors.primary))),
-              error: (_, __) => const SliverToBoxAdapter(child: SizedBox()),
+              error: (_, _) => const SliverToBoxAdapter(child: SizedBox()),
               data: (txs) => SliverList(
                 delegate: SliverChildBuilderDelegate(
                   (_, i) => _TransactionTile(tx: txs[i]),

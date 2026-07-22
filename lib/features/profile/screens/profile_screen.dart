@@ -5,7 +5,35 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../auth/models/user_model.dart';
 import '../../auth/providers/auth_provider.dart';
+
+import '../../providers/providers/provider_profile_provider.dart';
+import '../../requests/models/request_model.dart';
+import '../../requests/screens/requests_list_screen.dart';
 import 'addresses_screen.dart';
+
+class _RequestsSummary {
+  final int active;
+  final int historical;
+
+  const _RequestsSummary({required this.active, required this.historical});
+
+  factory _RequestsSummary.fromRequests(List<RequestModel> requests) {
+    var active = 0;
+    var historical = 0;
+    for (final request in requests) {
+      final status = request.normalizedStatus;
+      if (status == 'FECHADA' || status == 'CANCELADA') {
+        historical++;
+      } else {
+        active++;
+      }
+    }
+    return _RequestsSummary(active: active, historical: historical);
+  }
+
+  String get label =>
+      '$active ativa${active == 1 ? '' : 's'} · $historical historica${historical == 1 ? '' : 's'}';
+}
 
 class ProfileScreen extends ConsumerStatefulWidget {
   final bool isProvider;
@@ -24,6 +52,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final addressesCount = ref
         .watch(addressesProvider)
         .maybeWhen(data: (addresses) => addresses.length, orElse: () => null);
+    final requestsSummary = ref
+        .watch(clientRequestsProvider)
+        .maybeWhen(data: _RequestsSummary.fromRequests, orElse: () => null);
+    String? providerId;
+    if (widget.isProvider) {
+      final providerProfile = ref.watch(providerProfileProvider).valueOrNull;
+      providerId = providerProfile == null
+          ? null
+          : providerProfile['id']?.toString();
+    }
     final topPad = MediaQuery.of(context).padding.top;
 
     if (user == null) {
@@ -131,7 +169,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 _Section(
                   title: 'Atuação profissional',
                   trailing: GestureDetector(
-                    onTap: () => context.push('/providers/${user.id}'),
+                    onTap: providerId == null || providerId.isEmpty
+                        ? null
+                        : () => _openPublicProfile(providerId!),
                     child: const Text(
                       'Ver perfil público',
                       style: TextStyle(
@@ -148,12 +188,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       subtitle: 'Bio, especialidades, área',
                       onTap: () =>
                           context.push('/provider/professional-profile'),
-                    ),
-                    _Item(
-                      icon: Icons.calendar_today_outlined,
-                      title: 'Agenda & disponibilidade',
-                      subtitle: 'Configure seus horários',
-                      onTap: () => context.push('/provider/schedule'),
                     ),
                     _Item(
                       icon: Icons.verified_user_outlined,
@@ -183,14 +217,26 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     _Item(
                       icon: Icons.receipt_long_outlined,
                       title: 'Minhas solicitações',
-                      subtitle: '2 ativas · 14 históricas',
+                      subtitle: requestsSummary?.label ?? 'Carregando...',
                       onTap: () => context.push('/client/requests'),
+                    ),
+                    _Item(
+                      icon: Icons.calendar_today_outlined,
+                      title: 'Agenda',
+                      subtitle: 'Marque e acompanhe serviços agendados',
+                      onTap: () => context.push('/client/schedule'),
                     ),
                     _Item(
                       icon: Icons.star_outline_rounded,
                       title: 'Avaliações que enviei',
                       subtitle: '11 prestadores avaliados',
                       onTap: () => context.push('/profile/reviews'),
+                    ),
+                    _Item(
+                      icon: Icons.payments_outlined,
+                      title: 'Pagamentos',
+                      subtitle: 'Pague OS e acompanhe cobrancas',
+                      onTap: () => context.push('/client/payments'),
                     ),
                     _Item(
                       icon: Icons.account_balance_wallet_outlined,
@@ -234,6 +280,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             subtitle: 'Avisos de OS, mensagens e promoções',
                             value: _notifEnabled,
                             onChanged: (v) => setState(() => _notifEnabled = v),
+                          ),
+                          const Divider(height: 1, indent: 56),
+                          _NavItem(
+                            icon: Icons.tune_rounded,
+                            title: 'Configuracao plataforma',
+                            onTap: () =>
+                                context.push('/profile/platform-settings'),
                           ),
                           const Divider(height: 1, indent: 56),
                           _NavItem(
@@ -282,6 +335,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         backgroundColor: AppColors.textPrimary,
       ),
     );
+  }
+
+  void _openPublicProfile(String providerId) {
+    final target = '/providers/$providerId';
+    if (GoRouterState.of(context).uri.toString() == target) return;
+    context.push(target);
   }
 }
 

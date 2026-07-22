@@ -449,7 +449,7 @@ class _SearchScreenState extends ConsumerState<SearchPlaceholderScreen> {
                           child: ListView.separated(
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
                             itemCount: providers.length,
-                            separatorBuilder: (_, __) =>
+                            separatorBuilder: (_, _) =>
                                 const SizedBox(height: 10),
                             itemBuilder: (_, i) =>
                                 _ProviderCard(provider: providers[i]),

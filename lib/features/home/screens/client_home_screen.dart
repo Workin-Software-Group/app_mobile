@@ -10,6 +10,7 @@ import '../../discovery/services/search_ia_service.dart';
 import '../../orders/models/order_model.dart';
 import '../../discovery/models/provider_model.dart';
 import '../providers/home_provider.dart';
+import '../services/platform_settings_service.dart';
 import 'map_screen.dart';
 
 class ClientHomeScreen extends ConsumerStatefulWidget {
@@ -30,12 +31,15 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
   int _aiPreviewRequestId = 0;
   List<ProviderModel> _latestProviders = const [];
   List<ProviderModel> _aiProviders = const [];
+  double _radiusKm = 5;
+  PlatformSettings _platformSettings = const PlatformSettings();
 
   @override
   void initState() {
     super.initState();
     _searchCtrl = TextEditingController();
     _searchCtrl.addListener(_onSearchChanged);
+    _loadPlatformSettings();
   }
 
   @override
@@ -61,34 +65,28 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
     final visibleProviders = shouldUseAiProviders
         ? _aiProviders
         : filteredProviders;
+    final providersInRadius = _providersInsideRadius(visibleProviders);
+    final categories = _categoriesFromProviders(visibleProviders);
     final topPad = MediaQuery.of(context).padding.top;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFEDE8DC),
-      body: Stack(
-        children: [
-          // ── MAP BACKGROUND ────────────────────────────────────────
-          Positioned.fill(
-            child: MapScreen(
-              providers: visibleProviders,
-              embedded: true,
-              showFallbackMarkers: false,
-            ),
-          ),
-
-          // ── MAIN CONTENT ──────────────────────────────────────────
-          Column(
-            children: [
-              SizedBox(height: topPad),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        top: false,
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(16, topPad + 10, 16, 0),
                 child: _MapSearchControls(
                   controller: _searchCtrl,
                   onAiSearch: _openAiSearch,
                   onOpenFilters: () => context.push('/search?filters=1'),
                 ),
               ),
-              _AiProviderPreviewCard(
+            ),
+            SliverToBoxAdapter(
+              child: _AiProviderPreviewCard(
                 query: _searchQuery,
                 providers: shouldUseAiProviders
                     ? _aiProviders
@@ -99,46 +97,54 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                   '/providers/${Uri.encodeComponent(provider.id)}',
                 ),
               ),
-              const SizedBox(height: 12),
-
-              // ── Active OS floating banner ────────────────────────
-              homeAsync.when(
-                loading: () => const SizedBox(),
-                error: (_, _) => const SizedBox(),
-                data: (d) => d.activeOrders.isNotEmpty
-                    ? Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
+            ),
+            SliverToBoxAdapter(
+              child: homeAsync.when(
+                loading: () => const SizedBox(height: 12),
+                error: (_, _) => const SizedBox(height: 12),
+                data: (d) => Column(
+                  children: [
+                    if (d.pendingProposals.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                        child: _ProposalsBanner(
+                          count: d.pendingProposals.length,
+                        ),
+                      ),
+                    if (d.activeOrders.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                         child: _ActiveOsBanner(order: d.activeOrders.first),
-                      )
-                    : const SizedBox(),
+                      ),
+                  ],
+                ),
               ),
-
-              const Spacer(),
-
-              // ── Bottom panel ────────────────────────────────────
-            ],
-          ),
-          homeAsync.when(
-            loading: () => const _HomeBottomSheet(
-              providers: [],
-              activeOrders: [],
-              proposals: 0,
-              showDemoProviders: false,
             ),
-            error: (_, _) => const _HomeBottomSheet(
-              providers: [],
-              activeOrders: [],
-              proposals: 0,
-              showDemoProviders: false,
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                child: _RadiusMapBlock(
+                  radiusKm: _radiusKm,
+                  providers: providersInRadius,
+                  totalProviders: visibleProviders.length,
+                  onRadiusChanged: (value) => setState(() => _radiusKm = value),
+                ),
+              ),
             ),
-            data: (d) => _HomeBottomSheet(
-              providers: visibleProviders,
-              activeOrders: d.activeOrders,
-              proposals: d.pendingProposals.length,
-              showDemoProviders: false,
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+                child: _CategorySection(categories: categories),
+              ),
             ),
-          ),
-        ],
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 18, 0, 24),
+                child: _NearbyProvidersSection(providers: providersInRadius),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -148,6 +154,12 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
     if (nextQuery == _searchQuery) return;
     setState(() => _searchQuery = nextQuery);
     _scheduleAiPreview(nextQuery);
+  }
+
+  Future<void> _loadPlatformSettings() async {
+    final settings = await PlatformSettingsService().load();
+    if (!mounted) return;
+    setState(() => _platformSettings = settings);
   }
 
   void _scheduleAiPreview(String query) {
@@ -232,6 +244,70 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
         .toList();
   }
 
+  List<ProviderModel> _providersInsideRadius(List<ProviderModel> providers) {
+    return providers.where((provider) {
+      final distance = provider.distanciaKm;
+      return distance == null || distance <= _radiusKm;
+    }).toList();
+  }
+
+  List<_HomeCategory> _categoriesFromProviders(List<ProviderModel> providers) {
+    final counts = <String, int>{};
+    for (final provider in providers) {
+      for (final category in provider.categorias) {
+        final name = category.trim();
+        if (name.isEmpty) continue;
+        counts[name] = (counts[name] ?? 0) + 1;
+      }
+    }
+
+    final entries = counts.entries.toList()
+      ..sort((a, b) {
+        final countOrder = b.value.compareTo(a.value);
+        if (countOrder != 0) return countOrder;
+        return a.key.compareTo(b.key);
+      });
+
+    return _applyCategorySettings([
+      for (final entry in entries)
+        _HomeCategory(name: entry.key, providersCount: entry.value),
+    ]);
+  }
+
+  List<_HomeCategory> _applyCategorySettings(List<_HomeCategory> categories) {
+    final merged = _mergeWithFallbackCategories(categories);
+    final preferred = _platformSettings.firstCategory?.toLowerCase();
+
+    if (preferred != null && preferred.isNotEmpty) {
+      final preferredIndex = merged.indexWhere(
+        (category) => category.name.toLowerCase() == preferred,
+      );
+      if (preferredIndex > 0) {
+        final selected = merged.removeAt(preferredIndex);
+        merged.insert(0, selected);
+      }
+    }
+
+    return merged.take(_platformSettings.visibleCategories).toList();
+  }
+
+  List<_HomeCategory> _mergeWithFallbackCategories(
+    List<_HomeCategory> categories,
+  ) {
+    final merged = <_HomeCategory>[...categories];
+    final names = categories
+        .map((category) => category.name.toLowerCase())
+        .toSet();
+
+    for (final fallback in PlatformSettingsService.defaultCategories) {
+      if (names.add(fallback.toLowerCase())) {
+        merged.add(_HomeCategory(name: fallback, providersCount: 0));
+      }
+    }
+
+    return merged;
+  }
+
   bool _matchesProvider(ProviderModel provider, String term) {
     final searchable = [
       provider.nome,
@@ -257,6 +333,466 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
 
 // ── Icon button ───────────────────────────────────────────────────────────────
 // ── Active OS banner (floating on map) ────────────────────────────────────────
+
+class _HomeCategory {
+  final String name;
+  final int providersCount;
+
+  const _HomeCategory({required this.name, required this.providersCount});
+}
+
+class _RadiusMapBlock extends StatelessWidget {
+  final double radiusKm;
+  final List<ProviderModel> providers;
+  final int totalProviders;
+  final ValueChanged<double> onRadiusChanged;
+
+  const _RadiusMapBlock({
+    required this.radiusKm,
+    required this.providers,
+    required this.totalProviders,
+    required this.onRadiusChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final count = providers.length;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.radar_rounded,
+                    color: AppColors.primary,
+                    size: 21,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Seu raio de busca',
+                        style: TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        count == 0
+                            ? 'Nenhum prestador dentro de ${radiusKm.round()} km'
+                            : '$count de $totalProviders dentro de ${radiusKm.round()} km',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: count == 0
+                              ? AppColors.textSecondary
+                              : AppColors.success,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton(
+                  onPressed: () => _showExpandedMap(context, count),
+                  tooltip: 'Expandir mapa',
+                  icon: const Icon(
+                    Icons.open_in_full_rounded,
+                    color: AppColors.textPrimary,
+                    size: 20,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: 190,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: MapScreen(
+                    providers: const [],
+                    embedded: true,
+                    showFallbackMarkers: false,
+                    radiusKm: radiusKm,
+                    showRadiusCircle: true,
+                    showProviderMarkers: false,
+                    showUserLocationMarker: true,
+                  ),
+                ),
+                if (count == 0)
+                  Positioned.fill(
+                    child: Container(
+                      color: Colors.white.withValues(alpha: 0.72),
+                      child: const Center(
+                        child: Text(
+                          'Ajuste o raio para encontrar prestadores',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.social_distance_rounded,
+                  size: 18,
+                  color: AppColors.textSecondary,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${radiusKm.round()} km',
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Expanded(
+                  child: Slider(
+                    value: radiusKm,
+                    min: 1,
+                    max: 20,
+                    divisions: 19,
+                    activeColor: AppColors.primary,
+                    inactiveColor: AppColors.primaryLight,
+                    onChanged: onRadiusChanged,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showExpandedMap(BuildContext context, int count) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        final height = MediaQuery.of(context).size.height * 0.76;
+        return SafeArea(
+          child: Container(
+            height: height,
+            margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 8, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Seu raio de busca',
+                              style: TextStyle(
+                                color: AppColors.textPrimary,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              count == 0
+                                  ? '${radiusKm.round()} km configurados'
+                                  : '$count prestador${count == 1 ? '' : 'es'} dentro de ${radiusKm.round()} km',
+                              style: const TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        tooltip: 'Fechar',
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: MapScreen(
+                    providers: const [],
+                    embedded: true,
+                    showFallbackMarkers: false,
+                    radiusKm: radiusKm,
+                    showRadiusCircle: true,
+                    showProviderMarkers: false,
+                    showUserLocationMarker: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _CategorySection extends StatelessWidget {
+  final List<_HomeCategory> categories;
+
+  const _CategorySection({required this.categories});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Categorias',
+                style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => context.push('/search?filters=1'),
+              child: const Text('Ver tudo'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 72,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.zero,
+            itemCount: categories.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (context, index) {
+              final category = categories[index];
+              return _CategoryTile(category: category);
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CategoryTile extends StatelessWidget {
+  final _HomeCategory category;
+
+  const _CategoryTile({required this.category});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => context.push(
+          '/search?categoria=${Uri.encodeQueryComponent(category.name)}',
+        ),
+        child: Ink(
+          width: 172,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: _categoryColor(category.name).withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  _categoryIcon(category.name),
+                  color: _categoryColor(category.name),
+                  size: 17,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      category.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textPrimary,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      category.providersCount == 0
+                          ? 'Buscar'
+                          : '${category.providersCount} ativos',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static IconData _categoryIcon(String name) {
+    final normalized = name.toLowerCase();
+    if (normalized.contains('eletri')) return Icons.electrical_services_rounded;
+    if (normalized.contains('encan') || normalized.contains('hidra')) {
+      return Icons.plumbing_rounded;
+    }
+    if (normalized.contains('limp')) return Icons.cleaning_services_rounded;
+    if (normalized.contains('pint')) return Icons.format_paint_rounded;
+    if (normalized.contains('marcen') || normalized.contains('mont')) {
+      return Icons.chair_rounded;
+    }
+    if (normalized.contains('jardin')) return Icons.grass_rounded;
+    if (normalized.contains('ar-cond') || normalized.contains('ar cond')) {
+      return Icons.ac_unit_rounded;
+    }
+    if (normalized.contains('chave')) return Icons.key_rounded;
+    if (normalized.contains('inform')) return Icons.computer_rounded;
+    if (normalized.contains('dedet')) return Icons.pest_control_rounded;
+    if (normalized.contains('reform') || normalized.contains('obra')) {
+      return Icons.handyman_rounded;
+    }
+    return Icons.home_repair_service_rounded;
+  }
+
+  static Color _categoryColor(String name) {
+    final colors = [
+      AppColors.primary,
+      AppColors.info,
+      AppColors.success,
+      AppColors.warning,
+      const Color(0xFFB33771),
+      const Color(0xFF16A085),
+    ];
+    return colors[name.hashCode.abs() % colors.length];
+  }
+}
+
+class _NearbyProvidersSection extends StatelessWidget {
+  final List<ProviderModel> providers;
+
+  const _NearbyProvidersSection({required this.providers});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(right: 16),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Encontrados no raio',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => context.push('/search'),
+                child: const Text('Ver lista'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 184,
+          child: providers.isEmpty
+              ? const _EmptyProviderList()
+              : ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.only(right: 16),
+                  itemCount: providers.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  itemBuilder: (_, i) => _ProviderCard(provider: providers[i]),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
 class _MapSearchControls extends StatelessWidget {
   final TextEditingController controller;
   final VoidCallback onAiSearch;
@@ -706,222 +1242,6 @@ class _ActiveOsBanner extends StatelessWidget {
   }
 }
 
-// ── Bottom panel ──────────────────────────────────────────────────────────────
-class _HomeBottomSheet extends StatelessWidget {
-  final List<ProviderModel> providers;
-  final List<OrderModel> activeOrders;
-  final int proposals;
-  final bool showDemoProviders;
-
-  const _HomeBottomSheet({
-    required this.providers,
-    required this.activeOrders,
-    required this.proposals,
-    this.showDemoProviders = true,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return DraggableScrollableSheet(
-      initialChildSize: 0.18,
-      minChildSize: 0.18,
-      maxChildSize: 0.72,
-      snap: true,
-      snapSizes: const [0.18, 0.34, 0.72],
-      builder: (context, scrollController) {
-        return _BottomPanel(
-          providers: providers,
-          activeOrders: activeOrders,
-          proposals: proposals,
-          scrollController: scrollController,
-          showDemoProviders: showDemoProviders,
-        );
-      },
-    );
-  }
-}
-
-class _BottomPanel extends StatelessWidget {
-  final List<ProviderModel> providers;
-  final List<OrderModel> activeOrders;
-  final int proposals;
-  final ScrollController scrollController;
-  final bool showDemoProviders;
-
-  const _BottomPanel({
-    required this.providers,
-    required this.activeOrders,
-    required this.proposals,
-    required this.scrollController,
-    required this.showDemoProviders,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 20,
-            offset: Offset(0, -4),
-          ),
-        ],
-      ),
-      child: SingleChildScrollView(
-        controller: scrollController,
-        physics: const ClampingScrollPhysics(),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Handle
-            Center(
-              child: Container(
-                margin: const EdgeInsets.only(top: 10, bottom: 14),
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade200,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-
-            // Proposals banner
-            if (proposals > 0) _ProposalsBanner(count: proposals),
-
-            // Nearby header
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Perto de você agora',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Row(
-                          children: [
-                            Container(
-                              width: 7,
-                              height: 7,
-                              decoration: const BoxDecoration(
-                                color: AppColors.success,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              '${providers.isNotEmpty || !showDemoProviders ? providers.length : 12} prestadores ativos - raio 3 km',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.success,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => context.push('/search'),
-                    child: const Text(
-                      'Ver tudo →',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Provider cards
-            SizedBox(
-              height: 168,
-              child: providers.isEmpty
-                  ? showDemoProviders
-                        ? _DemoProviderList()
-                        : const _EmptyProviderList()
-                  : ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                      itemCount: providers.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 12),
-                      itemBuilder: (_, i) =>
-                          _ProviderCard(provider: providers[i]),
-                    ),
-            ),
-
-            const SizedBox(height: 10),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Demo provider list (when API returns empty) ────────────────────────────────
-class _DemoProviderList extends StatelessWidget {
-  static const _demos = [
-    _DemoProvider(
-      initials: 'CM',
-      color: Color(0xFF8A05BE),
-      name: 'Carlos Mendes',
-      profession: 'Eletricista',
-      rating: 4.9,
-      reviews: 128,
-      distance: '1.2 km',
-      price: 'R\$ 89',
-    ),
-    _DemoProvider(
-      initials: 'ML',
-      color: Color(0xFF1ABC9C),
-      name: 'Mariana Lima',
-      profession: 'Encanadora',
-      rating: 5.0,
-      reviews: 64,
-      distance: '0.8 km',
-      price: 'R\$ 120',
-    ),
-    _DemoProvider(
-      initials: 'RS',
-      color: Color(0xFF3498DB),
-      name: 'Rafael Silva',
-      profession: 'Reformas',
-      rating: 4.7,
-      reviews: 91,
-      distance: '2.3 km',
-      price: 'R\$ 150',
-    ),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView.separated(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      itemCount: _demos.length,
-      separatorBuilder: (_, _) => const SizedBox(width: 12),
-      itemBuilder: (_, i) => _DemoProviderCard(demo: _demos[i]),
-    );
-  }
-}
-
 class _EmptyProviderList extends StatelessWidget {
   const _EmptyProviderList();
 
@@ -938,174 +1258,6 @@ class _EmptyProviderList extends StatelessWidget {
             color: AppColors.textSecondary,
             fontWeight: FontWeight.w600,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DemoProvider {
-  final String initials, color_, name, profession, distance, price;
-  final Color color;
-  final double rating;
-  final int reviews;
-  const _DemoProvider({
-    required this.initials,
-    required this.color,
-    required this.name,
-    required this.profession,
-    required this.rating,
-    required this.reviews,
-    required this.distance,
-    required this.price,
-  }) : color_ = '';
-}
-
-class _DemoProviderCard extends StatelessWidget {
-  final _DemoProvider demo;
-  const _DemoProviderCard({required this.demo});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => context.push('/search'),
-      child: Container(
-        width: 170,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFEEEEEE)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Avatar + name + profession
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 22,
-                  backgroundColor: demo.color,
-                  child: Text(
-                    demo.initials,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        demo.name.split(' ').first,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      Text(
-                        demo.profession,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            // Rating + distance
-            Row(
-              children: [
-                const Icon(
-                  Icons.star_rounded,
-                  size: 13,
-                  color: AppColors.warning,
-                ),
-                const SizedBox(width: 2),
-                Text(
-                  '${demo.rating.toStringAsFixed(1)} ',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  '(${demo.reviews})',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textTertiary,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  demo.distance,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-            const Spacer(),
-            // Price + arrow
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'A PARTIR DE',
-                      style: TextStyle(
-                        fontSize: 9,
-                        color: AppColors.textTertiary,
-                        letterSpacing: 0.3,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      demo.price,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-                const Spacer(),
-                Container(
-                  width: 32,
-                  height: 32,
-                  decoration: const BoxDecoration(
-                    color: AppColors.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 16,
-                    color: Colors.white,
-                  ),
-                ),
-              ],
-            ),
-          ],
         ),
       ),
     );

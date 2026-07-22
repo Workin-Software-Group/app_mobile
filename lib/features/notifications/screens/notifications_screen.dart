@@ -167,6 +167,7 @@ class _NotifTile extends StatelessWidget {
             await ApiClient.dio.patch('/notifications/${notif.id}/read');
             ref.invalidate(notificationsProvider);
           }
+          if (!context.mounted) return;
           // Deep link
           _deepLink(context, notif);
         },

@@ -58,10 +58,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
-    final ok = await ref.read(authProvider.notifier).login(
-      email: _emailCtrl.text.trim(),
-      senha: _senhaCtrl.text,
-    );
+    final ok = await ref
+        .read(authProvider.notifier)
+        .login(email: _emailCtrl.text.trim(), senha: _senhaCtrl.text);
     if (!mounted) return;
     if (ok) {
       final user = ref.read(authProvider).user!;
@@ -75,7 +74,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } else {
       final error = ref.read(authProvider).error;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error ?? 'Erro ao fazer login'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(error ?? 'Erro ao fazer login'),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }
@@ -98,13 +100,17 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 Row(
                   children: [
                     Container(
-                      width: 36,
-                      height: 36,
+                      width: 56,
+                      height: 56,
                       decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(10),
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(Icons.construction_rounded, color: AppColors.dark, size: 20),
+                      child: Image.asset(
+                        'assets/images/workin_logo.png',
+                        width: 56,
+                        height: 56,
+                      ),
                     ),
                     const SizedBox(width: 8),
                     const Text(
@@ -132,7 +138,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 const SizedBox(height: 8),
                 const Text(
                   'Encontre o profissional certo em segundos.',
-                  style: TextStyle(fontSize: 15, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
                 const SizedBox(height: 36),
                 AppTextField(
@@ -141,7 +150,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   controller: _emailCtrl,
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
-                  prefixIcon: const Icon(Icons.email_outlined, color: AppColors.textTertiary, size: 20),
+                  prefixIcon: const Icon(
+                    Icons.email_outlined,
+                    color: AppColors.textTertiary,
+                    size: 20,
+                  ),
                   validator: (v) {
                     if (v == null || v.isEmpty) return 'Informe o e-mail';
                     if (!v.contains('@')) return 'E-mail inválido';
@@ -155,7 +168,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   controller: _senhaCtrl,
                   obscureText: true,
                   textInputAction: TextInputAction.done,
-                  prefixIcon: const Icon(Icons.lock_outline, color: AppColors.textTertiary, size: 20),
+                  prefixIcon: const Icon(
+                    Icons.lock_outline,
+                    color: AppColors.textTertiary,
+                    size: 20,
+                  ),
                   validator: (v) {
                     if (v == null || v.isEmpty) return 'Informe a senha';
                     return null;
@@ -168,7 +185,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     onPressed: () => context.push('/forgot-password'),
                     child: const Text(
                       'Esqueci minha senha',
-                      style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ),
@@ -186,7 +206,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Text(
                         'OU CONTINUE COM',
-                        style: TextStyle(fontSize: 11, color: AppColors.textTertiary, letterSpacing: 1),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textTertiary,
+                          letterSpacing: 1,
+                        ),
                       ),
                     ),
                     const Expanded(child: Divider()),
@@ -203,12 +227,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text('Não tem conta? ', style: TextStyle(color: AppColors.textSecondary)),
+                      const Text(
+                        'Não tem conta? ',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
                       GestureDetector(
                         onTap: () => context.push('/register'),
                         child: const Text(
                           'Criar conta',
-                          style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
                         ),
                       ),
                     ],
@@ -228,7 +258,11 @@ class _SocialButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onPressed;
 
-  const _SocialButton({required this.label, required this.icon, required this.onPressed});
+  const _SocialButton({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -239,12 +273,18 @@ class _SocialButton extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(vertical: 14),
           side: const BorderSide(color: AppColors.border),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
         icon: Icon(icon, color: AppColors.textSecondary, size: 22),
         label: Text(
           label,
-          style: const TextStyle(fontSize: 14, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+          style: const TextStyle(
+            fontSize: 14,
+            color: AppColors.textSecondary,
+            fontWeight: FontWeight.w500,
+          ),
         ),
       ),
     );

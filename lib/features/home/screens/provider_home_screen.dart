@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../chat/screens/chats_list_screen.dart';
 import '../../orders/models/order_model.dart';
+import '../../requests/models/request_model.dart';
 import '../providers/home_provider.dart';
 
 class ProviderHomeScreen extends ConsumerStatefulWidget {
@@ -17,45 +17,6 @@ class ProviderHomeScreen extends ConsumerStatefulWidget {
 }
 
 class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
-  bool _isOnline = true;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final home = ref.read(providerHomeProvider);
-      home.whenData((d) {
-        if (mounted) setState(() => _isOnline = d.isAtivo);
-      });
-    });
-  }
-
-  Future<void> _toggleOnline() async {
-    if (_isOnline) {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (_) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Text('Ficar offline?', style: TextStyle(fontWeight: FontWeight.w700)),
-          content: const Text('Você deixará de receber novas solicitações.'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.error, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-              child: const Text('Confirmar'),
-            ),
-          ],
-        ),
-      );
-      if (ok != true) return;
-    }
-    try {
-      await ApiClient.dio.put('/providers/me', data: {'is_ativo': !_isOnline});
-      setState(() => _isOnline = !_isOnline);
-    } catch (_) {}
-  }
-
   String get _greeting {
     final h = DateTime.now().hour;
     if (h < 12) return 'BOM DIA ✨';
@@ -157,70 +118,6 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                     ),
                     const SizedBox(height: 16),
 
-                    // ── Online toggle card ──────────────────────────
-                    GestureDetector(
-                      onTap: _toggleOnline,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 300),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                        decoration: BoxDecoration(
-                          color: _isOnline ? AppColors.primary : Colors.white.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Row(
-                          children: [
-                            // Icon circle
-                            Container(
-                              width: 42,
-                              height: 42,
-                              decoration: BoxDecoration(
-                                color: _isOnline ? Colors.white.withValues(alpha: 0.2) : Colors.white.withValues(alpha: 0.06),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                _isOnline ? Icons.wifi_rounded : Icons.wifi_off_rounded,
-                                color: Colors.white,
-                                size: 20,
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            // Text
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _isOnline ? 'VOCÊ ESTÁ ONLINE' : 'VOCÊ ESTÁ OFFLINE',
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
-                                      letterSpacing: 0.3,
-                                    ),
-                                  ),
-                                  Text(
-                                    _isOnline ? 'Recebendo solicitações na sua área' : 'Ative para receber solicitações',
-                                    style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.75)),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            // Switch
-                            Switch(
-                              value: _isOnline,
-                              onChanged: (_) => _toggleOnline(),
-                              activeTrackColor: Colors.white.withValues(alpha: 0.3),
-                              activeThumbColor: Colors.white,
-                              inactiveThumbColor: Colors.white38,
-                              inactiveTrackColor: Colors.white12,
-                              trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
                     // ── Stats row ───────────────────────────────────
                     homeAsync.when(
                       loading: () => const SizedBox(height: 70),
@@ -229,24 +126,24 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                         child: Row(
                           children: [
                             _StatBox(
-                              label: 'GANHOS · SEMANA',
-                              value: 'R\$1.840',
-                              sub: '↑+12% vs anterior',
+                              label: 'SERVIÇOS',
+                              value: '${d.totalServicos}',
+                              sub: d.totalAvaliacoes > 0 ? '${d.totalAvaliacoes} avaliações' : 'sem avaliações',
                               subColor: AppColors.success,
                             ),
                             const SizedBox(width: 8),
                             _StatBox(
                               label: 'NOTA',
-                              value: d.avaliacao > 0 ? d.avaliacao.toStringAsFixed(1) : '4.9',
-                              valueSuffix: ' ★',
-                              sub: '128 reviews',
+                              value: d.avaliacao > 0 ? d.avaliacao.toStringAsFixed(1) : '–',
+                              valueSuffix: d.avaliacao > 0 ? ' ★' : '',
+                              sub: d.totalAvaliacoes > 0 ? '${d.totalAvaliacoes} reviews' : 'sem reviews',
                               subColor: AppColors.warning,
                             ),
                             const SizedBox(width: 8),
                             _StatBox(
                               label: 'ACEITE',
-                              value: '98%',
-                              sub: 'resposta\n·12min',
+                              value: '${(100 - d.taxaCancelamento).clamp(0, 100).toInt()}%',
+                              sub: d.tempoRespostaMinutos > 0 ? 'resposta\n·${d.tempoRespostaMinutos}min' : 'resposta\n·–',
                               subColor: Colors.white38,
                             ),
                           ],
@@ -273,7 +170,14 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                   ),
                   child: Row(
                     children: [
-                      _QuickAction(icon: Icons.description_outlined, label: 'Solicitações', onTap: () => context.go('/provider/requests')),
+                      _QuickAction(
+                        icon: Icons.description_outlined,
+                        label: 'Solicitações',
+                        badge: (homeAsync.valueOrNull?.availableRequests.length ?? 0) > 0
+                            ? '${homeAsync.valueOrNull!.availableRequests.length}'
+                            : null,
+                        onTap: () => context.go('/provider/requests'),
+                      ),
                       _QuickAction(icon: Icons.calendar_today_outlined, label: 'Agenda', onTap: () => context.push('/provider/schedule')),
                       _QuickAction(icon: Icons.account_balance_wallet_outlined, label: 'Carteira', onTap: () => context.push('/wallet')),
                       _QuickAction(icon: Icons.chat_bubble_outline_rounded, label: 'Chats', badge: totalUnread > 0 ? '$totalUnread' : null, onTap: () => context.push('/provider/messages')),
@@ -322,9 +226,9 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                           scrollDirection: Axis.horizontal,
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                           children: reqs.isNotEmpty
-                              ? reqs.map((r) => Padding(
+                              ? reqs.take(6).map((r) => Padding(
                                   padding: const EdgeInsets.only(right: 12),
-                                  child: _RequestCard(request: r as Map<String, dynamic>),
+                                  child: _RequestCard(request: r),
                                 )).toList()
                               : _demoRequests().map((r) => Padding(
                                   padding: const EdgeInsets.only(right: 12),
@@ -417,10 +321,10 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
     return nome.substring(0, nome.length.clamp(0, 2)).toUpperCase();
   }
 
-  List<Map<String, dynamic>> _demoRequests() => [
-    {'id': '1', 'titulo': 'Instalação de chuveiro elétrico', 'cliente_nome': 'Ana Souza', 'bairro': 'Pinheiros', 'distancia': '2.1', 'preco_min': 80, 'preco_max': 150, 'match': 96, 'urgente': true},
-    {'id': '2', 'titulo': 'Troca de tomadas', 'cliente_nome': 'Pedro Alves', 'bairro': 'Vila Madalena', 'distancia': '3.4', 'preco_min': 60, 'preco_max': 100, 'match': 88, 'urgente': false},
-    {'id': '3', 'titulo': 'Reparo em quadro elétrico', 'cliente_nome': 'Maria Lima', 'bairro': 'Perdizes', 'distancia': '1.8', 'preco_min': 120, 'preco_max': 200, 'match': 92, 'urgente': true},
+  List<RequestModel> _demoRequests() => [
+    const RequestModel(id: 'd1', titulo: 'Instalação de chuveiro elétrico', descricao: '', categoriaId: '', enderecoId: '', urgencia: 'ALTA', status: 'ABERTA', clienteId: '', clienteNome: 'Ana Souza', enderecoBairro: 'Pinheiros'),
+    const RequestModel(id: 'd2', titulo: 'Troca de tomadas', descricao: '', categoriaId: '', enderecoId: '', urgencia: 'MEDIA', status: 'ABERTA', clienteId: '', clienteNome: 'Pedro Alves', enderecoBairro: 'Vila Madalena'),
+    const RequestModel(id: 'd3', titulo: 'Reparo em quadro elétrico', descricao: '', categoriaId: '', enderecoId: '', urgencia: 'ALTA', status: 'ABERTA', clienteId: '', clienteNome: 'Maria Lima', enderecoBairro: 'Perdizes'),
   ];
 }
 
@@ -520,111 +424,108 @@ class _QuickAction extends StatelessWidget {
 
 // ── Request card ──────────────────────────────────────────────────────────────
 class _RequestCard extends StatelessWidget {
-  final Map<String, dynamic> request;
+  final RequestModel request;
+
   const _RequestCard({required this.request});
 
   static const _colors = [Color(0xFF4CAF50), Color(0xFF2196F3), Color(0xFFFF9800), Color(0xFF9C27B0), Color(0xFFE91E63)];
 
   @override
   Widget build(BuildContext context) {
-    final isUrgente = request['urgencia'] == 'URGENTE' || request['urgente'] == true;
-    final match = (request['match'] ?? 96) as int;
-    final clienteName = (request['cliente_nome'] ?? request['cliente'] ?? 'Cliente') as String;
+    final isUrgente = request.urgencia == 'ALTA';
+    final clienteName = request.clienteNome ?? 'Cliente';
     final firstName = clienteName.split(' ').first;
     final lastName = clienteName.split(' ').length > 1 ? clienteName.split(' ').last : '';
     final displayName = '$firstName${lastName.isNotEmpty ? ' ${lastName[0]}.' : ''}';
     final initials = '${firstName[0]}${lastName.isNotEmpty ? lastName[0] : ''}'.toUpperCase();
     final colorIdx = clienteName.codeUnits.first % _colors.length;
     final avatarColor = _colors[colorIdx];
+    final bairro = request.enderecoBairro;
+    final categoria = request.categoriaNome;
 
-    return Container(
-      width: 220,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isUrgente ? AppColors.error.withValues(alpha: 0.35) : const Color(0xFFE8E8E6),
-          width: isUrgente ? 1.5 : 1,
+    return GestureDetector(
+      onTap: () => context.push('/provider/requests/${request.id}'),
+      child: Container(
+        width: 220,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: isUrgente ? AppColors.error.withValues(alpha: 0.35) : const Color(0xFFE8E8E6),
+            width: isUrgente ? 1.5 : 1,
+          ),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 8, offset: const Offset(0, 2))],
         ),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 8, offset: const Offset(0, 2))],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // URGENTE badge
-          if (isUrgente) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: AppColors.error, borderRadius: BorderRadius.circular(6)),
-              child: const Text('✦ URGENTE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.3)),
-            ),
-            const SizedBox(height: 8),
-          ],
-          // Avatar + name + match
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 16,
-                backgroundColor: avatarColor,
-                child: Text(initials, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white)),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(displayName, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // URGENTE badge
+            if (isUrgente) ...[
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                decoration: BoxDecoration(color: AppColors.dark, borderRadius: BorderRadius.circular(6)),
-                child: Text('$match% MATCH', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.2)),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: AppColors.error, borderRadius: BorderRadius.circular(6)),
+                child: const Text('✦ URGENTE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.3)),
               ),
+              const SizedBox(height: 8),
             ],
-          ),
-          const SizedBox(height: 10),
-          // Title
-          Text(
-            request['titulo'] ?? 'Serviço solicitado',
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.2, color: Color(0xFF1A1A1A)),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 6),
-          // Location
-          Row(
-            children: [
-              const Icon(Icons.location_on_outlined, size: 12, color: AppColors.textTertiary),
-              const SizedBox(width: 2),
-              Expanded(
-                child: Text(
-                  '${request['bairro'] ?? 'Pinheiros'} · ${request['distancia'] ?? '2.1'} km',
-                  style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+            // Avatar + name
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 16,
+                  backgroundColor: avatarColor,
+                  child: Text(initials, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white)),
                 ),
-              ),
-            ],
-          ),
-          const Spacer(),
-          // Price + button
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                'R\$ ${request['preco_min'] ?? 80}-${request['preco_max'] ?? 150}',
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A)),
-              ),
-              const Spacer(),
-              GestureDetector(
-                onTap: () {},
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(20)),
-                  child: const Text('Propor', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(displayName, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
+                if (categoria != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(color: AppColors.dark, borderRadius: BorderRadius.circular(6)),
+                    child: Text(categoria, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Colors.white), maxLines: 1),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            // Title
+            Text(
+              request.titulo,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.2, color: Color(0xFF1A1A1A)),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 6),
+            // Location
+            if (bairro != null)
+              Row(
+                children: [
+                  const Icon(Icons.location_on_outlined, size: 12, color: AppColors.textTertiary),
+                  const SizedBox(width: 2),
+                  Expanded(
+                    child: Text(
+                      bairro,
+                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ],
+            const Spacer(),
+            // CTA
+            Align(
+              alignment: Alignment.centerRight,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(20)),
+                child: const Text('Ver detalhes', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
