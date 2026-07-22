@@ -25,8 +25,10 @@ final _providerServicesProvider =
       );
       final data = res.data['data'] ?? res.data;
       final list = data is Map ? data['services'] ?? data['data'] ?? [] : data;
-      return (list as List<dynamic>)
-          .map((e) => e as Map<String, dynamic>)
+      if (list is! List) return const [];
+      return list
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
           .toList();
     });
 
