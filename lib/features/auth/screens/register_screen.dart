@@ -1,21 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../providers/auth_provider.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
-  final String? prefilledNome;
-  final String? prefilledEmail;
-  final bool fromGoogle;
+  final String? nomePreenchido;
+  final String? emailPreenchido;
+  final bool cadastroGoogle;
 
   const RegisterScreen({
     super.key,
-    this.prefilledNome,
-    this.prefilledEmail,
-    this.fromGoogle = false,
+    this.nomePreenchido,
+    this.emailPreenchido,
+    this.cadastroGoogle = false,
   });
 
   @override
@@ -23,34 +24,95 @@ class RegisterScreen extends ConsumerStatefulWidget {
 }
 
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _nomeCtrl = TextEditingController();
-  final _emailCtrl = TextEditingController();
-  final _telefoneCtrl = TextEditingController();
-  final _senhaCtrl = TextEditingController();
-  final _confirmaSenhaCtrl = TextEditingController();
+  final _chaveFormulario = GlobalKey<FormState>();
+  final _controladorNome = TextEditingController();
+  final _controladorEmail = TextEditingController();
+  final _controladorTelefone = TextEditingController();
+  final _controladorSenha = TextEditingController();
+  final _controladorConfirmacaoSenha = TextEditingController();
+  final _mascaraTelefone = MaskTextInputFormatter(
+    mask: '(##) #####-####',
+    filter: {'#': RegExp(r'[0-9]')},
+    type: MaskAutoCompletionType.lazy,
+  );
   String _tipoUsuario = 'CLIENTE';
   bool _aceitouTermos = false;
 
   @override
   void initState() {
     super.initState();
-    if (widget.prefilledNome != null) _nomeCtrl.text = widget.prefilledNome!;
-    if (widget.prefilledEmail != null) _emailCtrl.text = widget.prefilledEmail!;
+    if (widget.nomePreenchido != null) {
+      _controladorNome.text = widget.nomePreenchido!;
+    }
+    if (widget.emailPreenchido != null) {
+      _controladorEmail.text = widget.emailPreenchido!;
+    }
   }
 
   @override
   void dispose() {
-    _nomeCtrl.dispose();
-    _emailCtrl.dispose();
-    _telefoneCtrl.dispose();
-    _senhaCtrl.dispose();
-    _confirmaSenhaCtrl.dispose();
+    _controladorNome.dispose();
+    _controladorEmail.dispose();
+    _controladorTelefone.dispose();
+    _controladorSenha.dispose();
+    _controladorConfirmacaoSenha.dispose();
     super.dispose();
   }
 
+  String? _validarNome(String? valor) {
+    final nome = valor?.trim() ?? '';
+    if (nome.isEmpty) return 'Informe seu nome completo';
+    if (nome.length < 3) return 'O nome deve ter pelo menos 3 caracteres';
+    if (!RegExp(r"^[A-Za-zÀ-ÖØ-öø-ÿ' -]+$").hasMatch(nome)) {
+      return 'O nome contém caracteres inválidos';
+    }
+    return null;
+  }
+
+  String? _validarEmail(String? valor) {
+    final email = valor?.trim() ?? '';
+    if (email.isEmpty) return 'Informe o e-mail';
+    final formatoEmail = RegExp(
+      r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$",
+    );
+    if (email.length > 254 || !formatoEmail.hasMatch(email)) {
+      return 'Informe um e-mail válido';
+    }
+    return null;
+  }
+
+  String? _validarTelefone(String? valor) {
+    final digitos = (valor ?? '').replaceAll(RegExp(r'\D'), '');
+    if (digitos.isEmpty) return 'Informe seu celular';
+    if (digitos.length != 11) return 'Informe DDD e celular com 11 dígitos';
+    if (digitos[2] != '9') return 'Informe um número de celular válido';
+    if (RegExp(r'^(\d)\1+$').hasMatch(digitos)) {
+      return 'Informe um número de celular válido';
+    }
+    return null;
+  }
+
+  String? _validarSenha(String? valor) {
+    final senha = valor ?? '';
+    if (senha.length < 8) return 'Use pelo menos 8 caracteres';
+    if (!RegExp(r'[A-Z]').hasMatch(senha)) {
+      return 'Inclua pelo menos uma letra maiúscula';
+    }
+    if (!RegExp(r'[a-z]').hasMatch(senha)) {
+      return 'Inclua pelo menos uma letra minúscula';
+    }
+    if (!RegExp(r'[0-9]').hasMatch(senha)) {
+      return 'Inclua pelo menos um número';
+    }
+    if (!RegExp(r'[!@#$%^&*(),.?":{}|<>\-_=+\[\]\\/;]').hasMatch(senha)) {
+      return 'Inclua pelo menos um caractere especial';
+    }
+    if (senha.contains(RegExp(r'\s'))) return 'A senha não pode conter espaços';
+    return null;
+  }
+
   Future<void> _register() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_chaveFormulario.currentState!.validate()) return;
     if (!_aceitouTermos) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Aceite os termos de uso para continuar')),
@@ -58,34 +120,44 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       return;
     }
 
-    final telefone = _telefoneCtrl.text.trim().isEmpty ? null : _telefoneCtrl.text.trim();
-    bool ok;
+    final telefone = _mascaraTelefone.getUnmaskedText();
+    final telefoneParaEnvio = telefone.isEmpty ? null : telefone;
+    bool cadastroRealizado;
 
-    if (widget.fromGoogle) {
-      final googleIdToken = ref.read(authProvider).pendingGoogleUser?.googleIdToken;
+    if (widget.cadastroGoogle) {
+      final googleIdToken = ref
+          .read(authProvider)
+          .pendingGoogleUser
+          ?.googleIdToken;
       if (googleIdToken == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Sessão do Google expirada. Tente novamente.')),
+          const SnackBar(
+            content: Text('Sessão do Google expirada. Tente novamente.'),
+          ),
         );
         return;
       }
-      ok = await ref.read(authProvider.notifier).registerWithGoogle(
-        googleIdToken: googleIdToken,
-        tipoUsuario: _tipoUsuario,
-        telefone: telefone,
-      );
+      cadastroRealizado = await ref
+          .read(authProvider.notifier)
+          .registerWithGoogle(
+            googleIdToken: googleIdToken,
+            tipoUsuario: _tipoUsuario,
+            telefone: telefoneParaEnvio,
+          );
     } else {
-      ok = await ref.read(authProvider.notifier).register(
-        nome: _nomeCtrl.text.trim(),
-        email: _emailCtrl.text.trim(),
-        senha: _senhaCtrl.text,
-        tipoUsuario: _tipoUsuario,
-        telefone: telefone,
-      );
+      cadastroRealizado = await ref
+          .read(authProvider.notifier)
+          .register(
+            nome: _controladorNome.text.trim(),
+            email: _controladorEmail.text.trim().toLowerCase(),
+            senha: _controladorSenha.text,
+            tipoUsuario: _tipoUsuario,
+            telefone: telefoneParaEnvio,
+          );
     }
 
     if (!mounted) return;
-    if (ok) {
+    if (cadastroRealizado) {
       ref.read(authProvider.notifier).clearPendingGoogleUser();
       final user = ref.read(authProvider).user!;
       if (user.isAmbos) {
@@ -96,9 +168,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         context.go('/client');
       }
     } else {
-      final error = ref.read(authProvider).error;
+      final erro = ref.read(authProvider).error;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error ?? 'Erro ao criar conta'), backgroundColor: AppColors.error),
+        SnackBar(
+          content: Text(erro ?? 'Erro ao criar conta'),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }
@@ -115,85 +190,118 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Form(
-          key: _formKey,
+          key: _chaveFormulario,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const Text(
+                'COMO VOCÊ QUER USAR O WORKIN?',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(height: 12),
+              _SeletorTipoConta(
+                valor: _tipoUsuario,
+                aoAlterar: (valor) => setState(() => _tipoUsuario = valor),
+              ),
+              const SizedBox(height: 28),
+              Text(
+                _tipoUsuario == 'PRESTADOR'
+                    ? 'DADOS INICIAIS DO PRESTADOR'
+                    : 'DADOS DA CONTA',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _tipoUsuario == 'PRESTADOR'
+                    ? 'Depois de criar a conta, você informará sua localização, área de atendimento e serviços oferecidos.'
+                    : 'Preencha seus dados para começar a contratar serviços.',
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 20),
               AppTextField(
                 label: 'NOME COMPLETO',
                 hint: 'Seu nome',
-                controller: _nomeCtrl,
+                controller: _controladorNome,
                 textInputAction: TextInputAction.next,
-                validator: (v) => (v == null || v.trim().isEmpty) ? 'Informe seu nome' : null,
+                validator: _validarNome,
               ),
               const SizedBox(height: 16),
               AppTextField(
                 label: 'E-MAIL',
                 hint: 'seu@email.com',
-                controller: _emailCtrl,
+                controller: _controladorEmail,
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
-                readOnly: widget.fromGoogle,
-                suffixIcon: widget.fromGoogle
-                    ? const Icon(Icons.verified_rounded, color: Colors.green, size: 18)
+                readOnly: widget.cadastroGoogle,
+                suffixIcon: widget.cadastroGoogle
+                    ? const Icon(
+                        Icons.verified_rounded,
+                        color: Colors.green,
+                        size: 18,
+                      )
                     : null,
-                validator: (v) {
-                  if (v == null || v.isEmpty) return 'Informe o e-mail';
-                  if (!v.contains('@')) return 'E-mail inválido';
-                  return null;
-                },
+                validator: _validarEmail,
               ),
               const SizedBox(height: 16),
               AppTextField(
                 label: 'TELEFONE',
                 hint: '(11) 99999-9999',
-                controller: _telefoneCtrl,
+                controller: _controladorTelefone,
                 keyboardType: TextInputType.phone,
                 textInputAction: TextInputAction.next,
+                inputFormatters: [_mascaraTelefone],
+                validator: _validarTelefone,
               ),
-              if (!widget.fromGoogle) ...[
+              if (!widget.cadastroGoogle) ...[
                 const SizedBox(height: 16),
                 AppTextField(
                   label: 'SENHA',
                   hint: 'Mínimo 8 caracteres',
-                  controller: _senhaCtrl,
+                  controller: _controladorSenha,
                   obscureText: true,
                   textInputAction: TextInputAction.next,
-                  validator: (v) {
-                    if (v == null || v.length < 8) return 'Mínimo 8 caracteres';
-                    return null;
-                  },
+                  validator: _validarSenha,
                 ),
                 const SizedBox(height: 16),
                 AppTextField(
                   label: 'CONFIRMAR SENHA',
                   hint: '••••••••',
-                  controller: _confirmaSenhaCtrl,
+                  controller: _controladorConfirmacaoSenha,
                   obscureText: true,
                   textInputAction: TextInputAction.done,
                   validator: (v) {
-                    if (v != _senhaCtrl.text) return 'As senhas não coincidem';
+                    if (v == null || v.isEmpty) {
+                      return 'Confirme sua senha';
+                    }
+                    if (v != _controladorSenha.text) {
+                      return 'As senhas não coincidem';
+                    }
                     return null;
                   },
                 ),
               ],
-              const SizedBox(height: 24),
-              const Text(
-                'COMO VOCÊ QUER USAR O WORKIN?',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary, letterSpacing: 0.5),
-              ),
-              const SizedBox(height: 12),
-              _RoleSelector(
-                value: _tipoUsuario,
-                onChanged: (v) => setState(() => _tipoUsuario = v),
-              ),
               const SizedBox(height: 24),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Checkbox(
                     value: _aceitouTermos,
-                    onChanged: (v) => setState(() => _aceitouTermos = v ?? false),
+                    onChanged: (v) =>
+                        setState(() => _aceitouTermos = v ?? false),
                     activeColor: AppColors.primary,
                   ),
                   Expanded(
@@ -201,17 +309,28 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       padding: const EdgeInsets.only(top: 10),
                       child: RichText(
                         text: const TextSpan(
-                          style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppColors.textSecondary,
+                          ),
                           children: [
                             TextSpan(text: 'Aceito os '),
                             TextSpan(
                               text: 'Termos de Uso',
-                              style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600, decoration: TextDecoration.underline),
+                              style: TextStyle(
+                                color: AppColors.textPrimary,
+                                fontWeight: FontWeight.w600,
+                                decoration: TextDecoration.underline,
+                              ),
                             ),
                             TextSpan(text: ' e a '),
                             TextSpan(
                               text: 'Política de Privacidade',
-                              style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600, decoration: TextDecoration.underline),
+                              style: TextStyle(
+                                color: AppColors.textPrimary,
+                                fontWeight: FontWeight.w600,
+                                decoration: TextDecoration.underline,
+                              ),
                             ),
                           ],
                         ),
@@ -221,16 +340,29 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ],
               ),
               const SizedBox(height: 24),
-              AppButton(label: 'Criar conta →', onPressed: _register, isLoading: isLoading),
+              AppButton(
+                label: 'Criar conta →',
+                onPressed: _register,
+                isLoading: isLoading,
+              ),
               const SizedBox(height: 24),
               Center(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text('Já tem conta? ', style: TextStyle(color: AppColors.textSecondary)),
+                    const Text(
+                      'Já tem conta? ',
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
                     GestureDetector(
                       onTap: () => context.pop(),
-                      child: const Text('Entrar', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                      child: const Text(
+                        'Entrar',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -244,69 +376,71 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 }
 
-class _RoleSelector extends StatelessWidget {
-  final String value;
-  final void Function(String) onChanged;
+class _SeletorTipoConta extends StatelessWidget {
+  final String valor;
+  final void Function(String) aoAlterar;
 
-  const _RoleSelector({required this.value, required this.onChanged});
+  const _SeletorTipoConta({required this.valor, required this.aoAlterar});
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        _RoleCard(
+        _CartaoTipoConta(
           title: 'Quero contratar serviços',
-          subtitle: 'Encontre profissionais perto de você, peça orçamentos e contrate em poucos toques.',
+          subtitle:
+              'Encontre profissionais perto de você, peça orçamentos e contrate em poucos toques.',
           icon: Icons.search_rounded,
-          value: 'CLIENTE',
-          groupValue: value,
-          onTap: () => onChanged('CLIENTE'),
+          valor: 'CLIENTE',
+          valorSelecionado: valor,
+          aoTocar: () => aoAlterar('CLIENTE'),
         ),
         const SizedBox(height: 10),
-        _RoleCard(
+        _CartaoTipoConta(
           title: 'Quero oferecer serviços',
-          subtitle: 'Crie seu perfil profissional, receba pedidos na sua área e ganhe avaliações.',
+          subtitle:
+              'Crie seu perfil profissional, receba pedidos na sua área e ganhe avaliações.',
           icon: Icons.handyman_rounded,
-          value: 'PRESTADOR',
-          groupValue: value,
-          onTap: () => onChanged('PRESTADOR'),
+          valor: 'PRESTADOR',
+          valorSelecionado: valor,
+          aoTocar: () => aoAlterar('PRESTADOR'),
         ),
       ],
     );
   }
 }
 
-class _RoleCard extends StatelessWidget {
+class _CartaoTipoConta extends StatelessWidget {
   final String title;
   final String subtitle;
   final IconData icon;
-  final String value;
-  final String groupValue;
-  final VoidCallback onTap;
+  final String valor;
+  final String valorSelecionado;
+  final VoidCallback aoTocar;
 
-  const _RoleCard({
+  const _CartaoTipoConta({
     required this.title,
     required this.subtitle,
     required this.icon,
-    required this.value,
-    required this.groupValue,
-    required this.onTap,
+    required this.valor,
+    required this.valorSelecionado,
+    required this.aoTocar,
   });
 
   @override
   Widget build(BuildContext context) {
-    final selected = value == groupValue;
+    final selecionado = valor == valorSelecionado;
     return GestureDetector(
-      onTap: onTap,
+      onTap: aoTocar,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: selected ? AppColors.dark : AppColors.surface,
+          color: selecionado ? AppColors.dark : AppColors.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: selected ? AppColors.dark : AppColors.border,
-            width: selected ? 2 : 1,
+            color: selecionado ? AppColors.dark : AppColors.border,
+            width: selecionado ? 2 : 1,
           ),
         ),
         child: Row(
@@ -315,10 +449,16 @@ class _RoleCard extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: selected ? AppColors.primary : AppColors.surfaceVariant,
+                color: selecionado
+                    ? AppColors.primary
+                    : AppColors.surfaceVariant,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(icon, color: selected ? AppColors.dark : AppColors.textSecondary, size: 22),
+              child: Icon(
+                icon,
+                color: selecionado ? AppColors.dark : AppColors.textSecondary,
+                size: 22,
+              ),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -330,7 +470,7 @@ class _RoleCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      color: selected ? Colors.white : AppColors.textPrimary,
+                      color: selecionado ? Colors.white : AppColors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -338,7 +478,9 @@ class _RoleCard extends StatelessWidget {
                     subtitle,
                     style: TextStyle(
                       fontSize: 12,
-                      color: selected ? Colors.white70 : AppColors.textSecondary,
+                      color: selecionado
+                          ? Colors.white70
+                          : AppColors.textSecondary,
                     ),
                   ),
                 ],
