@@ -51,13 +51,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/register',
         builder: (_, state) => RegisterScreen(
-          prefilledNome: state.uri.queryParameters['nome'] != null
+          nomePreenchido: state.uri.queryParameters['nome'] != null
               ? Uri.decodeComponent(state.uri.queryParameters['nome']!)
               : null,
-          prefilledEmail: state.uri.queryParameters['email'] != null
+          emailPreenchido: state.uri.queryParameters['email'] != null
               ? Uri.decodeComponent(state.uri.queryParameters['email']!)
               : null,
-          fromGoogle: state.uri.queryParameters['from_google'] == '1',
+          cadastroGoogle: state.uri.queryParameters['from_google'] == '1',
         ),
       ),
       GoRoute(
