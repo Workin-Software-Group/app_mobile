@@ -39,7 +39,11 @@ class EmptyState extends StatelessWidget {
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A)),
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF1A1A1A),
+            ),
           ),
           const SizedBox(height: 10),
 
@@ -47,31 +51,24 @@ class EmptyState extends StatelessWidget {
           Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 14, color: AppColors.textSecondary, height: 1.6),
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
+              height: 1.6,
+            ),
           ),
 
           // Button
           if (buttonLabel != null) ...[
             const SizedBox(height: 28),
-            GestureDetector(
-              onTap: onButton,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 15),
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(28),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(Icons.search_rounded, size: 18, color: Colors.white),
-                    const SizedBox(width: 8),
-                    Text(
-                      buttonLabel!,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white),
-                    ),
-                  ],
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: onButton,
+                icon: const Icon(Icons.search_rounded, size: 18),
+                label: Text(buttonLabel!),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
                 ),
               ),
             ),
@@ -80,8 +77,8 @@ class EmptyState extends StatelessWidget {
           // Link
           if (linkLabel != null) ...[
             const SizedBox(height: 14),
-            GestureDetector(
-              onTap: onLink,
+            TextButton(
+              onPressed: onLink,
               child: Text(
                 'ou $linkLabel',
                 style: const TextStyle(
@@ -162,9 +159,19 @@ class _EmptyIllustration extends StatelessWidget {
                 color: Colors.white,
                 shape: BoxShape.circle,
                 border: Border.all(color: const Color(0xFFEEEEEE), width: 1.5),
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 8, offset: const Offset(0, 2))],
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
-              child: const Icon(Icons.search_rounded, size: 22, color: Color(0xFF555555)),
+              child: const Icon(
+                Icons.search_rounded,
+                size: 22,
+                color: Color(0xFF555555),
+              ),
             ),
           ),
 
@@ -175,7 +182,10 @@ class _EmptyIllustration extends StatelessWidget {
             child: Container(
               width: 10,
               height: 10,
-              decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+              decoration: const BoxDecoration(
+                color: AppColors.primary,
+                shape: BoxShape.circle,
+              ),
             ),
           ),
           Positioned(
@@ -184,7 +194,10 @@ class _EmptyIllustration extends StatelessWidget {
             child: Container(
               width: 6,
               height: 6,
-              decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.4), shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.4),
+                shape: BoxShape.circle,
+              ),
             ),
           ),
           Positioned(
@@ -193,7 +206,10 @@ class _EmptyIllustration extends StatelessWidget {
             child: Container(
               width: 6,
               height: 6,
-              decoration: BoxDecoration(color: AppColors.primary.withValues(alpha: 0.5), shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.5),
+                shape: BoxShape.circle,
+              ),
             ),
           ),
           Positioned(
@@ -202,7 +218,10 @@ class _EmptyIllustration extends StatelessWidget {
             child: Container(
               width: 5,
               height: 5,
-              decoration: BoxDecoration(color: const Color(0xFF1A1A1A).withValues(alpha: 0.15), shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1A1A1A).withValues(alpha: 0.15),
+                shape: BoxShape.circle,
+              ),
             ),
           ),
         ],

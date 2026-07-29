@@ -7,50 +7,24 @@ class ClientShell extends StatelessWidget {
   const ClientShell({super.key, required this.child});
 
   @override
-  Widget build(BuildContext context) {
-    final location = GoRouterState.of(context).uri.path;
-    final index = _indexForPath(location);
-    return Scaffold(
-      body: child,
-      bottomNavigationBar: _FloatingNav(
-        index: index,
-        isProvider: false,
-        onTap: (i) => _navigate(context, i),
-      ),
-    );
-  }
-
-  int _indexForPath(String path) {
-    if (path.startsWith('/client/requests')) {
-      return 1;
-    }
-    if (path.startsWith('/client/orders') ||
-        path.startsWith('/client/proposals')) {
-      return 2;
-    }
-    if (path.startsWith('/messages') || path.startsWith('/chat')) return 3;
-    if (path.startsWith('/profile') ||
-        path.startsWith('/client/payments') ||
-        path.startsWith('/client/cards')) {
-      return 4;
-    }
-    return 0;
-  }
-
-  void _navigate(BuildContext context, int index) {
-    switch (index) {
-      case 0:
-        context.go('/client');
-      case 1:
-        context.go('/client/requests');
-      case 2:
-        context.go('/client/orders');
-      case 3:
-        context.go('/messages');
-      case 4:
-        context.go('/profile');
-    }
-  }
+  Widget build(BuildContext context) => _AppShell(
+    isProvider: false,
+    destinations: const [
+      '/client',
+      '/client/requests',
+      '/client/orders',
+      '/messages',
+      '/profile',
+    ],
+    pathGroups: const [
+      ['/client'],
+      ['/client/requests'],
+      ['/client/orders', '/client/proposals'],
+      ['/messages', '/chat'],
+      ['/profile', '/client/payments', '/client/cards'],
+    ],
+    child: child,
+  );
 }
 
 class ProviderShell extends StatelessWidget {
@@ -58,41 +32,65 @@ class ProviderShell extends StatelessWidget {
   const ProviderShell({super.key, required this.child});
 
   @override
+  Widget build(BuildContext context) => _AppShell(
+    isProvider: true,
+    destinations: const [
+      '/provider',
+      '/provider/requests',
+      '/provider/orders',
+      '/provider/messages',
+      '/provider/profile',
+    ],
+    pathGroups: const [
+      ['/provider'],
+      ['/provider/requests'],
+      ['/provider/orders'],
+      ['/provider/messages', '/chat'],
+      ['/provider/profile'],
+    ],
+    child: child,
+  );
+}
+
+class _AppShell extends StatelessWidget {
+  final Widget child;
+  final bool isProvider;
+  final List<String> destinations;
+  final List<List<String>> pathGroups;
+
+  const _AppShell({
+    required this.child,
+    required this.isProvider,
+    required this.destinations,
+    required this.pathGroups,
+  });
+
+  @override
   Widget build(BuildContext context) {
     final location = GoRouterState.of(context).uri.path;
-    final index = _indexForPath(location);
+    final index = _indiceParaCaminho(location);
     return Scaffold(
       body: child,
       bottomNavigationBar: _FloatingNav(
         index: index,
-        isProvider: true,
-        onTap: (i) => _navigate(context, i),
+        isProvider: isProvider,
+        onTap: (i) => _navegar(context, i),
       ),
     );
   }
 
-  int _indexForPath(String path) {
-    if (path.startsWith('/provider/requests')) return 1;
-    if (path.startsWith('/provider/orders')) return 2;
-    if (path.startsWith('/provider/messages') || path.startsWith('/chat')) {
-      return 3;
+  int _indiceParaCaminho(String path) {
+    for (var index = 1; index < pathGroups.length; index++) {
+      if (pathGroups[index].any(path.startsWith)) {
+        return index;
+      }
     }
-    if (path.startsWith('/provider/profile')) return 4;
     return 0;
   }
 
-  void _navigate(BuildContext context, int index) {
-    switch (index) {
-      case 0:
-        context.go('/provider');
-      case 1:
-        context.go('/provider/requests');
-      case 2:
-        context.go('/provider/orders');
-      case 3:
-        context.go('/provider/messages');
-      case 4:
-        context.go('/provider/profile');
+  void _navegar(BuildContext context, int index) {
+    if (index >= 0 && index < destinations.length) {
+      context.go(destinations[index]);
     }
   }
 }

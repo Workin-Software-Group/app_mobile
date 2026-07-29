@@ -17,21 +17,35 @@ class StarRating extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final totalEstrelas = maxStars.clamp(0, 10);
+    final nota = rating.clamp(0, totalEstrelas.toDouble());
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        ...List.generate(maxStars, (i) {
-          if (i < rating.floor()) {
-            return Icon(Icons.star_rounded, size: size, color: AppColors.primary);
-          } else if (i < rating) {
-            return Icon(Icons.star_half_rounded, size: size, color: AppColors.primary);
+        ...List.generate(totalEstrelas, (i) {
+          if (i < nota.floor()) {
+            return Icon(
+              Icons.star_rounded,
+              size: size,
+              color: AppColors.primary,
+            );
+          } else if (nota - i >= 0.25) {
+            return Icon(
+              Icons.star_half_rounded,
+              size: size,
+              color: AppColors.primary,
+            );
           }
-          return Icon(Icons.star_outline_rounded, size: size, color: AppColors.border);
+          return Icon(
+            Icons.star_outline_rounded,
+            size: size,
+            color: AppColors.border,
+          );
         }),
         if (showValue) ...[
           const SizedBox(width: 4),
           Text(
-            rating.toStringAsFixed(1),
+            nota.toStringAsFixed(1),
             style: TextStyle(
               fontSize: size * 0.8,
               fontWeight: FontWeight.w600,
@@ -40,52 +54,6 @@ class StarRating extends StatelessWidget {
           ),
         ],
       ],
-    );
-  }
-}
-
-class InteractiveStarRating extends StatefulWidget {
-  final int initialRating;
-  final void Function(int) onRatingChanged;
-  final double size;
-
-  const InteractiveStarRating({
-    super.key,
-    this.initialRating = 0,
-    required this.onRatingChanged,
-    this.size = 40,
-  });
-
-  @override
-  State<InteractiveStarRating> createState() => _InteractiveStarRatingState();
-}
-
-class _InteractiveStarRatingState extends State<InteractiveStarRating> {
-  late int _rating;
-
-  @override
-  void initState() {
-    super.initState();
-    _rating = widget.initialRating;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: List.generate(5, (i) {
-        return GestureDetector(
-          onTap: () {
-            setState(() => _rating = i + 1);
-            widget.onRatingChanged(i + 1);
-          },
-          child: Icon(
-            i < _rating ? Icons.star_rounded : Icons.star_outline_rounded,
-            size: widget.size,
-            color: i < _rating ? AppColors.primary : AppColors.border,
-          ),
-        );
-      }),
     );
   }
 }

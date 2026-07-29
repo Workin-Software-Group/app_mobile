@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../constants/app_colors.dart';
 
 // ── Error state ───────────────────────────────────────────────────────────────
@@ -14,7 +13,8 @@ class ErrorState extends StatefulWidget {
   const ErrorState({
     super.key,
     this.title = 'Algo deu errado.',
-    this.subtitle = 'Não conseguimos carregar os dados agora. Verifique sua conexão e tente novamente.',
+    this.subtitle =
+        'Não conseguimos carregar os dados agora. Verifique sua conexão e tente novamente.',
     this.errorCode,
     this.retryLabel = 'Tentar novamente',
     required this.onRetry,
@@ -25,7 +25,8 @@ class ErrorState extends StatefulWidget {
   State<ErrorState> createState() => _ErrorStateState();
 }
 
-class _ErrorStateState extends State<ErrorState> with SingleTickerProviderStateMixin {
+class _ErrorStateState extends State<ErrorState>
+    with SingleTickerProviderStateMixin {
   late AnimationController _ctrl;
   late Animation<double> _shake;
   late Animation<double> _fade;
@@ -33,7 +34,10 @@ class _ErrorStateState extends State<ErrorState> with SingleTickerProviderStateM
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 700),
+    );
     _shake = TweenSequence([
       TweenSequenceItem(tween: Tween(begin: 0.0, end: -10.0), weight: 1),
       TweenSequenceItem(tween: Tween(begin: -10.0, end: 10.0), weight: 2),
@@ -75,7 +79,11 @@ class _ErrorStateState extends State<ErrorState> with SingleTickerProviderStateM
             Text(
               widget.title,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Color(0xFF1A1A1A)),
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF1A1A1A),
+              ),
             ),
             const SizedBox(height: 10),
 
@@ -83,14 +91,21 @@ class _ErrorStateState extends State<ErrorState> with SingleTickerProviderStateM
             Text(
               widget.subtitle,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14, color: AppColors.textSecondary, height: 1.6),
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppColors.textSecondary,
+                height: 1.6,
+              ),
             ),
 
             // Error code badge
             if (widget.errorCode != null) ...[
               const SizedBox(height: 16),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF5F5F5),
                   borderRadius: BorderRadius.circular(8),
@@ -101,12 +116,29 @@ class _ErrorStateState extends State<ErrorState> with SingleTickerProviderStateM
                   children: [
                     const Text(
                       'ERR',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.error, fontFamily: 'monospace', letterSpacing: 0.5),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.error,
+                        fontFamily: 'monospace',
+                        letterSpacing: 0.5,
+                      ),
                     ),
-                    const Text(' · ', style: TextStyle(fontSize: 11, color: AppColors.textTertiary)),
+                    const Text(
+                      ' · ',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
                     Text(
                       widget.errorCode!,
-                      style: const TextStyle(fontSize: 11, color: AppColors.textSecondary, fontFamily: 'monospace', letterSpacing: 0.3),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textSecondary,
+                        fontFamily: 'monospace',
+                        letterSpacing: 0.3,
+                      ),
                     ),
                   ],
                 ),
@@ -115,29 +147,18 @@ class _ErrorStateState extends State<ErrorState> with SingleTickerProviderStateM
             const SizedBox(height: 28),
 
             // Retry button (pill shaped)
-            GestureDetector(
-              onTap: () {
-                _ctrl.reset();
-                _ctrl.forward();
-                widget.onRetry();
-              },
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(28),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      widget.retryLabel,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Colors.white),
-                    ),
-                    const SizedBox(width: 6),
-                    const Icon(Icons.arrow_forward_rounded, size: 18, color: Colors.white),
-                  ],
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  _ctrl.reset();
+                  _ctrl.forward();
+                  widget.onRetry();
+                },
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text(widget.retryLabel),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
                 ),
               ),
             ),
@@ -145,12 +166,9 @@ class _ErrorStateState extends State<ErrorState> with SingleTickerProviderStateM
             // Support link
             if (widget.onSupport != null) ...[
               const SizedBox(height: 16),
-              GestureDetector(
-                onTap: widget.onSupport,
-                child: const Text(
-                  'Falar com o suporte',
-                  style: TextStyle(fontSize: 14, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
-                ),
+              TextButton(
+                onPressed: widget.onSupport,
+                child: const Text('Falar com o suporte'),
               ),
             ],
           ],
@@ -189,9 +207,19 @@ class _ErrorIllustration extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               shape: BoxShape.circle,
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 12, offset: const Offset(0, 4))],
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
-            child: const Icon(Icons.smartphone_rounded, size: 40, color: Color(0xFFBBBBBB)),
+            child: const Icon(
+              Icons.smartphone_rounded,
+              size: 40,
+              color: Color(0xFFBBBBBB),
+            ),
           ),
 
           // Red X badge (top-right of phone)
@@ -206,7 +234,11 @@ class _ErrorIllustration extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: Colors.white, width: 3),
               ),
-              child: const Icon(Icons.close_rounded, size: 18, color: Colors.white),
+              child: const Icon(
+                Icons.close_rounded,
+                size: 18,
+                color: Colors.white,
+              ),
             ),
           ),
 
@@ -216,7 +248,11 @@ class _ErrorIllustration extends StatelessWidget {
             top: 38,
             child: Transform.rotate(
               angle: -0.3,
-              child: Icon(Icons.bolt_rounded, size: 28, color: const Color(0xFFFFB800).withValues(alpha: 0.9)),
+              child: Icon(
+                Icons.bolt_rounded,
+                size: 28,
+                color: const Color(0xFFFFB800).withValues(alpha: 0.9),
+              ),
             ),
           ),
 
@@ -226,54 +262,15 @@ class _ErrorIllustration extends StatelessWidget {
             bottom: 34,
             child: Transform.rotate(
               angle: 0.2,
-              child: Icon(Icons.bolt_rounded, size: 22, color: const Color(0xFFFFB800).withValues(alpha: 0.7)),
+              child: Icon(
+                Icons.bolt_rounded,
+                size: 22,
+                color: const Color(0xFFFFB800).withValues(alpha: 0.7),
+              ),
             ),
           ),
         ],
       ),
     );
-  }
-}
-
-// ── Async handler helper ──────────────────────────────────────────────────────
-class AsyncStateHandler<T> extends StatelessWidget {
-  final AsyncValue<T> asyncValue;
-  final Widget Function(T data) builder;
-  final Widget? loadingWidget;
-  final VoidCallback? onRetry;
-  final String? errorCode;
-
-  const AsyncStateHandler({
-    super.key,
-    required this.asyncValue,
-    required this.builder,
-    this.loadingWidget,
-    this.onRetry,
-    this.errorCode,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return asyncValue.when(
-      loading: () => loadingWidget ?? const Center(child: CircularProgressIndicator(color: AppColors.primary, strokeWidth: 2)),
-      error: (e, _) => Center(
-        child: ErrorState(
-          errorCode: errorCode ?? _codeFromError(e),
-          onRetry: onRetry ?? () {},
-          onSupport: () {},
-        ),
-      ),
-      data: builder,
-    );
-  }
-
-  String _codeFromError(Object e) {
-    final s = e.toString().toUpperCase();
-    if (s.contains('TIMEOUT')) return 'NETWORK_TIMEOUT_408';
-    if (s.contains('CONNECTION')) return 'CONNECTION_REFUSED_503';
-    if (s.contains('404')) return 'NOT_FOUND_404';
-    if (s.contains('401')) return 'UNAUTHORIZED_401';
-    if (s.contains('403')) return 'FORBIDDEN_403';
-    return 'UNKNOWN_ERROR';
   }
 }
