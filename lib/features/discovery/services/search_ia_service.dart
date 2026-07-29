@@ -19,9 +19,10 @@ class SearchIAResult {
       sessionId: json['session_id']?.toString() ?? 'default',
       providers: rawProviders is List
           ? rawProviders
-                .whereType<Map<String, dynamic>>()
+                .whereType<Map>()
+                .map((item) => Map<String, dynamic>.from(item))
                 .map(ProviderModel.fromJson)
-                .toList()
+                .toList(growable: false)
           : const [],
     );
   }
@@ -61,7 +62,7 @@ class SearchIAService {
       '/chat/',
       data: {'message': message, 'session_id': sessionId},
     );
-    return SearchIAResult.fromJson(response.data as Map<String, dynamic>);
+    return SearchIAResult.fromJson(_decodeResponse(response.data));
   }
 
   Future<SearchIAResult> searchProviders({
@@ -72,7 +73,7 @@ class SearchIAService {
       '/search/providers',
       data: {'message': message, 'session_id': sessionId},
     );
-    return SearchIAResult.fromJson(response.data as Map<String, dynamic>);
+    return SearchIAResult.fromJson(_decodeResponse(response.data));
   }
 
   Future<RequestDraftResult> generateRequestDraft({
@@ -83,6 +84,11 @@ class SearchIAService {
       '/chat/request-drafts',
       data: {'message': message, 'categories': categories},
     );
-    return RequestDraftResult.fromJson(response.data as Map<String, dynamic>);
+    return RequestDraftResult.fromJson(_decodeResponse(response.data));
+  }
+
+  Map<String, dynamic> _decodeResponse(Object? data) {
+    if (data is Map) return Map<String, dynamic>.from(data);
+    throw const FormatException('Resposta inesperada do servico de busca.');
   }
 }
