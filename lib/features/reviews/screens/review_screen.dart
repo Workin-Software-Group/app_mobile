@@ -66,27 +66,38 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
   };
 
   Future<void> _send() async {
+    if (_isLoading) return;
     setState(() => _isLoading = true);
     try {
-      await ApiClient.dio.post('/reviews', data: {
-        'ordem_servico_id': widget.ordemServicoId,
-        'nota': _nota,
-        if (_comentarioCtrl.text.trim().isNotEmpty) 'comentario': _comentarioCtrl.text.trim(),
-      });
+      await ApiClient.dio.post(
+        '/reviews',
+        data: {
+          'ordem_servico_id': widget.ordemServicoId,
+          'nota': _nota,
+          if (_comentarioCtrl.text.trim().isNotEmpty)
+            'comentario': _comentarioCtrl.text.trim(),
+        },
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Avaliação enviada! Obrigado.'), backgroundColor: AppColors.success),
+          const SnackBar(
+            content: Text('Avaliação enviada! Obrigado.'),
+            backgroundColor: AppColors.success,
+          ),
         );
         context.go('/client');
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error),
+          const SnackBar(
+            content: Text('Nao foi possivel enviar a avaliacao.'),
+            backgroundColor: AppColors.error,
+          ),
         );
       }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -103,14 +114,23 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         leading: BackButton(onPressed: () => context.pop()),
-        title: const Text('Avaliar serviço', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+        title: const Text(
+          'Avaliar serviço',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        ),
         actions: [
           TextButton(
             onPressed: () => context.go('/client'),
-            child: const Text('Pular', style: TextStyle(color: AppColors.textSecondary, fontSize: 14)),
+            child: const Text(
+              'Pular',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+            ),
           ),
         ],
-        bottom: const PreferredSize(preferredSize: Size.fromHeight(1), child: Divider(height: 1)),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
       ),
       body: Column(
         children: [
@@ -131,17 +151,26 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                   // ── Nome + info ───────────────────────────
                   Text(
                     widget.prestadorNome,
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     'Eletricista · ${widget.codigoOs}',
-                    style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     widget.titulo,
-                    style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 24),
@@ -163,9 +192,13 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                           duration: const Duration(milliseconds: 150),
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           child: Icon(
-                            i < _nota ? Icons.star_rounded : Icons.star_outline_rounded,
+                            i < _nota
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
                             size: 44,
-                            color: i < _nota ? AppColors.primary : AppColors.border,
+                            color: i < _nota
+                                ? AppColors.primary
+                                : AppColors.border,
                           ),
                         ),
                       );
@@ -186,7 +219,13 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                   // ── O que destacou ────────────────────────
                   const Align(
                     alignment: Alignment.centerLeft,
-                    child: Text('O que destacou?', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    child: Text(
+                      'O que destacou?',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 10),
                   Wrap(
@@ -204,11 +243,17 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                         }),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 180),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 9,
+                          ),
                           decoration: BoxDecoration(
                             color: sel ? AppColors.dark : AppColors.surface,
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: sel ? AppColors.dark : AppColors.border, width: 1.5),
+                            border: Border.all(
+                              color: sel ? AppColors.dark : AppColors.border,
+                              width: 1.5,
+                            ),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -217,15 +262,22 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                                 Icon(
                                   _tagIcons[tag]!,
                                   size: 13,
-                                  color: sel ? AppColors.primary : AppColors.textSecondary,
+                                  color: sel
+                                      ? AppColors.primary
+                                      : AppColors.textSecondary,
                                 ),
-                              if (_tagIcons[tag] != null) const SizedBox(width: 5),
+                              if (_tagIcons[tag] != null)
+                                const SizedBox(width: 5),
                               Text(
                                 tag,
                                 style: TextStyle(
                                   fontSize: 13,
-                                  fontWeight: sel ? FontWeight.w700 : FontWeight.w400,
-                                  color: sel ? Colors.white : AppColors.textPrimary,
+                                  fontWeight: sel
+                                      ? FontWeight.w700
+                                      : FontWeight.w400,
+                                  color: sel
+                                      ? Colors.white
+                                      : AppColors.textPrimary,
                                 ),
                               ),
                             ],
@@ -241,7 +293,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                     alignment: Alignment.centerLeft,
                     child: Text(
                       'Conte sua experiência (opcional)',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -250,8 +305,13 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                     maxLines: 4,
                     maxLength: 500,
                     decoration: InputDecoration(
-                      hintText: 'O prestador foi incrível, chegou no horário e resolveu tudo em menos de uma hora. Recomendo!',
-                      hintStyle: const TextStyle(fontSize: 13, color: AppColors.textTertiary, height: 1.5),
+                      hintText:
+                          'O prestador foi incrível, chegou no horário e resolveu tudo em menos de uma hora. Recomendo!',
+                      hintStyle: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textTertiary,
+                        height: 1.5,
+                      ),
                       filled: true,
                       fillColor: AppColors.background,
                       contentPadding: const EdgeInsets.all(14),
@@ -265,9 +325,15 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(color: AppColors.primary, width: 2),
+                        borderSide: const BorderSide(
+                          color: AppColors.primary,
+                          width: 2,
+                        ),
                       ),
-                      counterStyle: const TextStyle(fontSize: 11, color: AppColors.textTertiary),
+                      counterStyle: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textTertiary,
+                      ),
                     ),
                   ),
                 ],
@@ -277,7 +343,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
 
           // ── Botão enviar ──────────────────────────────────
           Container(
-            padding: EdgeInsets.fromLTRB(24, 14, 24, MediaQuery.of(context).padding.bottom + 14),
+            padding: EdgeInsets.fromLTRB(
+              24,
+              14,
+              24,
+              MediaQuery.of(context).padding.bottom + 14,
+            ),
             decoration: const BoxDecoration(
               color: AppColors.surface,
               border: Border(top: BorderSide(color: AppColors.border)),
@@ -288,16 +359,35 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                 onPressed: _isLoading ? null : _send,
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
                 child: _isLoading
-                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.dark))
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.dark,
+                        ),
+                      )
                     : const Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text('Enviar avaliação', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                          Text(
+                            'Enviar avaliação',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                           SizedBox(width: 8),
-                          Icon(Icons.send_rounded, size: 18, color: AppColors.dark),
+                          Icon(
+                            Icons.send_rounded,
+                            size: 18,
+                            color: AppColors.dark,
+                          ),
                         ],
                       ),
               ),

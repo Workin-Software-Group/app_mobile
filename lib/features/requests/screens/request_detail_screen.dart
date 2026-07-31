@@ -7,14 +7,14 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../proposals/models/proposal_model.dart';
 import '../models/request_model.dart';
+import '../services/request_response_parser.dart';
 
 final requestDetailProvider = FutureProvider.family<RequestModel, String>((
   ref,
   id,
 ) async {
-  final res = await ApiClient.dio.get('/requests/$id');
-  final data = res.data['data'] ?? res.data;
-  return RequestModel.fromJson(data['request'] ?? data);
+  final res = await ApiClient.dio.get('/requests/${Uri.encodeComponent(id)}');
+  return RequestModel.fromJson(parseRequestMap(res.data));
 });
 
 final requestProposalsProvider =
@@ -23,11 +23,10 @@ final requestProposalsProvider =
         '/proposals',
         queryParameters: {'solicitacao_id': requestId, 'limit': 50},
       );
-      final data = res.data['data'] ?? res.data;
-      final list = data is Map ? data['proposals'] ?? data['data'] ?? [] : data;
-      return (list as List<dynamic>)
-          .map((e) => ProposalModel.fromJson(e as Map<String, dynamic>))
-          .toList();
+      return parseRequestList(
+        res.data,
+        'proposals',
+      ).map(ProposalModel.fromJson).toList(growable: false);
     });
 
 class RequestDetailScreen extends ConsumerWidget {
@@ -57,8 +56,7 @@ class RequestDetailScreen extends ConsumerWidget {
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppColors.primary),
         ),
-        error: (e, _) => _RequestError(
-          message: e.toString(),
+        error: (_, _) => _RequestError(
           onRetry: () => ref.invalidate(requestDetailProvider(requestId)),
         ),
         data: (request) => _RequestDetailBody(request: request),
@@ -103,18 +101,20 @@ class _RequestDetailBodyState extends ConsumerState<_RequestDetailBody> {
 
     setState(() => _isCancelling = true);
     try {
-      await ApiClient.dio.patch('/requests/${widget.request.id}/cancel');
+      await ApiClient.dio.patch(
+        '/requests/${Uri.encodeComponent(widget.request.id)}/cancel',
+      );
       ref.invalidate(requestDetailProvider(widget.request.id));
       if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('Solicitacao cancelada')));
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.toString()),
+            content: Text('Nao foi possivel cancelar a solicitacao.'),
             backgroundColor: AppColors.error,
           ),
         );
@@ -779,10 +779,9 @@ class _InfoRow extends StatelessWidget {
 }
 
 class _RequestError extends StatelessWidget {
-  final String message;
   final VoidCallback onRetry;
 
-  const _RequestError({required this.message, required this.onRetry});
+  const _RequestError({required this.onRetry});
 
   @override
   Widget build(BuildContext context) {
@@ -802,15 +801,6 @@ class _RequestError extends StatelessWidget {
               'Nao foi possivel abrir a solicitacao',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textSecondary,
-              ),
             ),
             const SizedBox(height: 16),
             ElevatedButton(

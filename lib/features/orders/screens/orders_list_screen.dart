@@ -10,6 +10,7 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
 import '../../requests/models/request_model.dart';
 import '../models/order_model.dart';
+import '../services/order_response_parser.dart';
 
 final ordersProvider =
     FutureProvider.family<List<OrderModel>, ({bool isProvider, String status})>(
@@ -19,11 +20,10 @@ final ordersProvider =
           if (filter.status.isNotEmpty) 'status': filter.status,
         };
         final res = await ApiClient.dio.get('/orders', queryParameters: params);
-        final data = res.data['data'] ?? res.data;
-        final list = data is Map ? data['orders'] ?? data['data'] ?? [] : data;
-        return (list as List<dynamic>)
-            .map((e) => OrderModel.fromJson(e as Map<String, dynamic>))
-            .toList();
+        return parseOrderList(
+          res.data,
+          'orders',
+        ).map(OrderModel.fromJson).toList(growable: false);
       },
     );
 
@@ -34,11 +34,10 @@ final clientOpenRequestsProvider = FutureProvider<List<RequestModel>>((
     '/requests',
     queryParameters: {'status': 'ABERTA', 'limit': 20},
   );
-  final data = res.data['data'] ?? res.data;
-  final list = data is Map ? data['requests'] ?? data['data'] ?? [] : data;
-  return (list as List<dynamic>)
-      .map((e) => RequestModel.fromJson(e as Map<String, dynamic>))
-      .toList();
+  return parseOrderList(
+    res.data,
+    'requests',
+  ).map(RequestModel.fromJson).toList(growable: false);
 });
 
 class OrdersListScreen extends ConsumerStatefulWidget {
@@ -381,8 +380,8 @@ class _OrderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final route = isProvider
-        ? '/provider/orders/${order.id}'
-        : '/client/orders/${order.id}';
+        ? '/provider/orders/${Uri.encodeComponent(order.id)}'
+        : '/client/orders/${Uri.encodeComponent(order.id)}';
     return Material(
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(16),

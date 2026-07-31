@@ -10,43 +10,56 @@ import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../proposals/models/proposal_model.dart';
 import '../models/request_model.dart';
+import '../services/request_response_parser.dart';
 
 final providerAvailableRequestsProvider =
-    FutureProvider.family<List<RequestModel>, String>((ref, urgenciaFilter) async {
-  final params = <String, dynamic>{'limit': 50};
-  if (urgenciaFilter.isNotEmpty) params['urgencia'] = urgenciaFilter;
-  final res = await ApiClient.dio.get('/requests/available', queryParameters: params);
-  final data = res.data['data'] ?? res.data;
-  final list = data is Map ? data['requests'] ?? data['data'] ?? [] : data;
-  return (list as List<dynamic>)
-      .map((e) => RequestModel.fromJson(e as Map<String, dynamic>))
-      .toList();
-});
+    FutureProvider.family<List<RequestModel>, String>((
+      ref,
+      urgenciaFilter,
+    ) async {
+      final params = <String, dynamic>{'limit': 50};
+      if (urgenciaFilter.isNotEmpty) params['urgencia'] = urgenciaFilter;
+      final res = await ApiClient.dio.get(
+        '/requests/available',
+        queryParameters: params,
+      );
+      return parseRequestList(
+        res.data,
+        'requests',
+      ).map(RequestModel.fromJson).toList(growable: false);
+    });
 
-final providerMyProposalsProvider = FutureProvider<List<ProposalModel>>((ref) async {
-  final res = await ApiClient.dio.get('/proposals', queryParameters: {'limit': 50});
-  final data = res.data['data'] ?? res.data;
-  final list = data is Map ? data['proposals'] ?? data['data'] ?? [] : data;
-  return (list as List<dynamic>)
-      .map((e) => ProposalModel.fromJson(e as Map<String, dynamic>))
+final providerMyProposalsProvider = FutureProvider<List<ProposalModel>>((
+  ref,
+) async {
+  final res = await ApiClient.dio.get(
+    '/proposals',
+    queryParameters: {'limit': 50},
+  );
+  return parseRequestList(res.data, 'proposals')
+      .map(ProposalModel.fromJson)
       .where((p) => p.status == 'ENVIADA' || p.status == 'CONTRAPROPOSTA')
-      .toList();
+      .toList(growable: false);
 });
 
 class ProviderRequestsScreen extends ConsumerStatefulWidget {
   const ProviderRequestsScreen({super.key});
 
   @override
-  ConsumerState<ProviderRequestsScreen> createState() => _ProviderRequestsScreenState();
+  ConsumerState<ProviderRequestsScreen> createState() =>
+      _ProviderRequestsScreenState();
 }
 
-class _ProviderRequestsScreenState extends ConsumerState<ProviderRequestsScreen> {
+class _ProviderRequestsScreenState
+    extends ConsumerState<ProviderRequestsScreen> {
   String _urgenciaFilter = '';
   int _tab = 0;
 
   @override
   Widget build(BuildContext context) {
-    final requestsAsync = ref.watch(providerAvailableRequestsProvider(_urgenciaFilter));
+    final requestsAsync = ref.watch(
+      providerAvailableRequestsProvider(_urgenciaFilter),
+    );
     final myProposalsAsync = ref.watch(providerMyProposalsProvider);
 
     return Scaffold(
@@ -146,10 +159,12 @@ class _ProviderRequestsScreenState extends ConsumerState<ProviderRequestsScreen>
                     ),
                     error: (e, _) => Center(
                       child: ErrorState(
-                        subtitle: 'Não conseguimos carregar as solicitações disponíveis.',
+                        subtitle:
+                            'Não conseguimos carregar as solicitações disponíveis.',
                         errorCode: _errorCode(e),
-                        onRetry: () =>
-                            ref.invalidate(providerAvailableRequestsProvider(_urgenciaFilter)),
+                        onRetry: () => ref.invalidate(
+                          providerAvailableRequestsProvider(_urgenciaFilter),
+                        ),
                         onSupport: () {},
                       ),
                     ),
@@ -161,7 +176,9 @@ class _ProviderRequestsScreenState extends ConsumerState<ProviderRequestsScreen>
                           subtitle: _urgenciaFilter.isEmpty
                               ? 'Não há solicitações abertas no momento. Verifique mais tarde.'
                               : 'Nenhuma solicitação com essa urgência. Tente outro filtro.',
-                          buttonLabel: _urgenciaFilter.isNotEmpty ? 'Ver todas' : null,
+                          buttonLabel: _urgenciaFilter.isNotEmpty
+                              ? 'Ver todas'
+                              : null,
                           onButton: _urgenciaFilter.isNotEmpty
                               ? () => setState(() => _urgenciaFilter = '')
                               : null,
@@ -169,13 +186,18 @@ class _ProviderRequestsScreenState extends ConsumerState<ProviderRequestsScreen>
                       }
                       return RefreshIndicator(
                         color: AppColors.primary,
-                        onRefresh: () =>
-                            ref.refresh(providerAvailableRequestsProvider(_urgenciaFilter).future),
+                        onRefresh: () => ref.refresh(
+                          providerAvailableRequestsProvider(
+                            _urgenciaFilter,
+                          ).future,
+                        ),
                         child: ListView.separated(
                           padding: const EdgeInsets.all(16),
                           itemCount: requests.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 10),
-                          itemBuilder: (_, i) => _RequestCard(request: requests[i]),
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 10),
+                          itemBuilder: (_, i) =>
+                              _RequestCard(request: requests[i]),
                         ),
                       );
                     },
@@ -191,7 +213,8 @@ class _ProviderRequestsScreenState extends ConsumerState<ProviderRequestsScreen>
                       child: ErrorState(
                         subtitle: 'Não conseguimos carregar suas propostas.',
                         errorCode: _errorCode(e),
-                        onRetry: () => ref.invalidate(providerMyProposalsProvider),
+                        onRetry: () =>
+                            ref.invalidate(providerMyProposalsProvider),
                         onSupport: () {},
                       ),
                     ),
@@ -200,17 +223,21 @@ class _ProviderRequestsScreenState extends ConsumerState<ProviderRequestsScreen>
                         return const EmptyState(
                           type: EmptyStateType.proposals,
                           title: 'Nenhuma proposta enviada',
-                          subtitle: 'As propostas que você enviar e estiverem aguardando resposta do cliente aparecem aqui.',
+                          subtitle:
+                              'As propostas que você enviar e estiverem aguardando resposta do cliente aparecem aqui.',
                         );
                       }
                       return RefreshIndicator(
                         color: AppColors.primary,
-                        onRefresh: () => ref.refresh(providerMyProposalsProvider.future),
+                        onRefresh: () =>
+                            ref.refresh(providerMyProposalsProvider.future),
                         child: ListView.separated(
                           padding: const EdgeInsets.all(16),
                           itemCount: proposals.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 10),
-                          itemBuilder: (_, i) => _MyProposalCard(proposal: proposals[i]),
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 10),
+                          itemBuilder: (_, i) =>
+                              _MyProposalCard(proposal: proposals[i]),
                         ),
                       );
                     },
@@ -271,7 +298,9 @@ class _SectionTab extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: selected ? AppColors.primary : AppColors.primary.withValues(alpha: 0.15),
+                  color: selected
+                      ? AppColors.primary
+                      : AppColors.primary.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -345,7 +374,9 @@ class _RequestCard extends StatelessWidget {
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        onTap: () => context.push('/provider/requests/${request.id}'),
+        onTap: () => context.push(
+          '/provider/requests/${Uri.encodeComponent(request.id)}',
+        ),
         borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.all(16),
@@ -366,7 +397,10 @@ class _RequestCard extends StatelessWidget {
                   if (request.categoriaNome != null) ...[
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: AppColors.background,
                         borderRadius: BorderRadius.circular(6),
@@ -382,8 +416,11 @@ class _RequestCard extends StatelessWidget {
                     ),
                   ],
                   const Spacer(),
-                  const Icon(Icons.chevron_right_rounded,
-                      color: AppColors.textTertiary, size: 20),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.textTertiary,
+                    size: 20,
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
@@ -392,7 +429,10 @@ class _RequestCard extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w700, height: 1.25),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  height: 1.25,
+                ),
               ),
               const SizedBox(height: 6),
               Text(
@@ -400,25 +440,35 @@ class _RequestCard extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                    fontSize: 13, color: AppColors.textSecondary, height: 1.4),
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                  height: 1.4,
+                ),
               ),
               const SizedBox(height: 12),
               Row(
                 children: [
-                  const Icon(Icons.person_outline_rounded,
-                      size: 14, color: AppColors.textTertiary),
+                  const Icon(
+                    Icons.person_outline_rounded,
+                    size: 14,
+                    color: AppColors.textTertiary,
+                  ),
                   const SizedBox(width: 4),
                   Text(
                     firstName,
                     style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w500),
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                   if (request.enderecoBairro != null) ...[
                     const SizedBox(width: 10),
-                    const Icon(Icons.location_on_outlined,
-                        size: 14, color: AppColors.textTertiary),
+                    const Icon(
+                      Icons.location_on_outlined,
+                      size: 14,
+                      color: AppColors.textTertiary,
+                    ),
                     const SizedBox(width: 2),
                     Expanded(
                       child: Text(
@@ -426,7 +476,9 @@ class _RequestCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            fontSize: 12, color: AppColors.textSecondary),
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ),
                   ] else
@@ -435,7 +487,9 @@ class _RequestCard extends StatelessWidget {
                     Text(
                       AppFormatters.timeAgo(request.criadoEm!),
                       style: const TextStyle(
-                          fontSize: 11, color: AppColors.textTertiary),
+                        fontSize: 11,
+                        color: AppColors.textTertiary,
+                      ),
                     ),
                 ],
               ),
@@ -456,7 +510,9 @@ class _MyProposalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isCounter = proposal.status == 'CONTRAPROPOSTA';
-    final statusLabel = isCounter ? 'Contraproposta do cliente' : 'Aguardando resposta do cliente';
+    final statusLabel = isCounter
+        ? 'Contraproposta do cliente'
+        : 'Aguardando resposta do cliente';
     final statusColor = isCounter ? AppColors.warning : AppColors.info;
 
     return Material(
@@ -479,18 +535,29 @@ class _MyProposalCard extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: statusColor.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       statusLabel,
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: statusColor),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: statusColor,
+                      ),
                     ),
                   ),
                   const Spacer(),
-                  const Icon(Icons.chevron_right_rounded, color: AppColors.textTertiary, size: 20),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.textTertiary,
+                    size: 20,
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
@@ -498,27 +565,49 @@ class _MyProposalCard extends StatelessWidget {
                 proposal.solicitacaoTitulo ?? 'Solicitação',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.25),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  height: 1.25,
+                ),
               ),
               const SizedBox(height: 8),
               Row(
                 children: [
                   if (proposal.clienteNome != null) ...[
-                    const Icon(Icons.person_outline_rounded, size: 14, color: AppColors.textTertiary),
+                    const Icon(
+                      Icons.person_outline_rounded,
+                      size: 14,
+                      color: AppColors.textTertiary,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       proposal.clienteNome!,
-                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                     const SizedBox(width: 10),
                   ],
-                  Text('Prazo: ${proposal.prazoLabel}', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  Text(
+                    'Prazo: ${proposal.prazoLabel}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 10),
               Text(
                 'R\$ ${proposal.valor.toStringAsFixed(2)}',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary,
+                ),
               ),
             ],
           ),
@@ -544,21 +633,25 @@ class _RequestCardSkeleton extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(children: [
-            SkeletonBox(width: 60, height: 22, borderRadius: 6),
-            SizedBox(width: 8),
-            SkeletonBox(width: 80, height: 22, borderRadius: 6),
-          ]),
+          const Row(
+            children: [
+              SkeletonBox(width: 60, height: 22, borderRadius: 6),
+              SizedBox(width: 8),
+              SkeletonBox(width: 80, height: 22, borderRadius: 6),
+            ],
+          ),
           const SizedBox(height: 10),
           const SkeletonBox(width: double.infinity, height: 16),
           const SizedBox(height: 6),
           const SkeletonBox(width: 200, height: 14),
           const SizedBox(height: 12),
-          const Row(children: [
-            SkeletonBox(width: 80, height: 12),
-            SizedBox(width: 10),
-            SkeletonBox(width: 100, height: 12),
-          ]),
+          const Row(
+            children: [
+              SkeletonBox(width: 80, height: 12),
+              SizedBox(width: 10),
+              SkeletonBox(width: 100, height: 12),
+            ],
+          ),
         ],
       ),
     );

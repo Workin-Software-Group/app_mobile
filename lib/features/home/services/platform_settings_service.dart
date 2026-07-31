@@ -44,12 +44,10 @@ class PlatformSettingsService {
   Future<PlatformSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
     final visible = prefs.getInt(_visibleCategoriesKey) ?? 4;
-    final firstCategory = prefs.getString(_firstCategoryKey);
+    final firstCategory = prefs.getString(_firstCategoryKey)?.trim();
 
     return PlatformSettings(
-      firstCategory: firstCategory?.trim().isEmpty == true
-          ? null
-          : firstCategory,
+      firstCategory: firstCategory?.isEmpty == true ? null : firstCategory,
       visibleCategories: visible.clamp(
         minVisibleCategories,
         maxVisibleCategories,

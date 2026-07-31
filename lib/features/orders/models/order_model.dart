@@ -50,33 +50,36 @@ class OrderModel {
   });
 
   factory OrderModel.fromJson(Map<String, dynamic> json) {
-    final endereco = json['endereco'] as Map<String, dynamic>?;
-    final cliente = json['cliente'] as Map<String, dynamic>?;
-    final prestador = json['prestador'] as Map<String, dynamic>?;
+    final endereco = _asStringMap(json['endereco']);
+    final cliente = _asStringMap(json['cliente']);
+    final prestador = _asStringMap(json['prestador']);
+    final proposta = _asStringMap(json['proposta']);
     return OrderModel(
-      id: json['id'] ?? '',
-      codigoOs: json['codigo_os'] ?? '',
-      status: json['status'] ?? '',
-      valorFinal: (json['valor_final'] ?? 0).toDouble(),
-      dataAgendada: json['data_agendada'] != null ? DateTime.tryParse(json['data_agendada']) : null,
-      dataInicio: json['data_inicio'] != null ? DateTime.tryParse(json['data_inicio']) : null,
-      dataFim: json['data_fim'] != null ? DateTime.tryParse(json['data_fim']) : null,
-      clienteNome: cliente?['nome'],
-      clienteFoto: cliente?['foto_perfil'],
-      prestadorNome: prestador?['nome'],
-      prestadorFoto: prestador?['foto_perfil'],
-      prestadorId: prestador?['id'],
-      chatId: json['chat_id'],
-      enderecoRua: endereco?['rua'],
-      enderecoNumero: endereco?['numero'],
-      enderecoBairro: endereco?['bairro'],
-      enderecoCidade: endereco?['cidade'],
-      enderecoEstado: endereco?['estado'],
-      enderecoLat: endereco?['latitude']?.toDouble(),
-      enderecoLng: endereco?['longitude']?.toDouble(),
-      servicoTitulo: json['servico_titulo'] ?? json['proposta']?['mensagem'],
-      propostaId: json['proposta_id'],
-      clienteAprovou: json['cliente_aprovou'] ?? false,
+      id: _asString(json['id']),
+      codigoOs: _asString(json['codigo_os']),
+      status: _asString(json['status']),
+      valorFinal: _asDouble(json['valor_final']),
+      dataAgendada: _asDateTime(json['data_agendada']),
+      dataInicio: _asDateTime(json['data_inicio']),
+      dataFim: _asDateTime(json['data_fim']),
+      clienteNome: _asNullableString(cliente?['nome']),
+      clienteFoto: _asNullableString(cliente?['foto_perfil']),
+      prestadorNome: _asNullableString(prestador?['nome']),
+      prestadorFoto: _asNullableString(prestador?['foto_perfil']),
+      prestadorId: _asNullableString(prestador?['id']),
+      chatId: _asNullableString(json['chat_id']),
+      enderecoRua: _asNullableString(endereco?['rua']),
+      enderecoNumero: _asNullableString(endereco?['numero']),
+      enderecoBairro: _asNullableString(endereco?['bairro']),
+      enderecoCidade: _asNullableString(endereco?['cidade']),
+      enderecoEstado: _asNullableString(endereco?['estado']),
+      enderecoLat: _asNullableDouble(endereco?['latitude']),
+      enderecoLng: _asNullableDouble(endereco?['longitude']),
+      servicoTitulo: _asNullableString(
+        json['servico_titulo'] ?? proposta?['mensagem'],
+      ),
+      propostaId: _asNullableString(json['proposta_id']),
+      clienteAprovou: _asBool(json['cliente_aprovou']),
     );
   }
 
@@ -89,7 +92,40 @@ class OrderModel {
     return parts.join(', ');
   }
 
-  bool get isActive => ['AGENDADO', 'EM_ANDAMENTO', 'CONCLUIDO'].contains(status);
+  bool get isActive =>
+      ['AGENDADO', 'EM_ANDAMENTO', 'CONCLUIDO'].contains(status);
   bool get isFinalizado => status == 'FINALIZADO';
   bool get isCancelado => status == 'CANCELADO';
 }
+
+Map<String, dynamic>? _asStringMap(Object? value) => value is Map
+    ? value.map((key, value) => MapEntry(key.toString(), value))
+    : null;
+
+String _asString(Object? value) => value?.toString().trim() ?? '';
+
+String? _asNullableString(Object? value) {
+  final text = value?.toString().trim();
+  return text == null || text.isEmpty ? null : text;
+}
+
+double _asDouble(Object? value) => _asNullableDouble(value) ?? 0;
+
+double? _asNullableDouble(Object? value) => switch (value) {
+  num number => number.toDouble(),
+  String text => double.tryParse(text.trim()),
+  _ => null,
+};
+
+DateTime? _asDateTime(Object? value) => value is DateTime
+    ? value
+    : value is String
+    ? DateTime.tryParse(value)
+    : null;
+
+bool _asBool(Object? value) => switch (value) {
+  bool boolean => boolean,
+  num number => number != 0,
+  String text when text.toLowerCase() == 'true' || text == '1' => true,
+  _ => false,
+};

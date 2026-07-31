@@ -339,7 +339,8 @@ class _RequestCard extends StatelessWidget {
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
-        onTap: () => context.push('/client/requests/${request.id}'),
+        onTap: () =>
+            context.push('/client/requests/${Uri.encodeComponent(request.id)}'),
         borderRadius: BorderRadius.circular(12),
         child: IntrinsicHeight(
           child: Row(

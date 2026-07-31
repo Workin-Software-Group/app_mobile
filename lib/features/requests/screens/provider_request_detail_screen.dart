@@ -1,3 +1,5 @@
+// ignore_for_file: curly_braces_in_flow_control_structures
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,13 +9,15 @@ import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../models/request_model.dart';
+import '../services/request_response_parser.dart';
 
 final _providerRequestDetailProvider =
     FutureProvider.family<RequestModel, String>((ref, id) async {
-  final res = await ApiClient.dio.get('/requests/$id');
-  final data = res.data['data'] ?? res.data;
-  return RequestModel.fromJson(data['request'] ?? data);
-});
+      final res = await ApiClient.dio.get(
+        '/requests/${Uri.encodeComponent(id)}',
+      );
+      return RequestModel.fromJson(parseRequestMap(res.data));
+    });
 
 class ProviderRequestDetailScreen extends ConsumerWidget {
   final String requestId;
@@ -39,21 +43,26 @@ class ProviderRequestDetailScreen extends ConsumerWidget {
         ),
       ),
       body: requestAsync.when(
-        loading: () =>
-            const Center(child: CircularProgressIndicator(color: AppColors.primary)),
+        loading: () => const Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
         error: (e, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline_rounded,
-                    color: AppColors.error, size: 40),
+                const Icon(
+                  Icons.error_outline_rounded,
+                  color: AppColors.error,
+                  size: 40,
+                ),
                 const SizedBox(height: 12),
-                const Text('Não foi possível carregar a solicitação',
-                    textAlign: TextAlign.center,
-                    style:
-                        TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                const Text(
+                  'Não foi possível carregar a solicitação',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                ),
                 const SizedBox(height: 16),
                 ElevatedButton(
                   onPressed: () =>
@@ -168,14 +177,18 @@ class _DetailBody extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: AppColors.primaryLight,
                     borderRadius: BorderRadius.circular(12),
-                    border:
-                        Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+                    border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.2),
+                    ),
                   ),
                   child: const Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.info_outline_rounded,
-                          color: AppColors.primary, size: 18),
+                      Icon(
+                        Icons.info_outline_rounded,
+                        color: AppColors.primary,
+                        size: 18,
+                      ),
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -199,7 +212,11 @@ class _DetailBody extends StatelessWidget {
         if (request.status == 'ABERTA' || request.status == 'EM_NEGOCIACAO')
           Container(
             padding: EdgeInsets.fromLTRB(
-                20, 14, 20, MediaQuery.of(context).padding.bottom + 14),
+              20,
+              14,
+              20,
+              MediaQuery.of(context).padding.bottom + 14,
+            ),
             decoration: const BoxDecoration(
               color: AppColors.surface,
               border: Border(top: BorderSide(color: AppColors.border)),
@@ -215,12 +232,16 @@ class _DetailBody extends StatelessWidget {
                       icon: const Icon(Icons.visibility_rounded, size: 18),
                       label: const Text(
                         'Ver minha proposta',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14)),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                       ),
                     )
                   : ElevatedButton.icon(
@@ -228,12 +249,16 @@ class _DetailBody extends StatelessWidget {
                       icon: const Icon(Icons.send_rounded, size: 18),
                       label: const Text(
                         'Enviar proposta',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14)),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                       ),
                     ),
             ),
@@ -281,14 +306,17 @@ class _InfoRow extends StatelessWidget {
                 Text(
                   label,
                   style: const TextStyle(
-                      fontSize: 11,
-                      color: AppColors.textTertiary,
-                      fontWeight: FontWeight.w600),
+                    fontSize: 11,
+                    color: AppColors.textTertiary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 Text(
                   value,
                   style: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w600),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
@@ -332,16 +360,21 @@ class _ProposalSheetState extends ConsumerState<_ProposalSheet> {
   }
 
   Future<void> _submit() async {
+    if (_submitting) return;
     if (!_formKey.currentState!.validate()) return;
     setState(() => _submitting = true);
     try {
-      final res = await ApiClient.dio.post('/proposals', data: {
-        'solicitacao_id': widget.request.id,
-        'valor': double.parse(_valorCtrl.text.replaceAll(',', '.')),
-        'prazo_dias': _prazoDias,
-        'mensagem': _mensagemCtrl.text.trim(),
-      });
-      final proposalId = res.data['data']?['id']?.toString() ?? res.data['id']?.toString();
+      final res = await ApiClient.dio.post(
+        '/proposals',
+        data: {
+          'solicitacao_id': widget.request.id,
+          'valor': double.parse(_valorCtrl.text.replaceAll(',', '.')),
+          'prazo_dias': _prazoDias,
+          'mensagem': _mensagemCtrl.text.trim(),
+        },
+      );
+      final proposalId =
+          res.data['data']?['id']?.toString() ?? res.data['id']?.toString();
       ref.invalidate(_providerRequestDetailProvider(widget.request.id));
       if (mounted) {
         Navigator.of(context).pop();
@@ -371,7 +404,8 @@ class _ProposalSheetState extends ConsumerState<_ProposalSheet> {
     if (e.contains('KYC_REQUIRED')) {
       return 'Verificação de identidade necessária para enviar propostas.';
     }
-    if (e.contains('403')) return 'Você não tem permissão para enviar propostas.';
+    if (e.contains('403'))
+      return 'Você não tem permissão para enviar propostas.';
     if (e.contains('400')) return 'Esta solicitação não aceita mais propostas.';
     return 'Não foi possível enviar a proposta. Tente novamente.';
   }
@@ -414,15 +448,18 @@ class _ProposalSheetState extends ConsumerState<_ProposalSheet> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                  fontSize: 13, color: AppColors.textSecondary),
+                fontSize: 13,
+                color: AppColors.textSecondary,
+              ),
             ),
             const SizedBox(height: 20),
 
             // ── Valor ─────────────────────────────────────
             TextFormField(
               controller: _valorCtrl,
-              keyboardType:
-                  const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'[\d,.]')),
               ],
@@ -430,7 +467,8 @@ class _ProposalSheetState extends ConsumerState<_ProposalSheet> {
                 labelText: 'Valor (R\$)',
                 prefixIcon: const Icon(Icons.payments_outlined),
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               validator: (v) {
                 if (v == null || v.trim().isEmpty) return 'Informe o valor';
@@ -448,13 +486,11 @@ class _ProposalSheetState extends ConsumerState<_ProposalSheet> {
                 labelText: 'Prazo',
                 prefixIcon: const Icon(Icons.calendar_today_outlined),
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               items: _prazos
-                  .map((p) => DropdownMenuItem(
-                        value: p.$1,
-                        child: Text(p.$2),
-                      ))
+                  .map((p) => DropdownMenuItem(value: p.$1, child: Text(p.$2)))
                   .toList(),
               onChanged: (v) => setState(() => _prazoDias = v ?? 1),
             ),
@@ -467,11 +503,11 @@ class _ProposalSheetState extends ConsumerState<_ProposalSheet> {
               maxLength: 500,
               decoration: InputDecoration(
                 labelText: 'Mensagem para o cliente',
-                hintText:
-                    'Explique como você pode ajudar, sua experiência...',
+                hintText: 'Explique como você pode ajudar, sua experiência...',
                 alignLabelWithHint: true,
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
               validator: (v) {
                 if (v == null || v.trim().isEmpty) {
@@ -493,19 +529,24 @@ class _ProposalSheetState extends ConsumerState<_ProposalSheet> {
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
                 child: _submitting
                     ? const SizedBox(
                         width: 22,
                         height: 22,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: AppColors.dark),
+                          strokeWidth: 2,
+                          color: AppColors.dark,
+                        ),
                       )
                     : const Text(
                         'Confirmar proposta',
                         style: TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w700),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
               ),
             ),

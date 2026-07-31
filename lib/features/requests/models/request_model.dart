@@ -38,32 +38,30 @@ class RequestModel {
   });
 
   factory RequestModel.fromJson(Map<String, dynamic> json) {
-    final categoria = json['categoria'] as Map<String, dynamic>?;
-    final endereco = json['endereco'] as Map<String, dynamic>?;
-    final cliente = json['cliente'] as Map<String, dynamic>?;
+    final categoria = _asStringMap(json['categoria']);
+    final endereco = _asStringMap(json['endereco']);
+    final cliente = _asStringMap(json['cliente']);
+    final minhaProposta = _asStringMap(json['minha_proposta']);
     return RequestModel(
-      id: json['id'] ?? '',
-      titulo: json['titulo'] ?? '',
-      descricao: json['descricao'] ?? '',
-      categoriaId: categoria?['id'] ?? json['categoria_id'] ?? '',
-      categoriaNome: categoria?['nome'],
-      enderecoId: endereco?['id'] ?? json['endereco_id'] ?? '',
+      id: _asString(json['id']),
+      titulo: _asString(json['titulo']),
+      descricao: _asString(json['descricao']),
+      categoriaId: _asString(categoria?['id'] ?? json['categoria_id']),
+      categoriaNome: _asNullableString(categoria?['nome']),
+      enderecoId: _asString(endereco?['id'] ?? json['endereco_id']),
       enderecoLabel: endereco != null
           ? '${endereco['rua'] ?? ''}, ${endereco['numero'] ?? ''}'
           : null,
-      enderecoBairro: endereco?['bairro'],
-      enderecoCidade: endereco?['cidade'],
-      urgencia: json['urgencia'] ?? 'MEDIA',
-      status: json['status'] ?? 'ABERTA',
-      clienteId: cliente?['id'] ?? json['cliente_id'] ?? '',
-      clienteNome: cliente?['nome'],
-      clienteFoto: cliente?['foto_perfil'],
-      criadoEm: json['criado_em'] != null
-          ? DateTime.tryParse(json['criado_em'])
-          : null,
-      totalPropostas: json['total_propostas'],
-      minhaPropostaId: (json['minha_proposta'] as Map<String, dynamic>?)?['id']
-          ?.toString(),
+      enderecoBairro: _asNullableString(endereco?['bairro']),
+      enderecoCidade: _asNullableString(endereco?['cidade']),
+      urgencia: _asString(json['urgencia'], fallback: 'MEDIA'),
+      status: _asString(json['status'], fallback: 'ABERTA'),
+      clienteId: _asString(cliente?['id'] ?? json['cliente_id']),
+      clienteNome: _asNullableString(cliente?['nome']),
+      clienteFoto: _asNullableString(cliente?['foto_perfil']),
+      criadoEm: _asDateTime(json['criado_em']),
+      totalPropostas: _asNullableInt(json['total_propostas']),
+      minhaPropostaId: _asNullableString(minhaProposta?['id']),
     );
   }
 
@@ -87,3 +85,30 @@ class RequestModel {
     };
   }
 }
+
+Map<String, dynamic>? _asStringMap(Object? value) => value is Map
+    ? value.map((key, value) => MapEntry(key.toString(), value))
+    : null;
+
+String _asString(Object? value, {String fallback = ''}) {
+  final text = value?.toString().trim();
+  return text == null || text.isEmpty ? fallback : text;
+}
+
+String? _asNullableString(Object? value) {
+  final text = value?.toString().trim();
+  return text == null || text.isEmpty ? null : text;
+}
+
+int? _asNullableInt(Object? value) => switch (value) {
+  int number => number,
+  num number => number.toInt(),
+  String text => num.tryParse(text.trim())?.toInt(),
+  _ => null,
+};
+
+DateTime? _asDateTime(Object? value) => value is DateTime
+    ? value
+    : value is String
+    ? DateTime.tryParse(value)
+    : null;

@@ -6,12 +6,13 @@ import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../models/dispute_model.dart';
+import '../services/dispute_response_parser.dart';
 
 final disputesProvider = FutureProvider<List<DisputeModel>>((ref) async {
   final res = await ApiClient.dio.get('/disputes');
-  final data = res.data['data'] ?? res.data;
-  final list = data['disputes'] ?? data;
-  return (list as List<dynamic>).map((e) => DisputeModel.fromJson(e as Map<String, dynamic>)).toList();
+  return parseDisputeList(
+    res.data,
+  ).map(DisputeModel.fromJson).toList(growable: false);
 });
 
 class DisputesListScreen extends ConsumerWidget {
@@ -26,12 +27,21 @@ class DisputesListScreen extends ConsumerWidget {
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         leading: BackButton(onPressed: () => context.pop()),
-        title: const Text('Disputas', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-        bottom: const PreferredSize(preferredSize: Size.fromHeight(1), child: Divider(height: 1)),
+        title: const Text(
+          'Disputas',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
       ),
       body: disputesAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-        error: (e, _) => Center(child: Text('Erro: $e')),
+        loading: () => const Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
+        error: (_, _) =>
+            const Center(child: Text('Nao foi possivel carregar as disputas.')),
         data: (disputes) {
           if (disputes.isEmpty) {
             return Center(
@@ -39,14 +49,28 @@ class DisputesListScreen extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    width: 80, height: 80,
-                    decoration: BoxDecoration(color: AppColors.successLight, shape: BoxShape.circle),
-                    child: const Icon(Icons.verified_user_rounded, size: 40, color: AppColors.success),
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      color: AppColors.successLight,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.verified_user_rounded,
+                      size: 40,
+                      color: AppColors.success,
+                    ),
                   ),
                   const SizedBox(height: 16),
-                  const Text('Nenhuma disputa', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  const Text(
+                    'Nenhuma disputa',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
                   const SizedBox(height: 4),
-                  const Text('Você não tem disputas abertas.', style: TextStyle(color: AppColors.textSecondary)),
+                  const Text(
+                    'Você não tem disputas abertas.',
+                    style: TextStyle(color: AppColors.textSecondary),
+                  ),
                 ],
               ),
             );
@@ -91,9 +115,15 @@ class _DisputeCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            border: Border.all(color: isActive ? AppColors.error.withValues(alpha: 0.2) : AppColors.border),
+            border: Border.all(
+              color: isActive
+                  ? AppColors.error.withValues(alpha: 0.2)
+                  : AppColors.border,
+            ),
             borderRadius: BorderRadius.circular(16),
-            color: isActive ? AppColors.errorLight.withValues(alpha: 0.5) : null,
+            color: isActive
+                ? AppColors.errorLight.withValues(alpha: 0.5)
+                : null,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -101,47 +131,91 @@ class _DisputeCard extends StatelessWidget {
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: statusColor.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       dispute.statusLabel.toUpperCase(),
-                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: statusColor, letterSpacing: 0.4),
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: statusColor,
+                        letterSpacing: 0.4,
+                      ),
                     ),
                   ),
                   const Spacer(),
                   Text(
                     dispute.codigoDisputa,
-                    style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 10),
               Text(
                 dispute.motivo.isNotEmpty
-                    ? (dispute.motivo.length > 70 ? '${dispute.motivo.substring(0, 70)}...' : dispute.motivo)
+                    ? (dispute.motivo.length > 70
+                          ? '${dispute.motivo.substring(0, 70)}...'
+                          : dispute.motivo)
                     : 'Serviço não concluído conforme combinado',
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               const SizedBox(height: 10),
               Row(
                 children: [
-                  AppAvatar(name: dispute.clienteNome, imageUrl: dispute.clienteFoto, radius: 14),
+                  AppAvatar(
+                    name: dispute.clienteNome,
+                    imageUrl: dispute.clienteFoto,
+                    radius: 14,
+                  ),
                   const SizedBox(width: 6),
-                  Text(dispute.clienteNome, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                  const Text(' vs ', style: TextStyle(fontSize: 12, color: AppColors.textTertiary)),
-                  AppAvatar(name: dispute.prestadorNome, imageUrl: dispute.prestadorFoto, radius: 14),
+                  Text(
+                    dispute.clienteNome,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const Text(
+                    ' vs ',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textTertiary,
+                    ),
+                  ),
+                  AppAvatar(
+                    name: dispute.prestadorNome,
+                    imageUrl: dispute.prestadorFoto,
+                    radius: 14,
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: Text(dispute.prestadorNome,
-                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                        overflow: TextOverflow.ellipsis),
+                    child: Text(
+                      dispute.prestadorNome,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   Text(
                     AppFormatters.currency(dispute.valorEmRetencao),
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ),
@@ -149,7 +223,10 @@ class _DisputeCard extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   AppFormatters.timeAgo(dispute.criadoEm!),
-                  style: const TextStyle(fontSize: 11, color: AppColors.textTertiary),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textTertiary,
+                  ),
                 ),
               ],
             ],

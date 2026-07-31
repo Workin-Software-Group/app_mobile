@@ -6,35 +6,21 @@ import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../models/dispute_model.dart';
+import '../services/dispute_response_parser.dart';
 
 // ── Provider ───────────────────────────────────────────────────────────────
 
-final disputeDetailProvider = FutureProvider.family<DisputeModel, String>((ref, id) async {
+final disputeDetailProvider = FutureProvider.family<DisputeModel, String>((
+  ref,
+  id,
+) async {
   final res = await ApiClient.dio.get('/disputes/$id');
-  final data = res.data['data'] ?? res.data;
-  final d = DisputeModel.fromJson(data);
+  final disputa = DisputeModel.fromJson(parseDisputeMap(res.data));
 
   // Monta timeline padrão se não vier da API
-  if (d.timeline.isEmpty) {
-    return DisputeModel(
-      id: d.id,
-      codigoDisputa: d.codigoDisputa,
-      ordemServicoId: d.ordemServicoId,
-      codigoOs: d.codigoOs,
-      status: d.status,
-      motivo: d.motivo,
-      clienteNome: d.clienteNome,
-      clienteFoto: d.clienteFoto,
-      prestadorNome: d.prestadorNome,
-      prestadorFoto: d.prestadorFoto,
-      valorEmRetencao: d.valorEmRetencao,
-      resolucao: d.resolucao,
-      criadoEm: d.criadoEm,
-      resolvidoEm: d.resolvidoEm,
-      timeline: _buildTimeline(d),
-    );
-  }
-  return d;
+  return disputa.timeline.isEmpty
+      ? disputa.comTimeline(_buildTimeline(disputa))
+      : disputa;
 });
 
 List<DisputeEvent> _buildTimeline(DisputeModel d) {
@@ -42,23 +28,30 @@ List<DisputeEvent> _buildTimeline(DisputeModel d) {
   return [
     DisputeEvent(
       titulo: 'Disputa aberta pelo cliente',
-      descricao: '${d.clienteNome} descreveu que o serviço foi parcialmente realizado e enviou evidências.',
+      descricao:
+          '${d.clienteNome} descreveu que o serviço foi parcialmente realizado e enviou evidências.',
       tipo: 'ABERTA',
       criadoEm: d.criadoEm ?? now.subtract(const Duration(hours: 4)),
       concluido: true,
     ),
     DisputeEvent(
       titulo: 'Evidências do prestador recebidas',
-      descricao: '${d.prestadorNome} enviou fotos e nota de materiais comprados.',
+      descricao:
+          '${d.prestadorNome} enviou fotos e nota de materiais comprados.',
       tipo: 'EVIDENCIA',
-      criadoEm: d.criadoEm?.add(const Duration(minutes: 36)) ?? now.subtract(const Duration(hours: 3)),
+      criadoEm:
+          d.criadoEm?.add(const Duration(minutes: 36)) ??
+          now.subtract(const Duration(hours: 3)),
       concluido: d.status != 'ABERTA',
     ),
     DisputeEvent(
       titulo: 'Mediação Workin em andamento',
-      descricao: 'Nossa equipe analisou as evidências e está conversando com as partes.',
+      descricao:
+          'Nossa equipe analisou as evidências e está conversando com as partes.',
       tipo: 'MEDIACAO',
-      criadoEm: d.status == 'EM_ANALISE' ? now.subtract(const Duration(hours: 1)) : null,
+      criadoEm: d.status == 'EM_ANALISE'
+          ? now.subtract(const Duration(hours: 1))
+          : null,
       concluido: d.status == 'FINALIZADA',
     ),
     DisputeEvent(
@@ -96,12 +89,21 @@ class DisputeDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         leading: BackButton(onPressed: () => context.pop()),
-        title: const Text('Disputa aberta', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-        bottom: const PreferredSize(preferredSize: Size.fromHeight(1), child: Divider(height: 1)),
+        title: const Text(
+          'Disputa aberta',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
       ),
       body: disputeAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-        error: (e, _) => Center(child: Text('Erro: $e')),
+        loading: () => const Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
+        error: (_, _) =>
+            const Center(child: Text('Nao foi possivel carregar a disputa.')),
         data: (dispute) => _DisputeBody(dispute: dispute),
       ),
     );
@@ -123,7 +125,11 @@ class _DisputeBody extends StatelessWidget {
           // ── Código ────────────────────────────────────────
           Text(
             '${dispute.codigoDisputa} · ${dispute.codigoOs}',
-            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w500,
+            ),
           ),
           const SizedBox(height: 14),
 
@@ -141,7 +147,10 @@ class _DisputeBody extends StatelessWidget {
 
           // ── Motivo ────────────────────────────────────────
           if (dispute.motivo.isNotEmpty) ...[
-            const Text('Motivo', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+            const Text(
+              'Motivo',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            ),
             const SizedBox(height: 8),
             Container(
               width: double.infinity,
@@ -151,13 +160,23 @@ class _DisputeBody extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: AppColors.border),
               ),
-              child: Text(dispute.motivo, style: const TextStyle(fontSize: 14, color: AppColors.textSecondary, height: 1.5)),
+              child: Text(
+                dispute.motivo,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: AppColors.textSecondary,
+                  height: 1.5,
+                ),
+              ),
             ),
             const SizedBox(height: 20),
           ],
 
           // ── Timeline ──────────────────────────────────────
-          const Text('Acompanhamento', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+          const Text(
+            'Acompanhamento',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
           const SizedBox(height: 14),
           _DisputeTimeline(events: dispute.timeline, status: dispute.status),
           const SizedBox(height: 32),
@@ -180,12 +199,11 @@ class _StatusBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isFinalizada
-            ? AppColors.successLight
-            : AppColors.errorLight,
+        color: isFinalizada ? AppColors.successLight : AppColors.errorLight,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: (isFinalizada ? AppColors.success : AppColors.error).withValues(alpha: 0.25),
+          color: (isFinalizada ? AppColors.success : AppColors.error)
+              .withValues(alpha: 0.25),
         ),
       ),
       child: Row(
@@ -213,26 +231,33 @@ class _StatusBanner extends StatelessWidget {
                   children: [
                     _StatusPill(
                       label: dispute.statusLabel.toUpperCase(),
-                      color: isFinalizada ? AppColors.success : AppColors.warning,
+                      color: isFinalizada
+                          ? AppColors.success
+                          : AppColors.warning,
                     ),
                     const SizedBox(width: 6),
-                    _StatusPill(
-                      label: 'MEDIAÇÃO',
-                      color: AppColors.info,
-                    ),
+                    _StatusPill(label: 'MEDIAÇÃO', color: AppColors.info),
                   ],
                 ),
                 const SizedBox(height: 6),
                 Text(
                   dispute.motivo.isNotEmpty
-                      ? (dispute.motivo.length > 50 ? '${dispute.motivo.substring(0, 50)}...' : dispute.motivo)
+                      ? (dispute.motivo.length > 50
+                            ? '${dispute.motivo.substring(0, 50)}...'
+                            : dispute.motivo)
                       : 'Serviço não concluído conforme combinado',
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 const Text(
                   'Mediadores · Beatriz · responde em até 24h',
-                  style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ],
             ),
@@ -258,7 +283,15 @@ class _StatusPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(5),
         border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
-      child: Text(label, style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: color, letterSpacing: 0.3)),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.w800,
+          color: color,
+          letterSpacing: 0.3,
+        ),
+      ),
     );
   }
 }
@@ -328,19 +361,41 @@ class _PartyCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(fontSize: 10, color: AppColors.textTertiary, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 10,
+              color: AppColors.textTertiary,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+            ),
+          ),
           const SizedBox(height: 8),
           Row(
             children: [
               AppAvatar(name: name, imageUrl: photo, radius: 16),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(name, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis),
+                child: Text(
+                  name,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 6),
-          Text(action, style: TextStyle(fontSize: 11, color: actionColor, fontWeight: FontWeight.w600)),
+          Text(
+            action,
+            style: TextStyle(
+              fontSize: 11,
+              color: actionColor,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ],
       ),
     );
@@ -370,12 +425,20 @@ class _RetentionCard extends StatelessWidget {
               children: [
                 const Text(
                   'VALOR EM RETENÇÃO',
-                  style: TextStyle(fontSize: 10, color: AppColors.textTertiary, fontWeight: FontWeight.w700, letterSpacing: 0.5),
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: AppColors.textTertiary,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   AppFormatters.currency(valor),
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ],
             ),
@@ -385,18 +448,29 @@ class _RetentionCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.primary.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.primary.withValues(alpha: 0.3)),
+              border: Border.all(
+                color: AppColors.primary.withValues(alpha: 0.3),
+              ),
             ),
             child: Row(
               children: [
                 Container(
-                  width: 8, height: 8,
-                  decoration: const BoxDecoration(color: AppColors.warning, shape: BoxShape.circle),
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                    color: AppColors.warning,
+                    shape: BoxShape.circle,
+                  ),
                 ),
                 const SizedBox(width: 6),
                 const Text(
                   'CONGELADO',
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: AppColors.dark, letterSpacing: 0.5),
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.dark,
+                    letterSpacing: 0.5,
+                  ),
                 ),
               ],
             ),
@@ -450,20 +524,30 @@ class _DisputeTimeline extends StatelessWidget {
                       color: isDone
                           ? AppColors.success
                           : isCurrent
-                              ? (isMediacao ? AppColors.warning : AppColors.primary)
-                              : AppColors.border,
+                          ? (isMediacao ? AppColors.warning : AppColors.primary)
+                          : AppColors.border,
                     ),
                     child: isDone
-                        ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
+                        ? const Icon(
+                            Icons.check_rounded,
+                            size: 14,
+                            color: Colors.white,
+                          )
                         : isCurrent
-                            ? Container(
-                                margin: const EdgeInsets.all(5),
-                                decoration: BoxDecoration(
-                                  color: isMediacao ? AppColors.dark : AppColors.dark,
-                                  shape: BoxShape.circle,
-                                ),
-                              )
-                            : const Icon(Icons.radio_button_unchecked_rounded, size: 14, color: AppColors.border),
+                        ? Container(
+                            margin: const EdgeInsets.all(5),
+                            decoration: BoxDecoration(
+                              color: isMediacao
+                                  ? AppColors.dark
+                                  : AppColors.dark,
+                              shape: BoxShape.circle,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.radio_button_unchecked_rounded,
+                            size: 14,
+                            color: AppColors.border,
+                          ),
                   ),
                   if (!isLast)
                     Container(
@@ -482,7 +566,9 @@ class _DisputeTimeline extends StatelessWidget {
               Expanded(
                 child: Container(
                   margin: EdgeInsets.only(bottom: isLast ? 0 : 12),
-                  padding: isCurrent ? const EdgeInsets.all(14) : const EdgeInsets.only(top: 2),
+                  padding: isCurrent
+                      ? const EdgeInsets.all(14)
+                      : const EdgeInsets.only(top: 2),
                   decoration: isCurrent
                       ? BoxDecoration(
                           color: isMediacao
@@ -490,7 +576,11 @@ class _DisputeTimeline extends StatelessWidget {
                               : AppColors.infoLight,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: (isMediacao ? AppColors.warning : AppColors.info).withValues(alpha: 0.3),
+                            color:
+                                (isMediacao
+                                        ? AppColors.warning
+                                        : AppColors.info)
+                                    .withValues(alpha: 0.3),
                           ),
                         )
                       : null,
@@ -501,8 +591,12 @@ class _DisputeTimeline extends StatelessWidget {
                         event.titulo,
                         style: TextStyle(
                           fontSize: 13,
-                          fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w600,
-                          color: isPending ? AppColors.textTertiary : AppColors.textPrimary,
+                          fontWeight: isCurrent
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                          color: isPending
+                              ? AppColors.textTertiary
+                              : AppColors.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -510,7 +604,9 @@ class _DisputeTimeline extends StatelessWidget {
                         event.descricao,
                         style: TextStyle(
                           fontSize: 12,
-                          color: isPending ? AppColors.textTertiary : AppColors.textSecondary,
+                          color: isPending
+                              ? AppColors.textTertiary
+                              : AppColors.textSecondary,
                           height: 1.4,
                         ),
                       ),
@@ -524,7 +620,9 @@ class _DisputeTimeline extends StatelessWidget {
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
                             color: isCurrent
-                                ? (isMediacao ? AppColors.warning : AppColors.info)
+                                ? (isMediacao
+                                      ? AppColors.warning
+                                      : AppColors.info)
                                 : AppColors.textTertiary,
                             letterSpacing: 0.3,
                           ),
@@ -532,7 +630,12 @@ class _DisputeTimeline extends StatelessWidget {
                       else if (isPending)
                         const Text(
                           'AGUARDANDO',
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.textTertiary, letterSpacing: 0.3),
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textTertiary,
+                            letterSpacing: 0.3,
+                          ),
                         ),
                     ],
                   ),

@@ -6,27 +6,20 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../discovery/services/search_ia_service.dart';
 import 'requests_list_screen.dart';
+import '../services/request_response_parser.dart';
 
 final categoriesProvider = FutureProvider<List<Map<String, dynamic>>>((
   ref,
 ) async {
   final res = await ApiClient.dio.get('/categories');
-  final data = res.data['data'] ?? res.data;
-  final list = data is Map ? data['categories'] ?? data['data'] ?? [] : data;
-  return (list as List<dynamic>)
-      .map((e) => Map<String, dynamic>.from(e as Map))
-      .toList();
+  return parseRequestList(res.data, 'categories');
 });
 
 final addressesProvider = FutureProvider<List<Map<String, dynamic>>>((
   ref,
 ) async {
   final res = await ApiClient.dio.get('/addresses');
-  final data = res.data['data'] ?? res.data;
-  final list = data is Map ? data['addresses'] ?? data['data'] ?? [] : data;
-  return (list as List<dynamic>)
-      .map((e) => Map<String, dynamic>.from(e as Map))
-      .toList();
+  return parseRequestList(res.data, 'addresses');
 });
 
 class CreateRequestScreen extends ConsumerStatefulWidget {
@@ -64,6 +57,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
   }
 
   Future<void> _submit() async {
+    if (_isLoading) return;
     if (!_formKey.currentState!.validate()) return;
     if (_categoriaId == null) {
       _showSnack('Selecione uma categoria');
@@ -102,7 +96,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
         );
       }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 

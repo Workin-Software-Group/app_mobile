@@ -583,7 +583,7 @@ class _WeekView extends StatelessWidget {
                                 onTap: event.isBlock
                                     ? null
                                     : () => context.push(
-                                        '${isProvider ? '/provider' : '/client'}/orders/${event.id}',
+                                        '${isProvider ? '/provider' : '/client'}/orders/${Uri.encodeComponent(event.id)}',
                                       ),
                                 child: Container(
                                   padding: const EdgeInsets.all(4),
@@ -781,7 +781,7 @@ class _DayView extends StatelessWidget {
           onTap: e.isBlock
               ? null
               : () => context.push(
-                  '${isProvider ? '/provider' : '/client'}/orders/${e.id}',
+                  '${isProvider ? '/provider' : '/client'}/orders/${Uri.encodeComponent(e.id)}',
                 ),
           child: Container(
             padding: const EdgeInsets.all(14),
@@ -1160,6 +1160,7 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final start = DateTime(
       _date.year,
       _date.month,
@@ -1345,8 +1346,22 @@ class _BlocksView extends ConsumerWidget {
                       size: 20,
                     ),
                     onPressed: () async {
-                      await ApiClient.dio.delete('/schedule/blocks/${b.id}');
-                      ref.invalidate(blocksProvider);
+                      try {
+                        await ApiClient.dio.delete(
+                          '/schedule/blocks/${Uri.encodeComponent(b.id)}',
+                        );
+                        ref.invalidate(blocksProvider);
+                      } catch (_) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Nao foi possivel remover o bloqueio.',
+                              ),
+                            ),
+                          );
+                        }
+                      }
                     },
                   ),
                 ],

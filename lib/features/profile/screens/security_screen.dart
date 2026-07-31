@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
+import '../services/profile_response_parser.dart';
 
 // ── Models ────────────────────────────────────────────────────────────────────
 class SessionModel {
@@ -24,34 +25,29 @@ class SessionModel {
   });
 
   factory SessionModel.fromJson(Map<String, dynamic> j) => SessionModel(
-    id: j['id'] ?? '',
+    id: profileString(j['id']),
     device: j['device'] ?? j['dispositivo'] ?? 'Dispositivo desconhecido',
     location: j['location'] ?? j['localizacao'] ?? 'Local desconhecido',
     timeAgo: j['time_ago'] ?? j['tempo'] ?? 'Agora',
-    isCurrent: j['is_current'] ?? j['atual'] ?? false,
-    deviceType: j['device_type'] ?? 'browser',
+    isCurrent: profileBool(j['is_current'] ?? j['atual']),
+    deviceType: profileString(j['device_type'], fallback: 'browser'),
   );
 }
 
 // ── Providers ─────────────────────────────────────────────────────────────────
 final securityScoreProvider = FutureProvider<double>((ref) async {
-  try {
-    final res = await ApiClient.dio.get('/users/me/security-score');
-    final data = res.data['data'] ?? res.data;
-    return (data['score'] as num?)?.toDouble() ?? 7.0;
-  } catch (_) {
-    return 7.0;
-  }
+  final res = await ApiClient.dio.get('/users/me/security-score');
+  final data = profileMapFromResponse(res.data);
+  return profileDouble(data['score']);
 });
 
 final sessionsProvider = FutureProvider<List<SessionModel>>((ref) async {
   try {
     final res = await ApiClient.dio.get('/users/me/sessions');
-    final data = res.data['data'] ?? res.data;
-    final list = data['sessions'] ?? data;
-    return (list as List)
-        .map((e) => SessionModel.fromJson(e as Map<String, dynamic>))
-        .toList();
+    return profileListFromResponse(
+      res.data,
+      'sessions',
+    ).map(SessionModel.fromJson).toList(growable: false);
   } catch (_) {
     return [
       const SessionModel(
@@ -129,9 +125,13 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
     );
     if (ok == true) {
       try {
-        await ApiClient.dio.delete('/users/me/sessions/${session.id}');
+        await ApiClient.dio.delete(
+          '/users/me/sessions/${Uri.encodeComponent(session.id)}',
+        );
         ref.invalidate(sessionsProvider);
-      } catch (_) {}
+      } catch (_) {
+        if (mounted) _showSecurityActionError(context);
+      }
     }
   }
 
@@ -170,7 +170,9 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
       try {
         await ApiClient.dio.delete('/users/me/sessions');
         ref.invalidate(sessionsProvider);
-      } catch (_) {}
+      } catch (_) {
+        if (mounted) _showSecurityActionError(context);
+      }
     }
   }
 
@@ -838,11 +840,11 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
         );
         Navigator.of(context).pop();
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.toString()),
+            content: Text('Nao foi possivel alterar a senha.'),
             backgroundColor: AppColors.error,
           ),
         );
@@ -1021,4 +1023,13 @@ class _PassField extends StatelessWidget {
       ],
     );
   }
+}
+
+void _showSecurityActionError(BuildContext context) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(
+      content: Text('Nao foi possivel concluir a operacao de seguranca.'),
+      backgroundColor: AppColors.error,
+    ),
+  );
 }

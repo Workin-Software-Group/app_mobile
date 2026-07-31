@@ -31,6 +31,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   double get _total => widget.valor + _taxa;
 
   Future<void> _pay() async {
+    if (_isLoading) return;
     setState(() => _isLoading = true);
     try {
       await ApiClient.dio.post(
@@ -51,17 +52,17 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       if (mounted) {
         context.pushReplacement('/payment-success');
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString()),
+          const SnackBar(
+            content: Text('Nao foi possivel processar o pagamento.'),
             backgroundColor: AppColors.error,
           ),
         );
       }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
