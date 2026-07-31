@@ -5,8 +5,8 @@ class WalletModel {
   const WalletModel({required this.saldo, required this.saldoBloqueado});
 
   factory WalletModel.fromJson(Map<String, dynamic> json) => WalletModel(
-    saldo: (json['saldo'] ?? 0).toDouble(),
-    saldoBloqueado: (json['saldo_bloqueado'] ?? 0).toDouble(),
+    saldo: _asDouble(json['saldo']),
+    saldoBloqueado: _asDouble(json['saldo_bloqueado']),
   );
 
   double get saldoTotal => saldo + saldoBloqueado;
@@ -34,16 +34,16 @@ class TransactionModel {
   });
 
   factory TransactionModel.fromJson(Map<String, dynamic> json) {
-    final os = json['ordem_servico'] as Map<String, dynamic>?;
+    final os = _asStringMap(json['ordem_servico']);
     return TransactionModel(
-      id: json['id'] ?? '',
-      tipo: json['tipo'] ?? '',
-      valor: (json['valor_total'] ?? json['valor'] ?? 0).toDouble(),
-      status: json['status'] ?? '',
-      descricao: json['descricao'],
-      criadoEm: json['criado_em'] != null ? DateTime.tryParse(json['criado_em']) : null,
-      osId: os?['id'],
-      codigoOs: os?['codigo_os'],
+      id: _asString(json['id']),
+      tipo: _asString(json['tipo']),
+      valor: _asDouble(json['valor_total'] ?? json['valor']),
+      status: _asString(json['status']),
+      descricao: _asNullableString(json['descricao']),
+      criadoEm: _asDateTime(json['criado_em']),
+      osId: _asNullableString(os?['id']),
+      codigoOs: _asNullableString(os?['codigo_os']),
     );
   }
 
@@ -59,3 +59,26 @@ class TransactionModel {
     _ => tipo,
   };
 }
+
+Map<String, dynamic>? _asStringMap(Object? value) => value is Map
+    ? value.map((key, value) => MapEntry(key.toString(), value))
+    : null;
+
+String _asString(Object? value) => value?.toString().trim() ?? '';
+
+String? _asNullableString(Object? value) {
+  final text = value?.toString().trim();
+  return text == null || text.isEmpty ? null : text;
+}
+
+double _asDouble(Object? value) => switch (value) {
+  num number => number.toDouble(),
+  String text => double.tryParse(text.trim()) ?? 0,
+  _ => 0,
+};
+
+DateTime? _asDateTime(Object? value) => value is DateTime
+    ? value
+    : value is String
+    ? DateTime.tryParse(value)
+    : null;

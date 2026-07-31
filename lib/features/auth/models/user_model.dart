@@ -24,17 +24,21 @@ class UserModel {
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json) => UserModel(
-    id: json['id'] ?? '',
-    nome: json['nome'] ?? '',
-    email: json['email'] ?? '',
-    telefone: json['telefone'],
-    tipoUsuario: json['tipo_usuario'] ?? 'CLIENTE',
-    isVerificado: json['is_verificado'] ?? false,
-    isAtivo: json['is_ativo'] ?? true,
-    fotoPerfil: json['foto_perfil'],
-    ultimoLogin: json['ultimo_login'] != null ? DateTime.tryParse(json['ultimo_login']) : null,
-    criadoEm: json['criado_em'] != null ? DateTime.tryParse(json['criado_em']) : null,
+    id: json['id']?.toString() ?? '',
+    nome: json['nome']?.toString() ?? '',
+    email: json['email']?.toString() ?? '',
+    telefone: json['telefone']?.toString(),
+    tipoUsuario: json['tipo_usuario']?.toString() ?? 'CLIENTE',
+    isVerificado: json['is_verificado'] == true,
+    isAtivo: json['is_ativo'] != false,
+    fotoPerfil: json['foto_perfil']?.toString(),
+    ultimoLogin: _lerData(json['ultimo_login']),
+    criadoEm: _lerData(json['criado_em']),
   );
+
+  static DateTime? _lerData(Object? valor) {
+    return valor is String ? DateTime.tryParse(valor) : null;
+  }
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -52,9 +56,21 @@ class UserModel {
   bool get isAmbos => tipoUsuario == 'AMBOS';
 
   String get initials {
-    final parts = nome.trim().split(' ');
-    if (parts.length >= 2) return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
-    return nome.substring(0, nome.length.clamp(0, 2)).toUpperCase();
+    final partes = nome
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((parte) => parte.isNotEmpty)
+        .toList(growable: false);
+
+    if (partes.isEmpty) return '';
+    if (partes.length == 1) {
+      final primeiroNome = partes.first;
+      return primeiroNome
+          .substring(0, primeiroNome.length.clamp(0, 2))
+          .toUpperCase();
+    }
+
+    return '${partes.first[0]}${partes.last[0]}'.toUpperCase();
   }
 
   UserModel copyWith({

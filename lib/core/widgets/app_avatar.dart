@@ -24,15 +24,13 @@ class AppAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final resolvedImageUrl = imageUrl?.trim();
     final hasImage = resolvedImageUrl != null && resolvedImageUrl.isNotEmpty;
-    final isNetworkImage =
-        hasImage &&
-        (resolvedImageUrl.startsWith('http://') ||
-            resolvedImageUrl.startsWith('https://'));
+    final isNetworkImage = hasImage && _ehUrlHttps(resolvedImageUrl);
+    final isLocalImage = hasImage && _ehCaminhoLocal(resolvedImageUrl);
 
     final widget = CircleAvatar(
       radius: radius,
-      backgroundColor: _colorForName(name),
-      child: hasImage
+      backgroundColor: _corParaNome(name),
+      child: hasImage && (isNetworkImage || isLocalImage)
           ? ClipOval(
               child: isNetworkImage
                   ? CachedNetworkImage(
@@ -40,17 +38,17 @@ class AppAvatar extends StatelessWidget {
                       width: radius * 2,
                       height: radius * 2,
                       fit: BoxFit.cover,
-                      errorWidget: (context, error, stackTrace) => _initials,
+                      errorWidget: (context, error, stackTrace) => _iniciais,
                     )
                   : Image.file(
                       File(resolvedImageUrl),
                       width: radius * 2,
                       height: radius * 2,
                       fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => _initials,
+                      errorBuilder: (context, error, stackTrace) => _iniciais,
                     ),
             )
-          : _initials,
+          : _iniciais,
     );
 
     if (!showBadge) return widget;
@@ -75,13 +73,14 @@ class AppAvatar extends StatelessWidget {
     );
   }
 
-  Widget get _initials {
-    final parts = name.trim().split(' ');
-    final initials = parts.length >= 2
-        ? '${parts.first[0]}${parts.last[0]}'.toUpperCase()
-        : name.substring(0, name.length.clamp(0, 2)).toUpperCase();
+  Widget get _iniciais {
+    final partes = name.trim().split(RegExp(r'\s+'));
+    final iniciais = partes.length >= 2
+        ? '${_primeiroCaractere(partes.first)}${_primeiroCaractere(partes.last)}'
+              .toUpperCase()
+        : _primeirosCaracteres(name.trim(), 2).toUpperCase();
     return Text(
-      initials,
+      iniciais,
       style: TextStyle(
         color: Colors.white,
         fontSize: radius * 0.55,
@@ -90,7 +89,24 @@ class AppAvatar extends StatelessWidget {
     );
   }
 
-  Color _colorForName(String name) {
+  bool _ehUrlHttps(String valor) {
+    final uri = Uri.tryParse(valor);
+    return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
+  }
+
+  bool _ehCaminhoLocal(String valor) {
+    final uri = Uri.tryParse(valor);
+    return RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(valor) ||
+        (uri != null && !uri.hasScheme);
+  }
+
+  String _primeiroCaractere(String valor) => _primeirosCaracteres(valor, 1);
+
+  String _primeirosCaracteres(String valor, int quantidade) {
+    return String.fromCharCodes(valor.runes.take(quantidade));
+  }
+
+  Color _corParaNome(String name) {
     final colors = [
       const Color(0xFF1ABC9C),
       const Color(0xFF2980B9),

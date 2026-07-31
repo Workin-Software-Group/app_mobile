@@ -7,31 +7,24 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
 import '../../orders/models/order_model.dart';
+import '../services/review_response_parser.dart';
 
 final sentReviewsProvider = FutureProvider<List<SentReview>>((ref) async {
   final ordersResponse = await ApiClient.dio.get(
     '/orders',
     queryParameters: {'role': 'client', 'status': 'FINALIZADO', 'limit': 100},
   );
-  final ordersData = ordersResponse.data['data'] ?? ordersResponse.data;
-  final ordersList = ordersData is Map
-      ? ordersData['orders'] ?? ordersData['data'] ?? []
-      : ordersData;
-  final orders = (ordersList as List<dynamic>)
-      .map((e) => OrderModel.fromJson(e as Map<String, dynamic>))
-      .toList();
+  final orders = parseReviewList(
+    ordersResponse.data,
+    'orders',
+  ).map(OrderModel.fromJson).toList(growable: false);
 
   final reviews = <SentReview>[];
   for (final order in orders) {
     final reviewResponse = await ApiClient.dio.get(
-      '/reviews/order/${order.id}',
+      '/reviews/order/${Uri.encodeComponent(order.id)}',
     );
-    final reviewData = reviewResponse.data['data'] ?? reviewResponse.data;
-    final reviewList = reviewData is Map
-        ? reviewData['reviews'] ?? reviewData['data'] ?? []
-        : reviewData;
-    for (final raw in reviewList as List<dynamic>) {
-      final json = Map<String, dynamic>.from(raw as Map);
+    for (final json in parseReviewList(reviewResponse.data, 'reviews')) {
       if (json['tipo_avaliacao'] == 'CLIENTE_AVALIA_PRESTADOR') {
         reviews.add(SentReview.fromJson(json, order));
       }
@@ -154,7 +147,9 @@ class _SentReviewCard extends StatelessWidget {
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
-        onTap: () => context.push('/client/orders/${review.order.id}'),
+        onTap: () => context.push(
+          '/client/orders/${Uri.encodeComponent(review.order.id)}',
+        ),
         borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: const EdgeInsets.all(14),

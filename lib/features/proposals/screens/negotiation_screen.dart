@@ -7,15 +7,16 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../orders/screens/orders_list_screen.dart';
 import '../models/proposal_model.dart';
+import '../services/proposal_response_parser.dart';
 
 final proposalHistoryProvider =
     FutureProvider.family<List<ProposalModel>, String>((ref, id) async {
-      final res = await ApiClient.dio.get('/proposals/$id/history');
-      final data = res.data['data'] ?? res.data;
-      final list = data is Map ? data['rounds'] ?? data['data'] ?? [] : data;
-      return (list as List<dynamic>)
-          .map((e) => ProposalModel.fromJson(e as Map<String, dynamic>))
-          .toList();
+      final safeId = Uri.encodeComponent(id);
+      final res = await ApiClient.dio.get('/proposals/$safeId/history');
+      return parseProposalList(
+        res.data,
+        'rounds',
+      ).map(ProposalModel.fromJson).toList(growable: false);
     });
 
 class NegotiationScreen extends ConsumerStatefulWidget {
@@ -66,12 +67,14 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
   }
 
   Future<void> _accept(String id, double valor) async {
+    if (_isLoading) return;
     setState(() => _isLoading = true);
     try {
-      final res = await ApiClient.dio.patch('/proposals/$id/accept');
-      final data = res.data['data'] ?? res.data;
+      final safeId = Uri.encodeComponent(id);
+      final res = await ApiClient.dio.patch('/proposals/$safeId/accept');
+      final data = parseProposalMap(res.data);
       final order = data['ordem_servico'] ?? data['order'];
-      final orderId = order?['id']?.toString();
+      final orderId = order is Map ? order['id']?.toString().trim() : null;
       if (orderId == null || orderId.isEmpty) {
         throw const FormatException(
           'OS criada, mas sem identificador retornado',
@@ -87,33 +90,41 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
       if (mounted) {
         if (widget.isClient) {
           // Vai para tela de pagamento com o valor
-          context.push(
-            '/payment/$orderId?valor=$valor&titulo=${Uri.encodeComponent(widget.requestTitle)}',
-          );
+          final safeOrderId = Uri.encodeComponent(orderId);
+          final query = Uri(
+            queryParameters: {
+              'valor': valor.toString(),
+              'titulo': widget.requestTitle,
+            },
+          ).query;
+          context.pushReplacement('/payment/$safeOrderId?$query');
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Proposta aceita! Aguardando pagamento do cliente.'),
+              content: Text(
+                'Proposta aceita! Aguardando pagamento do cliente.',
+              ),
             ),
           );
           context.pop();
         }
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString()),
+          const SnackBar(
+            content: Text('Nao foi possivel aceitar a proposta.'),
             backgroundColor: AppColors.error,
           ),
         );
       }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
   Future<void> _reject(String id) async {
+    if (_isLoading) return;
     final ok = await _confirm(
       'Recusar proposta?',
       widget.isClient
@@ -121,11 +132,19 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
           : 'O cliente será notificado da recusa.',
     );
     if (!ok || !mounted) return;
-    await ApiClient.dio.patch('/proposals/$id/reject');
-    if (mounted) context.pop();
+    setState(() => _isLoading = true);
+    try {
+      await ApiClient.dio.patch('/proposals/${Uri.encodeComponent(id)}/reject');
+      if (mounted) context.pop();
+    } catch (_) {
+      if (mounted) _showProposalActionError(context);
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   Future<void> _sendCounter(String parentId) async {
+    if (_isLoading) return;
     final valorText = _valorCtrl.text
         .replaceAll(',', '.')
         .replaceAll('R\$', '')
@@ -146,7 +165,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
     setState(() => _isLoading = true);
     try {
       await ApiClient.dio.post(
-        '/proposals/$parentId/counter',
+        '/proposals/${Uri.encodeComponent(parentId)}/counter',
         data: {
           'valor': valor,
           'prazo_dias': 1,
@@ -160,17 +179,17 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
       });
       ref.invalidate(proposalHistoryProvider(widget.proposalId));
       _scrollBottom();
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(e.toString()),
+          const SnackBar(
+            content: Text('Nao foi possivel enviar a contraproposta.'),
             backgroundColor: AppColors.error,
           ),
         );
       }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -235,7 +254,9 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppColors.primary),
         ),
-        error: (e, _) => Center(child: Text('Erro: $e')),
+        error: (_, _) => const Center(
+          child: Text('Nao foi possivel carregar a negociacao.'),
+        ),
         data: (rounds) {
           if (rounds.isEmpty) {
             return const Center(
@@ -246,11 +267,14 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
             );
           }
           final latest = rounds.last;
-          final canRespond = latest.status == 'ENVIADA' || latest.status == 'CONTRAPROPOSTA';
+          final canRespond =
+              latest.status == 'ENVIADA' || latest.status == 'CONTRAPROPOSTA';
           // Rodadas ímpares são enviadas pelo prestador (vez do cliente);
           // rodadas pares são contrapropostas do cliente (vez do prestador).
           final sentByProvider = latest.rodadaNegociacao.isOdd;
-          final isMyTurn = canRespond && (widget.isClient ? sentByProvider : !sentByProvider);
+          final isMyTurn =
+              canRespond &&
+              (widget.isClient ? sentByProvider : !sentByProvider);
 
           _scrollBottom();
 
@@ -258,7 +282,11 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
             children: [
               // ── Banner "Sua vez de responder" ───────────
               if (isMyTurn)
-                _TurnBanner(proposal: latest, totalRounds: rounds.length, isClient: widget.isClient),
+                _TurnBanner(
+                  proposal: latest,
+                  totalRounds: rounds.length,
+                  isClient: widget.isClient,
+                ),
 
               // ── Lista de propostas/contrapropostas ───────
               Expanded(
@@ -307,13 +335,26 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
   }
 }
 
+void _showProposalActionError(BuildContext context) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(
+      content: Text('Nao foi possivel atualizar a proposta.'),
+      backgroundColor: AppColors.error,
+    ),
+  );
+}
+
 // ── Banner "Sua vez de responder" ─────────────────────────────────────────
 class _TurnBanner extends StatelessWidget {
   final ProposalModel proposal;
   final int totalRounds;
   final bool isClient;
 
-  const _TurnBanner({required this.proposal, required this.totalRounds, required this.isClient});
+  const _TurnBanner({
+    required this.proposal,
+    required this.totalRounds,
+    required this.isClient,
+  });
 
   @override
   Widget build(BuildContext context) {

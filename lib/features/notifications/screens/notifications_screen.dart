@@ -4,42 +4,19 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
+import '../models/notification_model.dart';
+import '../services/notification_response_parser.dart';
 
-class NotificationModel {
-  final String id;
-  final String titulo;
-  final String corpo;
-  final String tipo;
-  final bool lida;
-  final String? entidadeId;
-  final DateTime? criadoEm;
-
-  const NotificationModel({
-    required this.id,
-    required this.titulo,
-    required this.corpo,
-    required this.tipo,
-    required this.lida,
-    this.entidadeId,
-    this.criadoEm,
-  });
-
-  factory NotificationModel.fromJson(Map<String, dynamic> json) => NotificationModel(
-    id: json['id'] ?? '',
-    titulo: json['titulo'] ?? '',
-    corpo: json['corpo'] ?? '',
-    tipo: json['tipo'] ?? '',
-    lida: json['lida'] ?? false,
-    entidadeId: json['entidade_id'],
-    criadoEm: json['criado_em'] != null ? DateTime.tryParse(json['criado_em']) : null,
+final notificationsProvider = FutureProvider<List<NotificationModel>>((
+  ref,
+) async {
+  final res = await ApiClient.dio.get(
+    '/notifications',
+    queryParameters: {'limit': 30},
   );
-}
-
-final notificationsProvider = FutureProvider<List<NotificationModel>>((ref) async {
-  final res = await ApiClient.dio.get('/notifications', queryParameters: {'limit': 30});
-  final data = res.data['data'] ?? res.data;
-  final list = data['notifications'] ?? data;
-  return (list as List<dynamic>).map((e) => NotificationModel.fromJson(e as Map<String, dynamic>)).toList();
+  return parseNotificationList(
+    res.data,
+  ).map(NotificationModel.fromJson).toList(growable: false);
 });
 
 class NotificationsScreen extends ConsumerWidget {
@@ -54,21 +31,43 @@ class NotificationsScreen extends ConsumerWidget {
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         leading: BackButton(onPressed: () => context.pop()),
-        title: const Text('Notificações', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        title: const Text(
+          'Notificações',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ),
         actions: [
           TextButton(
             onPressed: () async {
-              await ApiClient.dio.patch('/notifications/read-all');
-              ref.invalidate(notificationsProvider);
+              try {
+                await ApiClient.dio.patch('/notifications/read-all');
+                ref.invalidate(notificationsProvider);
+              } catch (_) {
+                if (!context.mounted) return;
+                _showActionError(context);
+              }
             },
-            child: const Text('Marcar todas', style: TextStyle(color: AppColors.textSecondary, fontSize: 12, fontWeight: FontWeight.w500)),
+            child: const Text(
+              'Marcar todas',
+              style: TextStyle(
+                color: AppColors.textSecondary,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ),
         ],
-        bottom: const PreferredSize(preferredSize: Size.fromHeight(1), child: Divider(height: 1)),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
       ),
       body: notifsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-        error: (e, _) => Center(child: Text('Erro: $e')),
+        loading: () => const Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
+        error: (_, _) => const Center(
+          child: Text('Nao foi possivel carregar as notificacoes.'),
+        ),
         data: (notifs) {
           if (notifs.isEmpty) {
             return Center(
@@ -76,23 +75,37 @@ class NotificationsScreen extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    width: 80, height: 80,
-                    decoration: BoxDecoration(color: AppColors.surfaceVariant, shape: BoxShape.circle),
-                    child: const Icon(Icons.notifications_off_outlined, size: 38, color: AppColors.textTertiary),
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceVariant,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.notifications_off_outlined,
+                      size: 38,
+                      color: AppColors.textTertiary,
+                    ),
                   ),
                   const SizedBox(height: 16),
-                  const Text('Nenhuma notificação', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  const Text(
+                    'Nenhuma notificação',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
                   const SizedBox(height: 4),
-                  const Text('Você está em dia!', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                  const Text(
+                    'Você está em dia!',
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 13,
+                    ),
+                  ),
                 ],
               ),
             );
           }
 
-          // Agrupa por dia
-          final today = notifs.where((n) => n.criadoEm != null && DateTime.now().difference(n.criadoEm!).inHours < 24).toList();
-          final yesterday = notifs.where((n) => n.criadoEm != null && DateTime.now().difference(n.criadoEm!).inHours >= 24 && DateTime.now().difference(n.criadoEm!).inHours < 48).toList();
-          final older = notifs.where((n) => n.criadoEm == null || DateTime.now().difference(n.criadoEm!).inHours >= 48).toList();
+          final groups = groupNotificationsByDate(notifs, DateTime.now());
 
           return RefreshIndicator(
             color: AppColors.primary,
@@ -100,17 +113,19 @@ class NotificationsScreen extends ConsumerWidget {
             child: ListView(
               padding: const EdgeInsets.only(bottom: 100),
               children: [
-                if (today.isNotEmpty) ...[
+                if (groups.today.isNotEmpty) ...[
                   _GroupHeader('HOJE'),
-                  ...today.map((n) => _NotifTile(notif: n, ref: ref)),
+                  ...groups.today.map((n) => _NotifTile(notif: n, ref: ref)),
                 ],
-                if (yesterday.isNotEmpty) ...[
+                if (groups.yesterday.isNotEmpty) ...[
                   _GroupHeader('ONTEM'),
-                  ...yesterday.map((n) => _NotifTile(notif: n, ref: ref)),
+                  ...groups.yesterday.map(
+                    (n) => _NotifTile(notif: n, ref: ref),
+                  ),
                 ],
-                if (older.isNotEmpty) ...[
+                if (groups.older.isNotEmpty) ...[
                   _GroupHeader('ANTERIORES'),
-                  ...older.map((n) => _NotifTile(notif: n, ref: ref)),
+                  ...groups.older.map((n) => _NotifTile(notif: n, ref: ref)),
                 ],
               ],
             ),
@@ -119,6 +134,31 @@ class NotificationsScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+({
+  List<NotificationModel> today,
+  List<NotificationModel> yesterday,
+  List<NotificationModel> older,
+})
+groupNotificationsByDate(List<NotificationModel> notifications, DateTime now) {
+  final startToday = DateTime(now.year, now.month, now.day);
+  final startYesterday = startToday.subtract(const Duration(days: 1));
+  final today = <NotificationModel>[];
+  final yesterday = <NotificationModel>[];
+  final older = <NotificationModel>[];
+
+  for (final notification in notifications) {
+    final createdAt = notification.criadoEm?.toLocal();
+    if (createdAt == null || createdAt.isBefore(startYesterday)) {
+      older.add(notification);
+    } else if (createdAt.isBefore(startToday)) {
+      yesterday.add(notification);
+    } else {
+      today.add(notification);
+    }
+  }
+  return (today: today, yesterday: yesterday, older: older);
 }
 
 class _GroupHeader extends StatelessWidget {
@@ -132,7 +172,12 @@ class _GroupHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
       child: Text(
         title,
-        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textTertiary, letterSpacing: 0.8),
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textTertiary,
+          letterSpacing: 0.8,
+        ),
       ),
     );
   }
@@ -151,9 +196,17 @@ class _NotifTile extends StatelessWidget {
     return Dismissible(
       key: Key(notif.id),
       direction: DismissDirection.endToStart,
-      onDismissed: (_) async {
-        await ApiClient.dio.delete('/notifications/${notif.id}');
-        ref.invalidate(notificationsProvider);
+      confirmDismiss: (_) async {
+        try {
+          await ApiClient.dio.delete(
+            '/notifications/${Uri.encodeComponent(notif.id)}',
+          );
+          ref.invalidate(notificationsProvider);
+          return true;
+        } catch (_) {
+          if (context.mounted) _showActionError(context);
+          return false;
+        }
       },
       background: Container(
         alignment: Alignment.centerRight,
@@ -164,23 +217,35 @@ class _NotifTile extends StatelessWidget {
       child: GestureDetector(
         onTap: () async {
           if (!notif.lida) {
-            await ApiClient.dio.patch('/notifications/${notif.id}/read');
-            ref.invalidate(notificationsProvider);
+            try {
+              await ApiClient.dio.patch(
+                '/notifications/${Uri.encodeComponent(notif.id)}/read',
+              );
+              ref.invalidate(notificationsProvider);
+            } catch (_) {
+              if (context.mounted) _showActionError(context);
+            }
           }
           if (!context.mounted) return;
           // Deep link
           _deepLink(context, notif);
         },
         child: Container(
-          color: notif.lida ? AppColors.surface : AppColors.primary.withValues(alpha: 0.03),
+          color: notif.lida
+              ? AppColors.surface
+              : AppColors.primary.withValues(alpha: 0.03),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Ícone circular
               Container(
-                width: 44, height: 44,
-                decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  shape: BoxShape.circle,
+                ),
                 child: Icon(icon, color: iconColor, size: 22),
               ),
               const SizedBox(width: 14),
@@ -196,29 +261,44 @@ class _NotifTile extends StatelessWidget {
                             notif.titulo,
                             style: TextStyle(
                               fontSize: 13,
-                              fontWeight: notif.lida ? FontWeight.w500 : FontWeight.w700,
+                              fontWeight: notif.lida
+                                  ? FontWeight.w500
+                                  : FontWeight.w700,
                             ),
                           ),
                         ),
                         if (!notif.lida)
                           Container(
-                            width: 7, height: 7,
+                            width: 7,
+                            height: 7,
                             margin: const EdgeInsets.only(top: 4, left: 6),
-                            decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+                            decoration: const BoxDecoration(
+                              color: AppColors.primary,
+                              shape: BoxShape.circle,
+                            ),
                           ),
                       ],
                     ),
                     const SizedBox(height: 3),
                     Text(
                       notif.corpo,
-                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.4),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                        height: 1.4,
+                      ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      notif.criadoEm != null ? AppFormatters.timeAgo(notif.criadoEm!) : '',
-                      style: const TextStyle(fontSize: 11, color: AppColors.textTertiary),
+                      notif.criadoEm != null
+                          ? AppFormatters.timeAgo(notif.criadoEm!)
+                          : '',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textTertiary,
+                      ),
                     ),
                   ],
                 ),
@@ -231,31 +311,84 @@ class _NotifTile extends StatelessWidget {
   }
 
   (IconData, Color, Color) _iconConfig(String tipo) => switch (tipo) {
-    'PAGAMENTO_LIBERADO' => (Icons.bolt_rounded, AppColors.successLight, AppColors.success),
-    'NOVA_MENSAGEM' => (Icons.chat_bubble_rounded, AppColors.infoLight, AppColors.info),
-    'NOVA_SOLICITACAO' || 'NOVA_SOLICITACAO_COMPATIVEL' => (Icons.bolt_rounded, AppColors.primaryLight, AppColors.dark),
-    'PROPOSTA_ACEITA' => (Icons.check_circle_rounded, AppColors.successLight, AppColors.success),
-    'AVALIACAO_RECEBIDA' => (Icons.star_rounded, AppColors.primaryLight, AppColors.warning),
-    'KYC_APROVADO' => (Icons.verified_user_rounded, AppColors.successLight, AppColors.success),
-    'KYC_RECUSADO' => (Icons.gpp_bad_rounded, AppColors.errorLight, AppColors.error),
-    'LEMBRETE_SERVICO' => (Icons.calendar_today_rounded, AppColors.infoLight, AppColors.info),
-    'DISPUTA_ABERTA' => (Icons.gavel_rounded, AppColors.errorLight, AppColors.error),
-    _ => (Icons.notifications_rounded, AppColors.surfaceVariant, AppColors.textSecondary),
+    'PAGAMENTO_LIBERADO' => (
+      Icons.bolt_rounded,
+      AppColors.successLight,
+      AppColors.success,
+    ),
+    'NOVA_MENSAGEM' => (
+      Icons.chat_bubble_rounded,
+      AppColors.infoLight,
+      AppColors.info,
+    ),
+    'NOVA_SOLICITACAO' || 'NOVA_SOLICITACAO_COMPATIVEL' => (
+      Icons.bolt_rounded,
+      AppColors.primaryLight,
+      AppColors.dark,
+    ),
+    'PROPOSTA_ACEITA' => (
+      Icons.check_circle_rounded,
+      AppColors.successLight,
+      AppColors.success,
+    ),
+    'AVALIACAO_RECEBIDA' => (
+      Icons.star_rounded,
+      AppColors.primaryLight,
+      AppColors.warning,
+    ),
+    'KYC_APROVADO' => (
+      Icons.verified_user_rounded,
+      AppColors.successLight,
+      AppColors.success,
+    ),
+    'KYC_RECUSADO' => (
+      Icons.gpp_bad_rounded,
+      AppColors.errorLight,
+      AppColors.error,
+    ),
+    'LEMBRETE_SERVICO' => (
+      Icons.calendar_today_rounded,
+      AppColors.infoLight,
+      AppColors.info,
+    ),
+    'DISPUTA_ABERTA' => (
+      Icons.gavel_rounded,
+      AppColors.errorLight,
+      AppColors.error,
+    ),
+    _ => (
+      Icons.notifications_rounded,
+      AppColors.surfaceVariant,
+      AppColors.textSecondary,
+    ),
   };
 
   void _deepLink(BuildContext context, NotificationModel n) {
     if (n.entidadeId == null) return;
+    final entityId = Uri.encodeComponent(n.entidadeId!);
     switch (n.tipo) {
       case 'NOVA_MENSAGEM':
-        context.push('/chat/${n.entidadeId}', extra: {'otherName': 'Usuário', 'codigoOs': ''});
+        context.push(
+          '/chat/$entityId',
+          extra: {'otherName': 'Usuário', 'codigoOs': ''},
+        );
       case 'PAGAMENTO_LIBERADO':
       case 'PROPOSTA_ACEITA':
-        context.push('/provider/orders/${n.entidadeId}');
+        context.push('/provider/orders/$entityId');
       case 'AVALIACAO_RECEBIDA':
-        context.push('/provider/orders/${n.entidadeId}');
+        context.push('/provider/orders/$entityId');
       case 'KYC_APROVADO':
       case 'KYC_RECUSADO':
         context.push('/onboarding/kyc');
     }
   }
+}
+
+void _showActionError(BuildContext context) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(
+      content: Text('Nao foi possivel atualizar a notificacao.'),
+      backgroundColor: AppColors.error,
+    ),
+  );
 }

@@ -10,7 +10,7 @@ class StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (color, bg) = _getColors(status);
+    final (color, bg) = _obterCores(status);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -28,7 +28,7 @@ class StatusChip extends StatelessWidget {
     );
   }
 
-  (Color, Color) _getColors(String status) {
+  (Color, Color) _obterCores(String status) {
     return switch (status) {
       'AGENDADO' => (AppColors.statusAgendado, AppColors.infoLight),
       'EM_ANDAMENTO' => (AppColors.statusEmAndamento, AppColors.warningLight),
@@ -43,7 +43,10 @@ class StatusChip extends StatelessWidget {
       'ACEITA' => (AppColors.success, AppColors.successLight),
       'RECUSADA' => (AppColors.error, AppColors.errorLight),
       'CONTRAPROPOSTA' => (AppColors.warning, AppColors.warningLight),
-      'AGUARDANDO_PAGAMENTO' => (AppColors.statusPendente, const Color(0xFFF5EEF8)),
+      'AGUARDANDO_PAGAMENTO' => (
+        AppColors.statusPendente,
+        const Color(0xFFF5EEF8),
+      ),
       'PENDENTE' => (AppColors.statusPendente, const Color(0xFFF5EEF8)),
       'APROVADO' => (AppColors.success, AppColors.successLight),
       'RECUSADO' => (AppColors.error, AppColors.errorLight),
@@ -62,14 +65,22 @@ class UrgencyChip extends StatelessWidget {
     final (color, bg, label) = switch (urgency) {
       'ALTA' => (AppColors.error, AppColors.errorLight, 'Urgente'),
       'MEDIA' => (AppColors.warning, AppColors.warningLight, 'Média'),
-      _ => (AppColors.textSecondary, AppColors.surfaceVariant, 'Baixa'),
+      'BAIXA' => (AppColors.textSecondary, AppColors.surfaceVariant, 'Baixa'),
+      _ => (AppColors.textSecondary, AppColors.surfaceVariant, 'Desconhecida'),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(6),
+      ),
       child: Text(
         label,
-        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: color),
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
       ),
     );
   }

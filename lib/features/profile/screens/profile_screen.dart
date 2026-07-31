@@ -338,7 +338,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   void _openPublicProfile(String providerId) {
-    final target = '/providers/$providerId';
+    final target = '/providers/${Uri.encodeComponent(providerId)}';
     if (GoRouterState.of(context).uri.toString() == target) return;
     context.push(target);
   }

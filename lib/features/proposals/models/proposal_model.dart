@@ -38,26 +38,26 @@ class ProposalModel {
   });
 
   factory ProposalModel.fromJson(Map<String, dynamic> json) {
-    final prestador = json['prestador'] as Map<String, dynamic>?;
-    final solicitacao = json['solicitacao'] as Map<String, dynamic>?;
+    final prestador = _asStringMap(json['prestador']);
+    final solicitacao = _asStringMap(json['solicitacao']);
     return ProposalModel(
-      id: json['id']?.toString() ?? '',
-      solicitacaoId: json['solicitacao_id']?.toString() ?? '',
-      prestadorId: prestador?['id']?.toString() ?? json['prestador_id']?.toString() ?? '',
-      prestadorNome: prestador?['nome'],
-      prestadorFoto: prestador?['foto_perfil'],
-      prestadorNota: prestador?['avaliacao']?.toDouble(),
-      valor: (json['valor'] ?? 0).toDouble(),
-      prazoDias: json['prazo_dias'] ?? 0,
-      mensagem: json['mensagem'] ?? '',
-      status: json['status'] ?? '',
-      rodadaNegociacao: json['rodada_negociacao'] ?? 1,
-      propostaPaiId: json['proposta_pai_id'],
-      criadoEm: json['criado_em'] != null ? DateTime.tryParse(json['criado_em']) : null,
-      solicitacaoTitulo: solicitacao?['titulo'],
-      solicitacaoStatus: solicitacao?['status'],
-      solicitacaoUrgencia: solicitacao?['urgencia'],
-      clienteNome: solicitacao?['cliente_nome'],
+      id: _asString(json['id']),
+      solicitacaoId: _asString(json['solicitacao_id']),
+      prestadorId: _asString(prestador?['id'] ?? json['prestador_id']),
+      prestadorNome: _asNullableString(prestador?['nome']),
+      prestadorFoto: _asNullableString(prestador?['foto_perfil']),
+      prestadorNota: _asNullableDouble(prestador?['avaliacao']),
+      valor: _asNullableDouble(json['valor']) ?? 0,
+      prazoDias: _asInt(json['prazo_dias']),
+      mensagem: _asString(json['mensagem']),
+      status: _asString(json['status']),
+      rodadaNegociacao: _asInt(json['rodada_negociacao'], fallback: 1),
+      propostaPaiId: _asNullableString(json['proposta_pai_id']),
+      criadoEm: _asDateTime(json['criado_em']),
+      solicitacaoTitulo: _asNullableString(solicitacao?['titulo']),
+      solicitacaoStatus: _asNullableString(solicitacao?['status']),
+      solicitacaoUrgencia: _asNullableString(solicitacao?['urgencia']),
+      clienteNome: _asNullableString(solicitacao?['cliente_nome']),
     );
   }
 
@@ -67,3 +67,33 @@ class ProposalModel {
     return 'em $prazoDias dias';
   }
 }
+
+Map<String, dynamic>? _asStringMap(Object? value) => value is Map
+    ? value.map((key, value) => MapEntry(key.toString(), value))
+    : null;
+
+String _asString(Object? value) => value?.toString().trim() ?? '';
+
+String? _asNullableString(Object? value) {
+  final text = value?.toString().trim();
+  return text == null || text.isEmpty ? null : text;
+}
+
+double? _asNullableDouble(Object? value) => switch (value) {
+  num number => number.toDouble(),
+  String text => double.tryParse(text.trim()),
+  _ => null,
+};
+
+int _asInt(Object? value, {int fallback = 0}) => switch (value) {
+  int number => number,
+  num number => number.toInt(),
+  String text => num.tryParse(text.trim())?.toInt() ?? fallback,
+  _ => fallback,
+};
+
+DateTime? _asDateTime(Object? value) => value is DateTime
+    ? value
+    : value is String
+    ? DateTime.tryParse(value)
+    : null;

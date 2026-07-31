@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../providers/auth_provider.dart';
 
@@ -13,36 +14,38 @@ class SplashScreen extends ConsumerStatefulWidget {
 
 class _SplashScreenState extends ConsumerState<SplashScreen>
     with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _fadeAnim;
-  late Animation<double> _scaleAnim;
+  late final AnimationController _controladorAnimacao;
+  late final Animation<double> _animacaoOpacidade;
+  late final Animation<double> _animacaoEscala;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
+    _controladorAnimacao = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 800),
     );
-    _fadeAnim = CurvedAnimation(parent: _controller, curve: Curves.easeIn);
-    _scaleAnim = Tween<double>(
-      begin: 0.8,
-      end: 1.0,
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.elasticOut));
-    _controller.forward();
-    _initApp();
+    _animacaoOpacidade = CurvedAnimation(
+      parent: _controladorAnimacao,
+      curve: Curves.easeIn,
+    );
+    _animacaoEscala = Tween<double>(begin: 0.8, end: 1.0).animate(
+      CurvedAnimation(parent: _controladorAnimacao, curve: Curves.elasticOut),
+    );
+    _controladorAnimacao.forward();
+    _inicializarApp();
   }
 
-  Future<void> _initApp() async {
+  Future<void> _inicializarApp() async {
     await Future.delayed(const Duration(milliseconds: 1200));
     await ref.read(authProvider.notifier).init();
     if (!mounted) return;
-    final auth = ref.read(authProvider);
-    if (auth.isAuthenticated) {
-      final user = auth.user!;
-      if (user.isPrestador && user.isAmbos) {
+    final autenticacao = ref.read(authProvider);
+    if (autenticacao.isAuthenticated) {
+      final usuario = autenticacao.user!;
+      if (usuario.isAmbos) {
         context.go('/role-selection');
-      } else if (user.isPrestador) {
+      } else if (usuario.isPrestador) {
         context.go('/provider');
       } else {
         context.go('/client');
@@ -54,7 +57,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
   @override
   void dispose() {
-    _controller.dispose();
+    _controladorAnimacao.dispose();
     super.dispose();
   }
 
@@ -64,9 +67,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       backgroundColor: AppColors.dark,
       body: Center(
         child: FadeTransition(
-          opacity: _fadeAnim,
+          opacity: _animacaoOpacidade,
           child: ScaleTransition(
-            scale: _scaleAnim,
+            scale: _animacaoEscala,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

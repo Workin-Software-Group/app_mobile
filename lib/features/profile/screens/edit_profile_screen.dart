@@ -64,8 +64,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       ref.read(authProvider.notifier).updateUser(updated);
       _snack('Perfil atualizado com sucesso!');
       if (mounted) context.pop();
-    } catch (e) {
-      _snack(e.toString(), error: true);
+    } catch (_) {
+      _snack('Nao foi possivel atualizar o perfil.', error: true);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -146,8 +146,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       final updated = UserModel.fromJson(data);
       ref.read(authProvider.notifier).updateUser(updated);
       _snack('Foto de perfil atualizada!');
-    } catch (e) {
-      _snack(e.toString(), error: true);
+    } catch (_) {
+      _snack('Nao foi possivel atualizar a foto.', error: true);
     } finally {
       if (mounted) setState(() => _photoLoading = false);
     }

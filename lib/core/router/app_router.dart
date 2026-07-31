@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/auth/screens/splash_screen.dart';
@@ -44,19 +45,15 @@ import '../../features/schedule/screens/schedule_screen.dart' as sched;
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: '/',
-    debugLogDiagnostics: true,
+    debugLogDiagnostics: kDebugMode,
     routes: [
       GoRoute(path: '/', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(
         path: '/register',
         builder: (_, state) => RegisterScreen(
-          nomePreenchido: state.uri.queryParameters['nome'] != null
-              ? Uri.decodeComponent(state.uri.queryParameters['nome']!)
-              : null,
-          emailPreenchido: state.uri.queryParameters['email'] != null
-              ? Uri.decodeComponent(state.uri.queryParameters['email']!)
-              : null,
+          nomePreenchido: state.uri.queryParameters['nome'],
+          emailPreenchido: state.uri.queryParameters['email'],
           cadastroGoogle: state.uri.queryParameters['from_google'] == '1',
         ),
       ),
@@ -207,22 +204,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           orderId: state.pathParameters['orderId']!,
           valor:
               double.tryParse(state.uri.queryParameters['valor'] ?? '0') ?? 0,
-          titulo: Uri.decodeComponent(
-            state.uri.queryParameters['titulo'] ?? 'Serviço',
-          ),
+          titulo: state.uri.queryParameters['titulo'] ?? 'Serviço',
         ),
       ),
       GoRoute(
         path: '/review/:ordemId',
         builder: (_, state) => ReviewScreen(
           ordemServicoId: state.pathParameters['ordemId']!,
-          prestadorNome: Uri.decodeComponent(
-            state.uri.queryParameters['prestadorNome'] ?? 'Prestador',
-          ),
+          prestadorNome:
+              state.uri.queryParameters['prestadorNome'] ?? 'Prestador',
           prestadorFoto: state.uri.queryParameters['prestadorFoto'],
-          titulo: Uri.decodeComponent(
-            state.uri.queryParameters['titulo'] ?? 'Serviço',
-          ),
+          titulo: state.uri.queryParameters['titulo'] ?? 'Serviço',
           codigoOs: state.uri.queryParameters['codigoOs'] ?? '',
         ),
       ),
@@ -246,9 +238,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           ordemServicoId: state.pathParameters['osId']!,
           codigoOs: state.uri.queryParameters['codigoOs'] ?? '',
           valorOs: state.uri.queryParameters['valor'] ?? '0',
-          prestadorNome: Uri.decodeComponent(
-            state.uri.queryParameters['prestadorNome'] ?? 'Prestador',
-          ),
+          prestadorNome:
+              state.uri.queryParameters['prestadorNome'] ?? 'Prestador',
           prestadorFoto: state.uri.queryParameters['prestadorFoto'],
         ),
       ),

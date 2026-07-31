@@ -6,6 +6,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../providers/provider_profile_provider.dart';
+import '../services/provider_response_parser.dart';
 
 // ── Provider data ─────────────────────────────────────────────────────────────
 class ProfessionalProfileScreen extends ConsumerStatefulWidget {
@@ -25,6 +26,7 @@ class _ProfessionalProfileScreenState
   Set<String> _categoriaIds = {};
   bool _loading = false;
   bool _initialized = false;
+  bool _initializationScheduled = false;
 
   static const int _maxChars = 300;
 
@@ -45,11 +47,24 @@ class _ProfessionalProfileScreenState
     if (_initialized) return;
     _initialized = true;
     _sobreMimCtrl.text =
-        data['descricao'] ?? data['bio'] ?? data['sobre_mim'] ?? '';
-    _profissaoCtrl.text = data['profissao'] ?? data['categoria'] ?? '';
-    final ids = data['categoria_ids'] ?? [];
+        (data['descricao'] ?? data['bio'] ?? data['sobre_mim'] ?? '')
+            .toString();
+    _profissaoCtrl.text = (data['profissao'] ?? data['categoria'] ?? '')
+        .toString();
+    final ids = data['categoria_ids'];
     setState(() {
-      _categoriaIds = Set<String>.from((ids as List).map((e) => e.toString()));
+      _categoriaIds = ids is List
+          ? ids.map((item) => item.toString()).toSet()
+          : <String>{};
+    });
+  }
+
+  void _scheduleInitialization(Map<String, dynamic> data) {
+    if (_initialized || _initializationScheduled) return;
+    _initializationScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _initFromData(data);
     });
   }
 
@@ -68,6 +83,7 @@ class _ProfessionalProfileScreenState
       _snack('Escreva algo sobre você', error: true);
       return;
     }
+    if (_loading) return;
     setState(() => _loading = true);
     try {
       await ApiClient.dio.put(
@@ -83,8 +99,8 @@ class _ProfessionalProfileScreenState
       } else if (mounted) {
         context.pop();
       }
-    } catch (e) {
-      _snack(e.toString(), error: true);
+    } catch (_) {
+      _snack('Nao foi possivel salvar o perfil profissional.', error: true);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -105,7 +121,7 @@ class _ProfessionalProfileScreenState
     final profileAsync = ref.watch(providerProfileProvider);
     final providerId = (profileAsync.valueOrNull)?['id']?.toString();
 
-    profileAsync.whenData(_initFromData);
+    profileAsync.whenData(_scheduleInitialization);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -277,11 +293,9 @@ class _ProfessionalProfileScreenState
                                 const SizedBox(width: 8),
                               profileAsync.whenOrNull(
                                     data: (d) {
-                                      final avg =
-                                          (d['avaliacao'] ??
-                                                  d['media_avaliacao'] ??
-                                                  0.0)
-                                              as num;
+                                      final avg = parseProviderDouble(
+                                        d['avaliacao'] ?? d['media_avaliacao'],
+                                      );
                                       if (avg <= 0) return null;
                                       return _Badge(
                                         label: '★ ${avg.toStringAsFixed(1)}',
@@ -687,7 +701,7 @@ class _ProfessionalProfileScreenState
   }
 
   void _openPublicProfile(BuildContext context, String providerId) {
-    final target = '/providers/$providerId';
+    final target = '/providers/${Uri.encodeComponent(providerId)}';
     if (GoRouterState.of(context).uri.toString() == target) return;
     context.push(target);
   }

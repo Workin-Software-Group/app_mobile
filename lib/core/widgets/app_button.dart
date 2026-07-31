@@ -30,7 +30,7 @@ class AppButton extends StatelessWidget {
         height: height,
         child: OutlinedButton(
           onPressed: isLoading ? null : onPressed,
-          child: _child,
+          child: _conteudo(context),
         ),
       );
     }
@@ -42,17 +42,20 @@ class AppButton extends StatelessWidget {
           backgroundColor: backgroundColor ?? AppColors.primary,
           foregroundColor: foregroundColor ?? Colors.white,
         ),
-        child: _child,
+        child: _conteudo(context),
       ),
     );
   }
 
-  Widget get _child {
+  Widget _conteudo(BuildContext context) {
     if (isLoading) {
-      return const SizedBox(
+      final corIndicador = outlined
+          ? (foregroundColor ?? AppColors.primary)
+          : (foregroundColor ?? Colors.white);
+      return SizedBox(
         width: 20,
         height: 20,
-        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+        child: CircularProgressIndicator(strokeWidth: 2, color: corIndicador),
       );
     }
     if (icon != null) {
@@ -62,28 +65,5 @@ class AppButton extends StatelessWidget {
       );
     }
     return Text(label);
-  }
-}
-
-class AppIconButton extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback? onPressed;
-  final Color? color;
-  final double size;
-
-  const AppIconButton({
-    super.key,
-    required this.icon,
-    this.onPressed,
-    this.color,
-    this.size = 24,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      onPressed: onPressed,
-      icon: Icon(icon, color: color ?? AppColors.textPrimary, size: size),
-    );
   }
 }

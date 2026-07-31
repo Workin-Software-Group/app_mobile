@@ -13,8 +13,13 @@ final providerPublicProvider = FutureProvider.family<ProviderModel, String>((
   id,
 ) async {
   final res = await ApiClient.dio.get('/providers/$id');
-  final data = res.data['data'] ?? res.data;
-  return ProviderModel.fromJson(data['prestador'] ?? data);
+  final responseData = _asStringMap(res.data);
+  final data = _asStringMap(responseData?['data']) ?? responseData;
+  final provider = _asStringMap(data?['prestador']) ?? data;
+  if (provider == null) {
+    throw const FormatException('Resposta de perfil invalida.');
+  }
+  return ProviderModel.fromJson(provider);
 });
 
 final _providerServicesProvider =
@@ -23,7 +28,7 @@ final _providerServicesProvider =
         '/services',
         queryParameters: {'prestador_id': id},
       );
-      final data = res.data['data'] ?? res.data;
+      final data = _unwrapData(res.data);
       final list = data is Map ? data['services'] ?? data['data'] ?? [] : data;
       if (list is! List) return const [];
       return list
@@ -35,23 +40,32 @@ final _providerServicesProvider =
 final _providerPortfolioProvider =
     FutureProvider.family<List<Map<String, dynamic>>, String>((ref, id) async {
       final res = await ApiClient.dio.get('/portfolio/$id');
-      final data = res.data['data'] ?? res.data;
+      final data = _unwrapData(res.data);
       final list = data is Map ? data['portfolio'] ?? data['data'] ?? [] : data;
-      return (list as List<dynamic>)
-          .map((e) => e as Map<String, dynamic>)
-          .toList();
+      if (list is! List) return const [];
+      return list
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList(growable: false);
     });
 
 final _providerReviewsProvider =
     FutureProvider.family<Map<String, dynamic>, String>((ref, id) async {
       final res = await ApiClient.dio.get('/reviews/provider/$id');
-      final data = res.data['data'] ?? res.data;
-      if (data is Map<String, dynamic>) return data;
+      final data = _unwrapData(res.data);
+      if (data is Map) return Map<String, dynamic>.from(data);
       return {
         'reviews': data is List<dynamic> ? data : const [],
         'summary': {'total': data is List<dynamic> ? data.length : 0},
       };
     });
+
+Object? _unwrapData(Object? responseData) =>
+    responseData is Map ? responseData['data'] ?? responseData : responseData;
+
+Map<String, dynamic>? _asStringMap(Object? value) => value is Map
+    ? value.map((key, value) => MapEntry(key.toString(), value))
+    : null;
 
 class ProviderProfileScreen extends ConsumerStatefulWidget {
   final String providerId;
@@ -90,7 +104,6 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen>
           child: CircularProgressIndicator(color: AppColors.primary),
         ),
         error: (error, stackTrace) => _ProfileError(
-          message: error.toString(),
           onRetry: () =>
               ref.invalidate(providerPublicProvider(widget.providerId)),
         ),
@@ -853,10 +866,9 @@ class _TabEmptyState extends StatelessWidget {
 }
 
 class _ProfileError extends StatelessWidget {
-  final String message;
   final VoidCallback onRetry;
 
-  const _ProfileError({required this.message, required this.onRetry});
+  const _ProfileError({required this.onRetry});
 
   @override
   Widget build(BuildContext context) {
@@ -871,15 +883,6 @@ class _ProfileError extends StatelessWidget {
             const Text(
               'Nao foi possivel abrir o perfil',
               style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 12,
-                color: AppColors.textSecondary,
-              ),
             ),
             const SizedBox(height: 14),
             ElevatedButton(

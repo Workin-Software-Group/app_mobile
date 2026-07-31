@@ -5,63 +5,24 @@ import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../../orders/models/order_model.dart';
 import '../models/client_payment_card.dart';
+import '../services/wallet_response_parser.dart';
 
 final clientPayableOrdersProvider = FutureProvider<List<OrderModel>>((
   ref,
 ) async {
-  try {
-    final res = await ApiClient.dio.get(
-      '/orders',
-      queryParameters: {
-        'role': 'client',
-        'status': 'AGUARDANDO_PAGAMENTO,CONCLUIDO,FINALIZADO',
-        'limit': 20,
-      },
-    );
-    final data = res.data['data'] ?? res.data;
-    final list = data is Map ? data['orders'] ?? data['data'] ?? [] : data;
-    final orders = (list as List<dynamic>)
-        .map((e) => OrderModel.fromJson(e as Map<String, dynamic>))
-        .toList();
-
-    return orders.isEmpty ? _demoPayableOrders : orders;
-  } catch (_) {
-    return _demoPayableOrders;
-  }
+  final res = await ApiClient.dio.get(
+    '/orders',
+    queryParameters: {
+      'role': 'client',
+      'status': 'AGUARDANDO_PAGAMENTO,CONCLUIDO,FINALIZADO',
+      'limit': 20,
+    },
+  );
+  return parseWalletList(
+    res.data,
+    'orders',
+  ).map(OrderModel.fromJson).toList(growable: false);
 });
-
-final _demoPayableOrders = [
-  OrderModel(
-    id: 'demo-os-00432',
-    codigoOs: 'OS-2026-00432',
-    status: 'CONCLUIDO',
-    valorFinal: 110,
-    dataFim: DateTime(2026, 5, 25, 15, 40),
-    prestadorNome: 'Carlos Mendes',
-    servicoTitulo: 'Instalacao chuveiro eletrico',
-    clienteAprovou: true,
-  ),
-  OrderModel(
-    id: 'demo-os-00433',
-    codigoOs: 'OS-2026-00433',
-    status: 'AGUARDANDO_PAGAMENTO',
-    valorFinal: 240,
-    dataFim: DateTime(2026, 5, 24, 11, 10),
-    prestadorNome: 'Mariana Costa',
-    servicoTitulo: 'Manutencao de ar-condicionado',
-    clienteAprovou: true,
-  ),
-  OrderModel(
-    id: 'demo-os-00434',
-    codigoOs: 'OS-2026-00434',
-    status: 'FINALIZADO',
-    valorFinal: 85,
-    dataFim: DateTime(2026, 5, 22, 9, 30),
-    prestadorNome: 'Rafael Lima',
-    servicoTitulo: 'Troca de torneira',
-    clienteAprovou: true,
-  ),
-];
 
 class ClientPaymentsScreen extends ConsumerStatefulWidget {
   const ClientPaymentsScreen({super.key});
