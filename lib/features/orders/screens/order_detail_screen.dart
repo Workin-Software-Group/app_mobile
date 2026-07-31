@@ -7,22 +7,31 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../models/order_model.dart';
+import '../services/order_response_parser.dart';
 
-final orderDetailProvider = FutureProvider.family<OrderModel, String>((ref, id) async {
-  final res = await ApiClient.dio.get('/orders/$id');
-  final data = res.data['data'] ?? res.data;
-  return OrderModel.fromJson(data['order'] ?? data);
+final orderDetailProvider = FutureProvider.family<OrderModel, String>((
+  ref,
+  id,
+) async {
+  final safeId = Uri.encodeComponent(id);
+  final res = await ApiClient.dio.get('/orders/$safeId');
+  return OrderModel.fromJson(parseOrderMap(res.data));
 });
 
 Future<void> _showCancelDialog(
-    BuildContext context, String orderId, String codigoOs) async {
+  BuildContext context,
+  String orderId,
+  String codigoOs,
+) async {
   final motivoCtrl = TextEditingController();
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      title: Text('Cancelar $codigoOs?',
-          style: const TextStyle(fontWeight: FontWeight.w700)),
+      title: Text(
+        'Cancelar $codigoOs?',
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -37,25 +46,30 @@ Future<void> _showCancelDialog(
             maxLines: 2,
             decoration: InputDecoration(
               hintText: 'Ex: cliente desistiu, imprevisto...',
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
             ),
           ),
         ],
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Voltar')),
+          onPressed: () => Navigator.pop(ctx, false),
+          child: const Text('Voltar'),
+        ),
         ElevatedButton(
           onPressed: () => Navigator.pop(ctx, true),
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.error,
             foregroundColor: Colors.white,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
           ),
           child: const Text('Cancelar OS'),
         ),
@@ -69,18 +83,23 @@ Future<void> _showCancelDialog(
       : motivoCtrl.text.trim();
 
   try {
-    await ApiClient.dio.patch('/orders/$orderId/cancel', data: {'motivo': motivo});
+    await ApiClient.dio.patch(
+      '/orders/${Uri.encodeComponent(orderId)}/cancel',
+      data: {'motivo': motivo},
+    );
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('OS cancelada com sucesso.')),
       );
       context.pop();
     }
-  } catch (e) {
+  } catch (_) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: Text(e.toString()), backgroundColor: AppColors.error),
+        const SnackBar(
+          content: Text('Nao foi possivel cancelar a OS.'),
+          backgroundColor: AppColors.error,
+        ),
       );
     }
   }
@@ -90,7 +109,11 @@ class OrderDetailScreen extends ConsumerWidget {
   final String orderId;
   final bool isProvider;
 
-  const OrderDetailScreen({super.key, required this.orderId, this.isProvider = false});
+  const OrderDetailScreen({
+    super.key,
+    required this.orderId,
+    this.isProvider = false,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -101,42 +124,71 @@ class OrderDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         backgroundColor: AppColors.surface,
         leading: BackButton(onPressed: () => context.pop()),
-        title: const Text('Detalhes da OS', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+        title: const Text(
+          'Detalhes da OS',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        ),
         actions: [
           orderAsync.when(
             loading: () => const SizedBox(),
             error: (_, _) => const SizedBox(),
             data: (order) {
-              final canCancel = ['AGUARDANDO_PAGAMENTO', 'AGENDADO'].contains(order.status);
+              final canCancel = [
+                'AGUARDANDO_PAGAMENTO',
+                'AGENDADO',
+              ].contains(order.status);
               final items = <PopupMenuEntry<String>>[
                 if (!isProvider)
                   const PopupMenuItem(
                     value: 'disputa',
-                    child: Row(children: [
-                      Icon(Icons.gavel_rounded, size: 18, color: AppColors.error),
-                      SizedBox(width: 10),
-                      Text('Abrir disputa', style: TextStyle(color: AppColors.error)),
-                    ]),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.gavel_rounded,
+                          size: 18,
+                          color: AppColors.error,
+                        ),
+                        SizedBox(width: 10),
+                        Text(
+                          'Abrir disputa',
+                          style: TextStyle(color: AppColors.error),
+                        ),
+                      ],
+                    ),
                   ),
                 if (canCancel)
                   const PopupMenuItem(
                     value: 'cancelar',
-                    child: Row(children: [
-                      Icon(Icons.cancel_outlined, size: 18, color: AppColors.textSecondary),
-                      SizedBox(width: 10),
-                      Text('Cancelar OS'),
-                    ]),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.cancel_outlined,
+                          size: 18,
+                          color: AppColors.textSecondary,
+                        ),
+                        SizedBox(width: 10),
+                        Text('Cancelar OS'),
+                      ],
+                    ),
                   ),
               ];
               if (items.isEmpty) return const SizedBox();
               return PopupMenuButton<String>(
                 icon: const Icon(Icons.more_horiz_rounded),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
                 onSelected: (v) {
                   if (v == 'disputa') {
-                    context.push(
-                      '/open-dispute/${order.id}?codigoOs=${order.codigoOs}&valor=${order.valorFinal}&prestadorNome=${Uri.encodeComponent(order.prestadorNome ?? '')}',
-                    );
+                    final orderId = Uri.encodeComponent(order.id);
+                    final query = Uri(
+                      queryParameters: {
+                        'codigoOs': order.codigoOs,
+                        'valor': order.valorFinal.toString(),
+                        'prestadorNome': order.prestadorNome ?? '',
+                      },
+                    ).query;
+                    context.push('/open-dispute/$orderId?$query');
                   } else if (v == 'cancelar') {
                     _showCancelDialog(context, order.id, order.codigoOs);
                   }
@@ -146,11 +198,18 @@ class OrderDetailScreen extends ConsumerWidget {
             },
           ),
         ],
-        bottom: const PreferredSize(preferredSize: Size.fromHeight(1), child: Divider(height: 1)),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
       ),
       body: orderAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-        error: (e, _) => Center(child: Text('Erro: $e')),
+        loading: () => const Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
+        error: (_, _) => const Center(
+          child: Text('Nao foi possivel carregar os detalhes da OS.'),
+        ),
         data: (order) => _OrderDetailBody(order: order, isProvider: isProvider),
       ),
     );
@@ -178,7 +237,11 @@ class _OrderDetailBody extends StatelessWidget {
                   children: [
                     Text(
                       order.codigoOs,
-                      style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                     const Spacer(),
                     StatusChip(status: order.status),
@@ -189,18 +252,29 @@ class _OrderDetailBody extends StatelessWidget {
                 // ── Título do serviço ─────────────────────
                 Text(
                   order.servicoTitulo ?? 'Serviço',
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.3, height: 1.2),
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                    height: 1.2,
+                  ),
                 ),
                 const SizedBox(height: 16),
 
                 // ── Card do prestador/cliente ─────────────
                 _PersonCard(
-                  name: isProvider ? (order.clienteNome ?? 'Cliente') : (order.prestadorNome ?? 'Prestador'),
+                  name: isProvider
+                      ? (order.clienteNome ?? 'Cliente')
+                      : (order.prestadorNome ?? 'Prestador'),
                   photo: isProvider ? order.clienteFoto : order.prestadorFoto,
                   subtitle: isProvider ? 'Cliente' : '4.9 · Eletricista',
                   chatId: order.chatId,
-                  otherName: isProvider ? (order.clienteNome ?? 'Cliente') : (order.prestadorNome ?? 'Prestador'),
-                  otherPhoto: isProvider ? order.clienteFoto : order.prestadorFoto,
+                  otherName: isProvider
+                      ? (order.clienteNome ?? 'Cliente')
+                      : (order.prestadorNome ?? 'Prestador'),
+                  otherPhoto: isProvider
+                      ? order.clienteFoto
+                      : order.prestadorFoto,
                   codigoOs: order.codigoOs,
                 ),
                 const SizedBox(height: 16),
@@ -210,7 +284,10 @@ class _OrderDetailBody extends StatelessWidget {
                 const SizedBox(height: 20),
 
                 // ── Acompanhamento / timeline ─────────────
-                const Text('Acompanhamento', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                const Text(
+                  'Acompanhamento',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                ),
                 const SizedBox(height: 14),
                 _Timeline(status: order.status, order: order),
                 const SizedBox(height: 20),
@@ -246,6 +323,7 @@ class _PersonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final chatIdentifier = chatId;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -261,17 +339,33 @@ class _PersonCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
               ],
             ),
           ),
           // Botão chat
-          if (chatId != null)
+          if (chatIdentifier != null)
             GestureDetector(
               onTap: () => context.push(
-                '/chat/$chatId',
-                extra: {'otherName': otherName, 'otherPhoto': otherPhoto, 'codigoOs': codigoOs ?? ''},
+                '/chat/${Uri.encodeComponent(chatIdentifier)}',
+                extra: {
+                  'otherName': otherName,
+                  'otherPhoto': otherPhoto,
+                  'codigoOs': codigoOs ?? '',
+                },
               ),
               child: Container(
                 width: 38,
@@ -282,15 +376,26 @@ class _PersonCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: AppColors.border),
                 ),
-                child: const Icon(Icons.chat_bubble_outline_rounded, size: 18, color: AppColors.textSecondary),
+                child: const Icon(
+                  Icons.chat_bubble_outline_rounded,
+                  size: 18,
+                  color: AppColors.textSecondary,
+                ),
               ),
             ),
           // Botão ligar
           Container(
             width: 38,
             height: 38,
-            decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
-            child: const Icon(Icons.phone_rounded, size: 18, color: AppColors.dark),
+            decoration: const BoxDecoration(
+              color: AppColors.primary,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.phone_rounded,
+              size: 18,
+              color: AppColors.dark,
+            ),
           ),
         ],
       ),
@@ -344,9 +449,20 @@ class _MetricBox extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: const TextStyle(fontSize: 9, color: AppColors.textTertiary, letterSpacing: 0.6, fontWeight: FontWeight.w600)),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 9,
+                color: AppColors.textTertiary,
+                letterSpacing: 0.6,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
             const SizedBox(height: 3),
-            Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+            Text(
+              value,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            ),
           ],
         ),
       ),
@@ -405,27 +521,33 @@ class _Timeline extends StatelessWidget {
                       color: done
                           ? AppColors.success
                           : current
-                              ? AppColors.primary
-                              : AppColors.border,
+                          ? AppColors.primary
+                          : AppColors.border,
                     ),
                     child: done
-                        ? const Icon(Icons.check_rounded, size: 13, color: Colors.white)
+                        ? const Icon(
+                            Icons.check_rounded,
+                            size: 13,
+                            color: Colors.white,
+                          )
                         : current
-                            ? Container(
-                                margin: const EdgeInsets.all(5),
-                                decoration: const BoxDecoration(
-                                  color: AppColors.dark,
-                                  shape: BoxShape.circle,
-                                ),
-                              )
-                            : null,
+                        ? Container(
+                            margin: const EdgeInsets.all(5),
+                            decoration: const BoxDecoration(
+                              color: AppColors.dark,
+                              shape: BoxShape.circle,
+                            ),
+                          )
+                        : null,
                   ),
                   // Linha
                   if (!isLast)
                     Container(
                       width: 2,
                       height: 36,
-                      color: done ? AppColors.success.withValues(alpha: 0.3) : AppColors.border,
+                      color: done
+                          ? AppColors.success.withValues(alpha: 0.3)
+                          : AppColors.border,
                     ),
                 ],
               ),
@@ -443,8 +565,12 @@ class _Timeline extends StatelessWidget {
                         _steps[i].$1,
                         style: TextStyle(
                           fontSize: 13,
-                          fontWeight: current ? FontWeight.w700 : FontWeight.w400,
-                          color: pending ? AppColors.textTertiary : AppColors.textPrimary,
+                          fontWeight: current
+                              ? FontWeight.w700
+                              : FontWeight.w400,
+                          color: pending
+                              ? AppColors.textTertiary
+                              : AppColors.textPrimary,
                         ),
                       ),
                     ),
@@ -452,7 +578,9 @@ class _Timeline extends StatelessWidget {
                       _steps[i].$2,
                       style: TextStyle(
                         fontSize: 11,
-                        color: current ? AppColors.primary : AppColors.textTertiary,
+                        color: current
+                            ? AppColors.primary
+                            : AppColors.textTertiary,
                         fontWeight: current ? FontWeight.w600 : FontWeight.w400,
                       ),
                     ),
@@ -483,7 +611,11 @@ class _AddressCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.location_on_rounded, color: AppColors.primary, size: 20),
+          const Icon(
+            Icons.location_on_rounded,
+            color: AppColors.primary,
+            size: 20,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -491,7 +623,11 @@ class _AddressCard extends StatelessWidget {
               children: [
                 Text(
                   '${order.enderecoRua ?? ''}, ${order.enderecoNumero ?? ''}',
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
                 ),
                 Text(
                   '${order.enderecoBairro ?? ''} · ${order.enderecoCidade ?? ''}, ${order.enderecoEstado ?? ''}',
@@ -509,7 +645,14 @@ class _AddressCard extends StatelessWidget {
                 color: AppColors.primary,
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Text('Rota', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.dark)),
+              child: const Text(
+                'Rota',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.dark,
+                ),
+              ),
             ),
           ),
         ],
@@ -533,21 +676,45 @@ class _ActionButtonState extends State<_ActionButton> {
   bool _loading = false;
 
   Future<void> _act(String endpoint) async {
+    if (_loading) return;
     setState(() => _loading = true);
     try {
-      await ApiClient.dio.patch('/orders/${widget.order.id}/$endpoint');
+      final orderId = Uri.encodeComponent(widget.order.id);
+      await ApiClient.dio.patch('/orders/$orderId/$endpoint');
       if (mounted) {
         if (endpoint == 'complete') {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Serviço marcado como concluído!')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Serviço marcado como concluído!')),
+          );
         } else if (endpoint == 'approve') {
-          context.push('/review/${widget.order.id}?prestadorId=${widget.order.prestadorId}&prestadorNome=${Uri.encodeComponent(widget.order.prestadorNome ?? '')}&titulo=${Uri.encodeComponent(widget.order.servicoTitulo ?? '')}&codigoOs=${widget.order.codigoOs}');
+          final providerId = Uri.encodeQueryComponent(
+            widget.order.prestadorId ?? '',
+          );
+          final providerName = Uri.encodeQueryComponent(
+            widget.order.prestadorNome ?? '',
+          );
+          final title = Uri.encodeQueryComponent(
+            widget.order.servicoTitulo ?? '',
+          );
+          final orderCode = Uri.encodeQueryComponent(widget.order.codigoOs);
+          context.pushReplacement(
+            '/review/$orderId?prestadorId=$providerId&prestadorNome=$providerName&titulo=$title&codigoOs=$orderCode',
+          );
+          return;
         }
         context.pop();
       }
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Nao foi possivel atualizar a OS.'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
     } finally {
-      setState(() => _loading = false);
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -557,7 +724,12 @@ class _ActionButtonState extends State<_ActionButton> {
     if (label == null) return const SizedBox();
 
     return Container(
-      padding: EdgeInsets.fromLTRB(20, 14, 20, MediaQuery.of(context).padding.bottom + 14),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        14,
+        20,
+        MediaQuery.of(context).padding.bottom + 14,
+      ),
       decoration: const BoxDecoration(
         color: AppColors.surface,
         border: Border(top: BorderSide(color: AppColors.border)),
@@ -568,11 +740,26 @@ class _ActionButtonState extends State<_ActionButton> {
           onPressed: _loading ? null : () => _act(endpoint!),
           style: ElevatedButton.styleFrom(
             padding: const EdgeInsets.symmetric(vertical: 16),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
           ),
           child: _loading
-              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.dark))
-              : Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              ? const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.dark,
+                  ),
+                )
+              : Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
         ),
       ),
     );

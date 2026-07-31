@@ -34,36 +34,71 @@ class DisputeModel {
   });
 
   factory DisputeModel.fromJson(Map<String, dynamic> json) {
-    final cliente = json['cliente'] as Map<String, dynamic>?;
-    final prestador = json['prestador'] as Map<String, dynamic>?;
-    final os = json['ordem_servico'] as Map<String, dynamic>?;
+    final cliente = _asStringMap(json['cliente']);
+    final prestador = _asStringMap(json['prestador']);
+    final ordemServico = _asStringMap(json['ordem_servico']);
+    final id = _asString(json['id']);
 
     return DisputeModel(
-      id: json['id'] ?? '',
-      codigoDisputa: json['codigo_disputa'] ?? 'DSP-${json['id']?.substring(0, 8) ?? '0000'}',
-      ordemServicoId: json['ordem_servico_id'] ?? os?['id'] ?? '',
-      codigoOs: os?['codigo_os'] ?? json['codigo_os'] ?? '',
-      status: json['status'] ?? 'ABERTA',
-      motivo: json['motivo'] ?? '',
-      clienteNome: cliente?['nome'] ?? 'Cliente',
-      clienteFoto: cliente?['foto_perfil'],
-      prestadorNome: prestador?['nome'] ?? 'Prestador',
-      prestadorFoto: prestador?['foto_perfil'],
-      valorEmRetencao: (json['valor_em_retencao'] ?? json['valor'] ?? 0).toDouble(),
-      resolucao: json['resolucao'],
-      criadoEm: json['criado_em'] != null ? DateTime.tryParse(json['criado_em']) : null,
-      resolvidoEm: json['resolvido_em'] != null ? DateTime.tryParse(json['resolvido_em']) : null,
-      timeline: (json['timeline'] as List<dynamic>? ?? [])
-          .map((e) => DisputeEvent.fromJson(e as Map<String, dynamic>))
-          .toList(),
+      id: id,
+      codigoDisputa: _asString(
+        json['codigo_disputa'],
+        fallback: 'DSP-${_codigoCurto(id)}',
+      ),
+      ordemServicoId: _asString(
+        json['ordem_servico_id'] ?? ordemServico?['id'],
+      ),
+      codigoOs: _asString(ordemServico?['codigo_os'] ?? json['codigo_os']),
+      status: _asString(json['status'], fallback: 'ABERTA'),
+      motivo: _asString(json['motivo']),
+      clienteNome: _asString(cliente?['nome'], fallback: 'Cliente'),
+      clienteFoto: _asNullableString(cliente?['foto_perfil']),
+      prestadorNome: _asString(prestador?['nome'], fallback: 'Prestador'),
+      prestadorFoto: _asNullableString(prestador?['foto_perfil']),
+      valorEmRetencao: _asDouble(json['valor_em_retencao'] ?? json['valor']),
+      resolucao: _asNullableString(json['resolucao']),
+      criadoEm: _asDateTime(json['criado_em']),
+      resolvidoEm: _asDateTime(json['resolvido_em']),
+      timeline: _asEventList(json['timeline']),
     );
   }
+
+  DisputeModel comTimeline(List<DisputeEvent> eventos) => DisputeModel(
+    id: id,
+    codigoDisputa: codigoDisputa,
+    ordemServicoId: ordemServicoId,
+    codigoOs: codigoOs,
+    status: status,
+    motivo: motivo,
+    clienteNome: clienteNome,
+    clienteFoto: clienteFoto,
+    prestadorNome: prestadorNome,
+    prestadorFoto: prestadorFoto,
+    valorEmRetencao: valorEmRetencao,
+    resolucao: resolucao,
+    criadoEm: criadoEm,
+    resolvidoEm: resolvidoEm,
+    timeline: List.unmodifiable(eventos),
+  );
 
   String get statusLabel => switch (status) {
     'EM_ANALISE' => 'Em análise',
     'FINALIZADA' => 'Finalizada',
     _ => 'Aberta',
   };
+
+  static String _codigoCurto(String id) {
+    if (id.isEmpty) return '0000';
+    return id.substring(0, id.length.clamp(0, 8));
+  }
+
+  static List<DisputeEvent> _asEventList(Object? value) => value is List
+      ? value
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .map(DisputeEvent.fromJson)
+            .toList(growable: false)
+      : const [];
 }
 
 class DisputeEvent {
@@ -82,10 +117,43 @@ class DisputeEvent {
   });
 
   factory DisputeEvent.fromJson(Map<String, dynamic> json) => DisputeEvent(
-    titulo: json['titulo'] ?? '',
-    descricao: json['descricao'] ?? '',
-    tipo: json['tipo'] ?? '',
-    criadoEm: json['criado_em'] != null ? DateTime.tryParse(json['criado_em']) : null,
-    concluido: json['concluido'] ?? false,
+    titulo: _asString(json['titulo']),
+    descricao: _asString(json['descricao']),
+    tipo: _asString(json['tipo']),
+    criadoEm: _asDateTime(json['criado_em']),
+    concluido: _asBool(json['concluido']),
   );
 }
+
+Map<String, dynamic>? _asStringMap(Object? value) => value is Map
+    ? value.map((key, value) => MapEntry(key.toString(), value))
+    : null;
+
+String _asString(Object? value, {String fallback = ''}) {
+  final texto = value?.toString().trim();
+  return texto == null || texto.isEmpty ? fallback : texto;
+}
+
+String? _asNullableString(Object? value) {
+  final texto = value?.toString().trim();
+  return texto == null || texto.isEmpty ? null : texto;
+}
+
+double _asDouble(Object? value) => switch (value) {
+  num numero => numero.toDouble(),
+  String texto => double.tryParse(texto.trim()) ?? 0,
+  _ => 0,
+};
+
+DateTime? _asDateTime(Object? value) => value is DateTime
+    ? value
+    : value is String
+    ? DateTime.tryParse(value)
+    : null;
+
+bool _asBool(Object? value) => switch (value) {
+  bool booleano => booleano,
+  num numero => numero != 0,
+  String texto when texto.toLowerCase() == 'true' || texto == '1' => true,
+  _ => false,
+};

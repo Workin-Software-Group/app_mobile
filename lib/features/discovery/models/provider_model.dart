@@ -40,29 +40,29 @@ class ProviderModel {
   });
 
   factory ProviderModel.fromJson(Map<String, dynamic> json) {
-    final usuario = json['usuario'] as Map<String, dynamic>?;
+    final usuario = _asStringMap(json['usuario']);
     return ProviderModel(
-      id: json['id'] ?? '',
-      userId: usuario?['id'] ?? json['usuario_id'] ?? json['user_id'] ?? '',
-      nome: usuario?['nome'] ?? json['nome'] ?? 'Prestador',
-      fotoPerfil: usuario?['foto_perfil'] ?? json['foto_perfil'],
-      descricao: json['descricao'],
-      avaliacao: (json['avaliacao'] ?? 0).toDouble(),
-      totalAvaliacoes: json['total_avaliacoes'] ?? 0,
-      totalServicos: json['total_servicos'] ?? 0,
-      taxaCancelamento: (json['taxa_cancelamento'] ?? 0).toDouble(),
-      tempoRespostaMinutos: json['tempo_resposta_minutos'] ?? 0,
-      isAtivo: json['is_ativo'] ?? true,
-      cidade: json['cidade'],
-      distanciaKm: json['distancia_km']?.toDouble(),
-      precoFrom: json['preco_from']?.toDouble(),
+      id: _asString(json['id']),
+      userId: _asString(
+        usuario?['id'] ?? json['usuario_id'] ?? json['user_id'],
+      ),
+      nome: _asString(usuario?['nome'] ?? json['nome'], fallback: 'Prestador'),
+      fotoPerfil: _asNullableString(
+        usuario?['foto_perfil'] ?? json['foto_perfil'],
+      ),
+      descricao: _asNullableString(json['descricao']),
+      avaliacao: _asDouble(json['avaliacao']),
+      totalAvaliacoes: _asInt(json['total_avaliacoes']),
+      totalServicos: _asInt(json['total_servicos']),
+      taxaCancelamento: _asDouble(json['taxa_cancelamento']),
+      tempoRespostaMinutos: _asInt(json['tempo_resposta_minutos']),
+      isAtivo: _asBool(json['is_ativo'], fallback: true),
+      cidade: _asNullableString(json['cidade']),
+      distanciaKm: _asNullableDouble(json['distancia_km']),
+      precoFrom: _asNullableDouble(json['preco_from']),
       location: _parseLocation(json),
-      isVerificado: usuario?['is_verificado'] ?? json['is_verificado'] ?? false,
-      categorias:
-          (json['categorias'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          [],
+      isVerificado: _asBool(usuario?['is_verificado'] ?? json['is_verificado']),
+      categorias: _asStringList(json['categorias']),
     );
   }
 
@@ -79,6 +79,48 @@ class ProviderModel {
     if (lat == null || lng == null) return null;
     return LatLng(lat, lng);
   }
+
+  static Map<String, dynamic>? _asStringMap(Object? value) => value is Map
+      ? value.map((key, value) => MapEntry(key.toString(), value))
+      : null;
+
+  static String _asString(Object? value, {String fallback = ''}) {
+    final text = value?.toString().trim();
+    return text == null || text.isEmpty ? fallback : text;
+  }
+
+  static String? _asNullableString(Object? value) {
+    final text = value?.toString().trim();
+    return text == null || text.isEmpty ? null : text;
+  }
+
+  static double _asDouble(Object? value) => _asNullableDouble(value) ?? 0;
+
+  static double? _asNullableDouble(Object? value) => switch (value) {
+    num number => number.toDouble(),
+    String text => double.tryParse(text.trim()),
+    _ => null,
+  };
+
+  static int _asInt(Object? value) => switch (value) {
+    int number => number,
+    num number => number.toInt(),
+    String text => num.tryParse(text.trim())?.toInt() ?? 0,
+    _ => 0,
+  };
+
+  static bool _asBool(Object? value, {bool fallback = false}) =>
+      switch (value) {
+        bool boolean => boolean,
+        num number => number != 0,
+        String text when text.toLowerCase() == 'true' || text == '1' => true,
+        String text when text.toLowerCase() == 'false' || text == '0' => false,
+        _ => fallback,
+      };
+
+  static List<String> _asStringList(Object? value) => value is List
+      ? value.map(_asNullableString).whereType<String>().toList(growable: false)
+      : const [];
 
   String get tempoRespostaLabel {
     if (tempoRespostaMinutos < 60) return '${tempoRespostaMinutos}min';

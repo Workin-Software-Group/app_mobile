@@ -22,15 +22,18 @@ class ChatModel {
   factory ChatModel.fromJson(Map<String, dynamic> json) => ChatModel(
     id: json['id']?.toString() ?? '',
     ordemServicoId: json['ordem_servico_id']?.toString() ?? '',
-    codigoOs: json['codigo_os'] ?? '',
-    ultimaMensagem: json['ultima_mensagem'],
-    unreadCount: (json['unread_count'] as num?)?.toInt() ?? 0,
-    ultimaMensagemEm: json['ultima_mensagem_em'] != null
-        ? DateTime.tryParse(json['ultima_mensagem_em'])
-        : null,
-    outroNome: json['outro_nome'],
-    outraFoto: json['outra_foto'],
+    codigoOs: json['codigo_os']?.toString() ?? '',
+    ultimaMensagem: json['ultima_mensagem']?.toString(),
+    unreadCount: _lerContagem(json['unread_count']),
+    ultimaMensagemEm: _lerData(json['ultima_mensagem_em']),
+    outroNome: json['outro_nome']?.toString(),
+    outraFoto: json['outra_foto']?.toString(),
   );
+
+  static int _lerContagem(Object? valor) {
+    final contagem = valor is num ? valor.toInt() : 0;
+    return contagem < 0 ? 0 : contagem;
+  }
 }
 
 class MessageModel {
@@ -50,12 +53,22 @@ class MessageModel {
     required this.isMe,
   });
 
-  factory MessageModel.fromJson(Map<String, dynamic> json, String currentUserId) => MessageModel(
-    id: json['id']?.toString() ?? '',
-    remetenteId: json['remetente_id']?.toString() ?? '',
-    mensagem: json['mensagem'] ?? '',
-    visualizada: json['visualizada'] ?? false,
-    criadoEm: DateTime.tryParse(json['criado_em'] ?? '') ?? DateTime.now(),
-    isMe: json['remetente_id']?.toString() == currentUserId,
-  );
+  factory MessageModel.fromJson(
+    Map<String, dynamic> json,
+    String currentUserId,
+  ) {
+    final remetenteId = json['remetente_id']?.toString() ?? '';
+    return MessageModel(
+      id: json['id']?.toString() ?? '',
+      remetenteId: remetenteId,
+      mensagem: json['mensagem']?.toString() ?? '',
+      visualizada: json['visualizada'] == true,
+      criadoEm: _lerData(json['criado_em']) ?? DateTime.now(),
+      isMe: remetenteId == currentUserId,
+    );
+  }
+}
+
+DateTime? _lerData(Object? valor) {
+  return valor is String ? DateTime.tryParse(valor) : null;
 }

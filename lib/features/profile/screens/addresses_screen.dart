@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
+import '../services/profile_response_parser.dart';
 
 // ── Model ─────────────────────────────────────────────────────────────────────
 class AddressModel {
@@ -31,16 +32,16 @@ class AddressModel {
   });
 
   factory AddressModel.fromJson(Map<String, dynamic> j) => AddressModel(
-    id: j['id'] ?? '',
+    id: profileString(j['id']),
     apelido: j['apelido'] ?? j['label'] ?? 'Endereço',
-    logradouro: j['logradouro'] ?? j['rua'] ?? '',
-    numero: j['numero'] ?? '',
-    complemento: j['complemento'],
-    bairro: j['bairro'] ?? '',
-    cidade: j['cidade'] ?? '',
-    estado: j['estado'] ?? '',
-    cep: j['cep'] ?? '',
-    isPrincipal: j['is_principal'] ?? j['principal'] ?? false,
+    logradouro: profileString(j['logradouro'] ?? j['rua']),
+    numero: profileString(j['numero']),
+    complemento: profileNullableString(j['complemento']),
+    bairro: profileString(j['bairro']),
+    cidade: profileString(j['cidade']),
+    estado: profileString(j['estado']),
+    cep: profileString(j['cep']),
+    isPrincipal: profileBool(j['is_principal'] ?? j['principal']),
   );
 
   String get fullAddress =>
@@ -51,11 +52,10 @@ class AddressModel {
 // ── Provider ──────────────────────────────────────────────────────────────────
 final addressesProvider = FutureProvider<List<AddressModel>>((ref) async {
   final res = await ApiClient.dio.get('/addresses');
-  final data = res.data['data'] ?? res.data;
-  final list = data is Map ? data['addresses'] ?? data['data'] ?? [] : data;
-  return (list as List)
-      .map((e) => AddressModel.fromJson(e as Map<String, dynamic>))
-      .toList();
+  return profileListFromResponse(
+    res.data,
+    'addresses',
+  ).map(AddressModel.fromJson).toList(growable: false);
 });
 
 // ── Screen ────────────────────────────────────────────────────────────────────
@@ -104,8 +104,7 @@ class AddressesScreen extends ConsumerWidget {
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppColors.primary),
         ),
-        error: (e, _) => _AddressesLoadError(
-          message: e.toString(),
+        error: (_, _) => _AddressesLoadError(
           onRetry: () => ref.invalidate(addressesProvider),
         ),
         data: (addresses) => Column(
@@ -200,9 +199,13 @@ class AddressesScreen extends ConsumerWidget {
     );
     if (ok == true) {
       try {
-        await ApiClient.dio.delete('/addresses/${addr.id}');
+        await ApiClient.dio.delete(
+          '/addresses/${Uri.encodeComponent(addr.id)}',
+        );
         ref.invalidate(addressesProvider);
-      } catch (_) {}
+      } catch (_) {
+        if (context.mounted) _showProfileActionError(context);
+      }
     }
   }
 
@@ -415,10 +418,9 @@ class _EmptyAddresses extends StatelessWidget {
 }
 
 class _AddressesLoadError extends StatelessWidget {
-  final String message;
   final VoidCallback onRetry;
 
-  const _AddressesLoadError({required this.message, required this.onRetry});
+  const _AddressesLoadError({required this.onRetry});
 
   @override
   Widget build(BuildContext context) {
@@ -445,17 +447,6 @@ class _AddressesLoadError extends StatelessWidget {
             const Text(
               'Nao foi possivel carregar',
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              message,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppColors.textSecondary,
-                height: 1.4,
-              ),
             ),
             const SizedBox(height: 18),
             ElevatedButton.icon(
@@ -565,17 +556,20 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
         'cep': _cepCtrl.text.trim(),
       };
       if (widget.address != null) {
-        await ApiClient.dio.put('/addresses/${widget.address!.id}', data: body);
+        await ApiClient.dio.put(
+          '/addresses/${Uri.encodeComponent(widget.address!.id)}',
+          data: body,
+        );
       } else {
         await ApiClient.dio.post('/addresses', data: body);
       }
       widget.onSaved();
       if (mounted) Navigator.of(context).pop();
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.toString()),
+            content: Text('Nao foi possivel salvar o endereco.'),
             backgroundColor: AppColors.error,
           ),
         );
@@ -880,4 +874,13 @@ class _SheetField extends StatelessWidget {
       ],
     );
   }
+}
+
+void _showProfileActionError(BuildContext context) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(
+      content: Text('Nao foi possivel concluir a operacao.'),
+      backgroundColor: AppColors.error,
+    ),
+  );
 }

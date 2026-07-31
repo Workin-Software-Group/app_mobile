@@ -36,25 +36,21 @@ class AuthRepository {
     if (idToken == null) throw ApiException('Falha ao obter token do Google');
 
     try {
-      final res = await _dio.post('/auth/google', data: {'id_token': idToken});
-      final data = res.data['data'] ?? res.data;
-      await SecureStorage.saveTokens(
-        accessToken: data['access_token'],
-        refreshToken: data['refresh_token'],
+      final resposta = await _dio.post<Map<String, dynamic>>(
+        '/auth/google',
+        data: {'id_token': idToken},
       );
-      final user = UserModel.fromJson(data['usuario'] ?? data);
-      await SecureStorage.saveUserInfo(id: user.id, type: user.tipoUsuario);
-      return user;
+      return _persistirSessao(resposta.data);
     } on DioException catch (e) {
-      final status = e.response?.statusCode;
-      if (status != null && status >= 400 && status < 500) {
+      final excecao = ApiException.fromDio(e);
+      if (excecao.code == 'USER_NOT_FOUND') {
         throw GoogleUserNotFoundException(
           nome: account.displayName ?? '',
           email: account.email,
           googleIdToken: idToken,
         );
       }
-      throw ApiException.fromDio(e);
+      throw excecao;
     }
   }
 
@@ -64,35 +60,30 @@ class AuthRepository {
     String? telefone,
   }) async {
     try {
-      final res = await _dio.post('/auth/google/register', data: {
-        'id_token': googleIdToken,
-        'tipo_usuario': tipoUsuario,
-        'telefone': ?telefone,
-      });
-      final data = res.data['data'] ?? res.data;
-      await SecureStorage.saveTokens(
-        accessToken: data['access_token'],
-        refreshToken: data['refresh_token'],
+      final resposta = await _dio.post<Map<String, dynamic>>(
+        '/auth/google/register',
+        data: {
+          'id_token': googleIdToken,
+          'tipo_usuario': tipoUsuario,
+          'telefone': ?telefone,
+        },
       );
-      final user = UserModel.fromJson(data['usuario'] ?? data);
-      await SecureStorage.saveUserInfo(id: user.id, type: user.tipoUsuario);
-      return user;
+      return _persistirSessao(resposta.data);
     } on DioException catch (e) {
       throw ApiException.fromDio(e);
     }
   }
 
-  Future<UserModel> login({required String email, required String senha}) async {
+  Future<UserModel> login({
+    required String email,
+    required String senha,
+  }) async {
     try {
-      final res = await _dio.post('/auth/login', data: {'email': email, 'senha': senha});
-      final data = res.data['data'] ?? res.data;
-      await SecureStorage.saveTokens(
-        accessToken: data['access_token'],
-        refreshToken: data['refresh_token'],
+      final resposta = await _dio.post<Map<String, dynamic>>(
+        '/auth/login',
+        data: {'email': email, 'senha': senha},
       );
-      final user = UserModel.fromJson(data['usuario'] ?? data);
-      await SecureStorage.saveUserInfo(id: user.id, type: user.tipoUsuario);
-      return user;
+      return _persistirSessao(resposta.data);
     } on DioException catch (e) {
       throw ApiException.fromDio(e);
     }
@@ -106,21 +97,17 @@ class AuthRepository {
     String? telefone,
   }) async {
     try {
-      final res = await _dio.post('/auth/register', data: {
-        'nome': nome,
-        'email': email,
-        'senha': senha,
-        'tipo_usuario': tipoUsuario,
-        'telefone': ?telefone,
-      });
-      final data = res.data['data'] ?? res.data;
-      await SecureStorage.saveTokens(
-        accessToken: data['access_token'],
-        refreshToken: data['refresh_token'],
+      final resposta = await _dio.post<Map<String, dynamic>>(
+        '/auth/register',
+        data: {
+          'nome': nome,
+          'email': email,
+          'senha': senha,
+          'tipo_usuario': tipoUsuario,
+          'telefone': ?telefone,
+        },
       );
-      final user = UserModel.fromJson(data['usuario'] ?? data);
-      await SecureStorage.saveUserInfo(id: user.id, type: user.tipoUsuario);
-      return user;
+      return _persistirSessao(resposta.data);
     } on DioException catch (e) {
       throw ApiException.fromDio(e);
     }
@@ -132,7 +119,8 @@ class AuthRepository {
       if (refreshToken != null) {
         await _dio.post('/auth/logout', data: {'refresh_token': refreshToken});
       }
-    } catch (_) {} finally {
+    } catch (_) {
+    } finally {
       await SecureStorage.clear();
     }
   }
@@ -145,17 +133,30 @@ class AuthRepository {
     }
   }
 
-  Future<void> verifyResetCode({required String email, required String codigo}) async {
+  Future<void> verifyResetCode({
+    required String email,
+    required String codigo,
+  }) async {
     try {
-      await _dio.post('/auth/verify-reset-code', data: {'email': email, 'codigo': codigo});
+      await _dio.post(
+        '/auth/verify-reset-code',
+        data: {'email': email, 'codigo': codigo},
+      );
     } on DioException catch (e) {
       throw ApiException.fromDio(e);
     }
   }
 
-  Future<void> resetPassword({required String email, required String codigo, required String novaSenha}) async {
+  Future<void> resetPassword({
+    required String email,
+    required String codigo,
+    required String novaSenha,
+  }) async {
     try {
-      await _dio.post('/auth/reset-password', data: {'email': email, 'codigo': codigo, 'nova_senha': novaSenha});
+      await _dio.post(
+        '/auth/reset-password',
+        data: {'email': email, 'codigo': codigo, 'nova_senha': novaSenha},
+      );
     } on DioException catch (e) {
       throw ApiException.fromDio(e);
     }
@@ -163,9 +164,8 @@ class AuthRepository {
 
   Future<UserModel?> getMe() async {
     try {
-      final res = await _dio.get('/users/me');
-      final data = res.data['data'] ?? res.data;
-      return UserModel.fromJson(data);
+      final resposta = await _dio.get<Map<String, dynamic>>('/users/me');
+      return UserModel.fromJson(_extrairDados(resposta.data));
     } on DioException catch (e) {
       // 401 = token inválido → não logado
       // timeout/sem rede → tratar como não logado (backend pode estar offline)
@@ -180,5 +180,39 @@ class AuthRepository {
     } catch (_) {
       return null;
     }
+  }
+
+  Future<UserModel> _persistirSessao(Map<String, dynamic>? corpo) async {
+    final dados = _extrairDados(corpo);
+    final accessToken = dados['access_token'];
+    final refreshToken = dados['refresh_token'];
+    final dadosUsuario = dados['usuario'];
+
+    if (accessToken is! String ||
+        accessToken.isEmpty ||
+        refreshToken is! String ||
+        refreshToken.isEmpty ||
+        dadosUsuario is! Map) {
+      throw ApiException('Resposta de autenticação inválida');
+    }
+
+    final usuario = UserModel.fromJson(Map<String, dynamic>.from(dadosUsuario));
+    if (usuario.id.isEmpty) {
+      throw ApiException('Resposta de autenticação inválida');
+    }
+
+    await SecureStorage.saveTokens(
+      accessToken: accessToken,
+      refreshToken: refreshToken,
+    );
+    await SecureStorage.saveUserInfo(id: usuario.id, type: usuario.tipoUsuario);
+    return usuario;
+  }
+
+  Map<String, dynamic> _extrairDados(Map<String, dynamic>? corpo) {
+    if (corpo == null) throw ApiException('Resposta vazia do servidor');
+    final dados = corpo['data'] ?? corpo;
+    if (dados is! Map) throw ApiException('Resposta inválida do servidor');
+    return Map<String, dynamic>.from(dados);
   }
 }

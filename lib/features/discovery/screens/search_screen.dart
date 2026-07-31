@@ -171,19 +171,27 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         '/providers',
         queryParameters: params,
       );
-      final data = res.data['data'] ?? res.data;
+      final responseData = res.data;
+      final data = responseData is Map
+          ? responseData['data'] ?? responseData
+          : responseData;
       final list = data is Map ? data['providers'] ?? data['data'] ?? [] : data;
+      final providers = list is List
+          ? list
+                .whereType<Map>()
+                .map((item) => Map<String, dynamic>.from(item))
+                .map(ProviderModel.fromJson)
+                .toList(growable: false)
+          : const <ProviderModel>[];
       if (!mounted || serial != _searchSerial) return;
       setState(() {
-        _results = (list as List)
-            .map((e) => ProviderModel.fromJson(e as Map<String, dynamic>))
-            .toList();
+        _results = providers;
         _loading = false;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted || serial != _searchSerial) return;
       setState(() {
-        _error = e.toString();
+        _error = 'Nao foi possivel carregar os prestadores.';
         _loading = false;
       });
     }

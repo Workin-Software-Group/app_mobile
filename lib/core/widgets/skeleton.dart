@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
 
 // ── Base shimmer block ─────────────────────────────────────────────────────────
-class SkeletonBox extends StatefulWidget {
+class SkeletonBox extends StatelessWidget {
   final double width;
   final double height;
   final double borderRadius;
@@ -15,48 +15,13 @@ class SkeletonBox extends StatefulWidget {
   });
 
   @override
-  State<SkeletonBox> createState() => _SkeletonBoxState();
-}
-
-class _SkeletonBoxState extends State<SkeletonBox>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _anim;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat();
-    _anim = Tween<double>(begin: -2.0, end: 2.0).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _anim,
-      builder: (_, _) => Container(
-        width: widget.width,
-        height: widget.height,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(widget.borderRadius),
-          gradient: LinearGradient(
-            begin: Alignment(_anim.value - 1, 0),
-            end: Alignment(_anim.value + 1, 0),
-            colors: const [
-              Color(0xFFEDEDED),
-              Color(0xFFF8F8F8),
-              Color(0xFFEDEDED),
-            ],
-          ),
-        ),
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: const Color(0xFFEDEDED),
+        borderRadius: BorderRadius.circular(borderRadius),
       ),
     );
   }
@@ -112,7 +77,7 @@ class ProviderCardSkeleton extends StatelessWidget {
   }
 }
 
-// ── Search loading state (matches "Buscando..." mockup) ───────────────────────
+// ── Estado de carregamento da busca ───────────────────────────────────────────
 class SearchLoadingSkeleton extends StatelessWidget {
   const SearchLoadingSkeleton({super.key});
 
@@ -129,7 +94,12 @@ class SearchLoadingSkeleton extends StatelessWidget {
             color: Colors.white,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: const Color(0xFFEEEEEE)),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8)],
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 8,
+              ),
+            ],
           ),
           child: Row(
             children: [
@@ -140,7 +110,11 @@ class SearchLoadingSkeleton extends StatelessWidget {
                   color: AppColors.primaryLight,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.search_rounded, size: 18, color: AppColors.primary),
+                child: const Icon(
+                  Icons.search_rounded,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -149,7 +123,11 @@ class SearchLoadingSkeleton extends StatelessWidget {
                   children: [
                     const Text(
                       'Procurando prestadores',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A)),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1A1A1A),
+                      ),
                     ),
                     const SizedBox(height: 2),
                     _AnimatedSearchStatus(),
@@ -166,7 +144,8 @@ class SearchLoadingSkeleton extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
             physics: const NeverScrollableScrollPhysics(),
             itemCount: 4,
-            separatorBuilder: (_, _) => const Divider(height: 1, color: Color(0xFFF5F5F5)),
+            separatorBuilder: (_, _) =>
+                const Divider(height: 1, color: Color(0xFFF5F5F5)),
             itemBuilder: (_, _) => const ProviderCardSkeleton(),
           ),
         ),
@@ -185,23 +164,28 @@ class _AnimatedSearchStatusState extends State<_AnimatedSearchStatus>
   late AnimationController _ctrl;
   int _step = 0;
 
-  static const _msgs = [
-    '● analisando 312 perfis na sua região',
-    '●● filtrando por avaliação e distância',
-    '●●● quase lá...',
+  static const _mensagens = [
+    'Buscando profissionais disponíveis...',
+    'Organizando os resultados...',
+    'Preparando a lista...',
   ];
 
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
-      ..addStatusListener((s) {
-        if (s == AnimationStatus.completed) {
-          setState(() => _step = (_step + 1) % _msgs.length);
-          _ctrl.reset();
-          _ctrl.forward();
-        }
-      });
+    _ctrl =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 900),
+        )..addStatusListener((s) {
+          if (s == AnimationStatus.completed) {
+            if (mounted) {
+              setState(() => _step = (_step + 1) % _mensagens.length);
+            }
+            _ctrl.reset();
+            _ctrl.forward();
+          }
+        });
     _ctrl.forward();
   }
 
@@ -214,7 +198,7 @@ class _AnimatedSearchStatusState extends State<_AnimatedSearchStatus>
   @override
   Widget build(BuildContext context) {
     return Text(
-      _msgs[_step],
+      _mensagens[_step],
       style: const TextStyle(fontSize: 11, color: AppColors.textTertiary),
     );
   }

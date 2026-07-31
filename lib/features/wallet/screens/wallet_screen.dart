@@ -5,18 +5,24 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../models/wallet_model.dart';
+import '../services/wallet_response_parser.dart';
 
 final walletProvider = FutureProvider<WalletModel>((ref) async {
   final res = await ApiClient.dio.get('/wallet');
-  final data = res.data['data'] ?? res.data;
-  return WalletModel.fromJson(data);
+  return WalletModel.fromJson(parseWalletMap(res.data));
 });
 
-final transactionsProvider = FutureProvider<List<TransactionModel>>((ref) async {
-  final res = await ApiClient.dio.get('/transactions', queryParameters: {'limit': 20});
-  final data = res.data['data'] ?? res.data;
-  final list = data['transactions'] ?? data;
-  return (list as List<dynamic>).map((e) => TransactionModel.fromJson(e as Map<String, dynamic>)).toList();
+final transactionsProvider = FutureProvider<List<TransactionModel>>((
+  ref,
+) async {
+  final res = await ApiClient.dio.get(
+    '/transactions',
+    queryParameters: {'limit': 20},
+  );
+  return parseWalletList(
+    res.data,
+    'transactions',
+  ).map(TransactionModel.fromJson).toList(growable: false);
 });
 
 class WalletScreen extends ConsumerWidget {
@@ -41,11 +47,20 @@ class WalletScreen extends ConsumerWidget {
               pinned: true,
               expandedHeight: 200,
               backgroundColor: AppColors.dark,
-              leading: BackButton(onPressed: () => context.pop(), color: Colors.white),
-              title: const Text('Carteira', style: TextStyle(color: Colors.white)),
+              leading: BackButton(
+                onPressed: () => context.pop(),
+                color: Colors.white,
+              ),
+              title: const Text(
+                'Carteira',
+                style: TextStyle(color: Colors.white),
+              ),
               actions: [
                 IconButton(
-                  icon: const Icon(Icons.visibility_outlined, color: Colors.white),
+                  icon: const Icon(
+                    Icons.visibility_outlined,
+                    color: Colors.white,
+                  ),
                   onPressed: () {},
                 ),
               ],
@@ -53,7 +68,11 @@ class WalletScreen extends ConsumerWidget {
                 background: Container(
                   color: AppColors.dark,
                   child: walletAsync.when(
-                    loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
+                    loading: () => const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary,
+                      ),
+                    ),
                     error: (_, _) => const SizedBox(),
                     data: (wallet) => Padding(
                       padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
@@ -61,20 +80,45 @@ class WalletScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          const Text('SALDO DISPONÍVEL', style: TextStyle(fontSize: 11, color: Colors.white60, letterSpacing: 1)),
+                          const Text(
+                            'SALDO DISPONÍVEL',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.white60,
+                              letterSpacing: 1,
+                            ),
+                          ),
                           const SizedBox(height: 4),
                           RichText(
                             text: TextSpan(
                               style: const TextStyle(),
                               children: [
-                                const TextSpan(text: 'R\$ ', style: TextStyle(fontSize: 20, color: Colors.white70, fontWeight: FontWeight.w400)),
-                                TextSpan(
-                                  text: wallet.saldo.toStringAsFixed(2).split('.')[0],
-                                  style: const TextStyle(fontSize: 44, color: Colors.white, fontWeight: FontWeight.w800),
+                                const TextSpan(
+                                  text: 'R\$ ',
+                                  style: TextStyle(
+                                    fontSize: 20,
+                                    color: Colors.white70,
+                                    fontWeight: FontWeight.w400,
+                                  ),
                                 ),
                                 TextSpan(
-                                  text: ',${wallet.saldo.toStringAsFixed(2).split('.')[1]}',
-                                  style: const TextStyle(fontSize: 24, color: Colors.white, fontWeight: FontWeight.w400),
+                                  text: wallet.saldo
+                                      .toStringAsFixed(2)
+                                      .split('.')[0],
+                                  style: const TextStyle(
+                                    fontSize: 44,
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text:
+                                      ',${wallet.saldo.toStringAsFixed(2).split('.')[1]}',
+                                  style: const TextStyle(
+                                    fontSize: 24,
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w400,
+                                  ),
                                 ),
                               ],
                             ),
@@ -82,11 +126,18 @@ class WalletScreen extends ConsumerWidget {
                           const SizedBox(height: 4),
                           Row(
                             children: [
-                              const Icon(Icons.lock_outline_rounded, size: 12, color: AppColors.primary),
+                              const Icon(
+                                Icons.lock_outline_rounded,
+                                size: 12,
+                                color: AppColors.primary,
+                              ),
                               const SizedBox(width: 4),
                               Text(
                                 '+ ${AppFormatters.currency(wallet.saldoBloqueado)} retidos em OS ativas',
-                                style: const TextStyle(fontSize: 12, color: AppColors.primary),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.primary,
+                                ),
                               ),
                             ],
                           ),
@@ -102,34 +153,64 @@ class WalletScreen extends ConsumerWidget {
                 padding: const EdgeInsets.all(16),
                 child: Row(
                   children: [
-                    _ActionBtn(icon: Icons.arrow_upward_rounded, label: 'Sacar', onTap: () => context.push('/wallet/withdraw')),
+                    _ActionBtn(
+                      icon: Icons.arrow_upward_rounded,
+                      label: 'Sacar',
+                      onTap: () => _showUnavailable(context, 'Saque'),
+                    ),
                     const SizedBox(width: 12),
-                    _ActionBtn(icon: Icons.arrow_downward_rounded, label: 'Receber', onTap: () {}),
+                    _ActionBtn(
+                      icon: Icons.arrow_downward_rounded,
+                      label: 'Receber',
+                      onTap: () {},
+                    ),
                     const SizedBox(width: 12),
-                    _ActionBtn(icon: Icons.receipt_long_rounded, label: 'Extrato', onTap: () {}),
+                    _ActionBtn(
+                      icon: Icons.receipt_long_rounded,
+                      label: 'Extrato',
+                      onTap: () {},
+                    ),
                     const SizedBox(width: 12),
-                    _ActionBtn(icon: Icons.account_balance_rounded, label: 'Conta', onTap: () {}),
+                    _ActionBtn(
+                      icon: Icons.account_balance_rounded,
+                      label: 'Conta',
+                      onTap: () {},
+                    ),
                   ],
                 ),
               ),
             ),
-            SliverToBoxAdapter(
-              child: _MonthSummary(),
-            ),
+            SliverToBoxAdapter(child: _MonthSummary()),
             const SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
                 child: Row(
                   children: [
-                    Text('Movimentações', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                    Text(
+                      'Movimentações',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     Spacer(),
-                    Text('Ver tudo →', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                    Text(
+                      'Ver tudo →',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
                   ],
                 ),
               ),
             ),
             txAsync.when(
-              loading: () => const SliverToBoxAdapter(child: Center(child: CircularProgressIndicator(color: AppColors.primary))),
+              loading: () => const SliverToBoxAdapter(
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.primary),
+                ),
+              ),
               error: (_, _) => const SliverToBoxAdapter(child: SizedBox()),
               data: (txs) => SliverList(
                 delegate: SliverChildBuilderDelegate(
@@ -151,7 +232,11 @@ class _ActionBtn extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
 
-  const _ActionBtn({required this.icon, required this.label, required this.onTap});
+  const _ActionBtn({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -169,13 +254,25 @@ class _ActionBtn extends StatelessWidget {
             children: [
               Icon(icon, size: 22, color: AppColors.textPrimary),
               const SizedBox(height: 4),
-              Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500)),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+void _showUnavailable(BuildContext context, String feature) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text('$feature ainda nao esta disponivel.')),
+  );
 }
 
 class _MonthSummary extends StatelessWidget {
@@ -194,17 +291,38 @@ class _MonthSummary extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Text('MAIO · 2026', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary, letterSpacing: 0.5)),
+              const Text(
+                'MAIO · 2026',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                  letterSpacing: 0.5,
+                ),
+              ),
               const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: AppColors.successLight, borderRadius: BorderRadius.circular(6)),
-                child: const Text('+18% vs abril', style: TextStyle(fontSize: 11, color: AppColors.success, fontWeight: FontWeight.w600)),
+                decoration: BoxDecoration(
+                  color: AppColors.successLight,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Text(
+                  '+18% vs abril',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.success,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          const Text('R\$ 4.320', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+          const Text(
+            'R\$ 4.320',
+            style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
+          ),
           const SizedBox(height: 12),
           SizedBox(
             height: 60,
@@ -216,7 +334,9 @@ class _MonthSummary extends StatelessWidget {
                   child: Container(
                     margin: const EdgeInsets.symmetric(horizontal: 2),
                     decoration: BoxDecoration(
-                      color: i == 6 ? AppColors.primary : AppColors.surfaceVariant,
+                      color: i == 6
+                          ? AppColors.primary
+                          : AppColors.surfaceVariant,
                       borderRadius: BorderRadius.circular(4),
                     ),
                     height: 60 * heights[i],
@@ -253,7 +373,10 @@ class _TransactionTile extends StatelessWidget {
           size: 20,
         ),
       ),
-      title: Text(tx.codigoOs ?? tx.tipoLabel, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500)),
+      title: Text(
+        tx.codigoOs ?? tx.tipoLabel,
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+      ),
       subtitle: Text(
         tx.criadoEm != null ? AppFormatters.dateTime(tx.criadoEm!) : '',
         style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
@@ -8,10 +9,17 @@ import '../../../core/widgets/app_avatar.dart';
 import '../models/chat_model.dart';
 
 final chatsProvider = FutureProvider<List<ChatModel>>((ref) async {
-  final res = await ApiClient.dio.get('/chats');
-  final data = res.data['data'] ?? res.data;
-  final list = data is Map ? data['chats'] ?? data['data'] ?? [] : data;
-  return (list as List<dynamic>).map((e) => ChatModel.fromJson(e as Map<String, dynamic>)).toList();
+  final resposta = await ApiClient.dio.get<Map<String, dynamic>>('/chats');
+  final corpo = resposta.data;
+  final dados = corpo?['data'] ?? corpo;
+  final itens = dados is Map ? dados['chats'] ?? dados['data'] : dados;
+
+  if (itens is! List) return const [];
+  return itens
+      .whereType<Map>()
+      .map((item) => ChatModel.fromJson(Map<String, dynamic>.from(item)))
+      .where((chat) => chat.id.isNotEmpty)
+      .toList(growable: false);
 });
 
 class ChatsListScreen extends ConsumerWidget {
@@ -24,19 +32,36 @@ class ChatsListScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Mensagens')),
       body: chatsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator(color: AppColors.primary)),
-        error: (e, _) => Center(child: Text('Erro: $e')),
+        loading: () => const Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
+        error: (_, _) => _ErroAoCarregar(
+          onTentarNovamente: () => ref.invalidate(chatsProvider),
+        ),
         data: (chats) {
           if (chats.isEmpty) {
             return Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.chat_bubble_outline_rounded, size: 64, color: AppColors.border),
+                  const Icon(
+                    Icons.chat_bubble_outline_rounded,
+                    size: 64,
+                    color: AppColors.border,
+                  ),
                   const SizedBox(height: 12),
-                  const Text('Nenhuma conversa ainda', style: TextStyle(color: AppColors.textSecondary)),
+                  const Text(
+                    'Nenhuma conversa ainda',
+                    style: TextStyle(color: AppColors.textSecondary),
+                  ),
                   const SizedBox(height: 4),
-                  const Text('Mensagens aparecem aqui após uma OS ser criada', style: TextStyle(fontSize: 13, color: AppColors.textTertiary)),
+                  const Text(
+                    'Mensagens aparecem aqui após uma OS ser criada',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textTertiary,
+                    ),
+                  ),
                 ],
               ),
             );
@@ -56,6 +81,31 @@ class ChatsListScreen extends ConsumerWidget {
   }
 }
 
+class _ErroAoCarregar extends StatelessWidget {
+  const _ErroAoCarregar({required this.onTentarNovamente});
+
+  final VoidCallback onTentarNovamente;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.error_outline, size: 48, color: AppColors.error),
+          const SizedBox(height: 12),
+          const Text('Não foi possível carregar as conversas.'),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: onTentarNovamente,
+            child: const Text('Tentar novamente'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ChatTile extends StatelessWidget {
   final ChatModel chat;
 
@@ -64,19 +114,32 @@ class _ChatTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: AppAvatar(name: chat.outroNome ?? 'U', imageUrl: chat.outraFoto, radius: 24, showBadge: true, isOnline: true),
+      leading: AppAvatar(
+        name: chat.outroNome ?? 'U',
+        imageUrl: chat.outraFoto,
+        radius: 24,
+        showBadge: true,
+        isOnline: true,
+      ),
       title: Row(
         children: [
           Expanded(
             child: Text(
               chat.outroNome ?? 'Usuário',
-              style: TextStyle(fontWeight: chat.unreadCount > 0 ? FontWeight.w700 : FontWeight.w500),
+              style: TextStyle(
+                fontWeight: chat.unreadCount > 0
+                    ? FontWeight.w700
+                    : FontWeight.w500,
+              ),
             ),
           ),
           if (chat.ultimaMensagemEm != null)
             Text(
               AppFormatters.timeAgo(chat.ultimaMensagemEm!),
-              style: const TextStyle(fontSize: 12, color: AppColors.textTertiary),
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textTertiary,
+              ),
             ),
         ],
       ),
@@ -88,8 +151,12 @@ class _ChatTile extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: chat.unreadCount > 0 ? AppColors.textPrimary : AppColors.textSecondary,
-                fontWeight: chat.unreadCount > 0 ? FontWeight.w500 : FontWeight.w400,
+                color: chat.unreadCount > 0
+                    ? AppColors.textPrimary
+                    : AppColors.textSecondary,
+                fontWeight: chat.unreadCount > 0
+                    ? FontWeight.w500
+                    : FontWeight.w400,
               ),
             ),
           ),
@@ -97,17 +164,28 @@ class _ChatTile extends StatelessWidget {
             Container(
               margin: const EdgeInsets.only(left: 6),
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+              decoration: const BoxDecoration(
+                color: AppColors.primary,
+                shape: BoxShape.circle,
+              ),
               child: Text(
                 '${chat.unreadCount}',
-                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.dark),
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.dark,
+                ),
               ),
             ),
         ],
       ),
       onTap: () => context.push(
         '/chat/${chat.id}',
-        extra: {'otherName': chat.outroNome ?? 'Usuário', 'otherPhoto': chat.outraFoto, 'codigoOs': chat.codigoOs},
+        extra: {
+          'otherName': chat.outroNome ?? 'Usuário',
+          'otherPhoto': chat.outraFoto,
+          'codigoOs': chat.codigoOs,
+        },
       ),
     );
   }

@@ -157,9 +157,20 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
   }
 
   Future<void> _loadPlatformSettings() async {
-    final settings = await PlatformSettingsService().load();
-    if (!mounted) return;
-    setState(() => _platformSettings = settings);
+    try {
+      final settings = await PlatformSettingsService().load();
+      if (!mounted) return;
+      setState(() => _platformSettings = settings);
+    } catch (erro, stackTrace) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: erro,
+          stack: stackTrace,
+          library: 'home',
+          context: ErrorDescription('ao carregar configuracoes da home'),
+        ),
+      );
+    }
   }
 
   void _scheduleAiPreview(String query) {

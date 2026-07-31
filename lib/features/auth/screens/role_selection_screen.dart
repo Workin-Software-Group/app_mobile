@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
 import '../providers/auth_provider.dart';
@@ -9,13 +10,32 @@ class RoleSelectionScreen extends ConsumerStatefulWidget {
   const RoleSelectionScreen({super.key});
 
   @override
-  ConsumerState<RoleSelectionScreen> createState() => _RoleSelectionScreenState();
+  ConsumerState<RoleSelectionScreen> createState() =>
+      _RoleSelectionScreenState();
 }
 
 class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
   String _selectedRole = 'CLIENTE';
 
   void _confirm() {
+    final usuario = ref.read(currentUserProvider);
+    if (usuario == null) {
+      context.go('/login');
+      return;
+    }
+    if (_selectedRole == 'PRESTADOR' && !usuario.isPrestador) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Perfil de prestador não disponível.')),
+      );
+      return;
+    }
+    if (_selectedRole == 'CLIENTE' && !usuario.isCliente) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Perfil de cliente não disponível.')),
+      );
+      return;
+    }
+
     ref.read(authProvider.notifier).switchRole(_selectedRole);
     if (_selectedRole == 'PRESTADOR') {
       context.go('/provider');
@@ -39,26 +59,37 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                 children: [
                   GestureDetector(
                     onTap: () => context.pop(),
-                    child: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+                    child: const Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      size: 20,
+                    ),
                   ),
                   const Spacer(),
                   Row(
-                    children: List.generate(3, (i) => Container(
-                      width: i == 0 ? 24 : 8,
-                      height: 8,
-                      margin: const EdgeInsets.only(left: 4),
-                      decoration: BoxDecoration(
-                        color: i == 0 ? AppColors.primary : AppColors.border,
-                        borderRadius: BorderRadius.circular(4),
+                    children: List.generate(
+                      3,
+                      (i) => Container(
+                        width: i == 0 ? 24 : 8,
+                        height: 8,
+                        margin: const EdgeInsets.only(left: 4),
+                        decoration: BoxDecoration(
+                          color: i == 0 ? AppColors.primary : AppColors.border,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
                       ),
-                    )),
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 40),
               const Text(
                 'Como você quer\nusar o Workin?',
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, height: 1.2, letterSpacing: -0.5),
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w700,
+                  height: 1.2,
+                  letterSpacing: -0.5,
+                ),
               ),
               const SizedBox(height: 8),
               const Text(
@@ -68,7 +99,8 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
               const SizedBox(height: 32),
               _RoleCard(
                 title: 'Quero contratar serviços',
-                subtitle: 'Encontre profissionais perto de você, peça orçamentos e contrate em poucos toques.',
+                subtitle:
+                    'Encontre profissionais perto de você, peça orçamentos e contrate em poucos toques.',
                 icon: Icons.search_rounded,
                 value: 'CLIENTE',
                 groupValue: _selectedRole,
@@ -78,17 +110,15 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
               const SizedBox(height: 12),
               _RoleCard(
                 title: 'Quero oferecer serviços',
-                subtitle: 'Crie seu perfil profissional, receba pedidos na sua área e ganhe avaliações.',
+                subtitle:
+                    'Crie seu perfil profissional, receba pedidos na sua área e ganhe avaliações.',
                 icon: Icons.handyman_rounded,
                 value: 'PRESTADOR',
                 groupValue: _selectedRole,
                 onTap: () => setState(() => _selectedRole = 'PRESTADOR'),
               ),
               const Spacer(),
-              AppButton(
-                label: 'Continuar →',
-                onPressed: _confirm,
-              ),
+              AppButton(label: 'Continuar →', onPressed: _confirm),
               const SizedBox(height: 16),
             ],
           ),
@@ -128,7 +158,10 @@ class _RoleCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected ? AppColors.dark : AppColors.surface,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: selected ? AppColors.dark : AppColors.border, width: 1.5),
+          border: Border.all(
+            color: selected ? AppColors.dark : AppColors.border,
+            width: 1.5,
+          ),
         ),
         child: Row(
           children: [
@@ -139,7 +172,11 @@ class _RoleCard extends StatelessWidget {
                 color: selected ? AppColors.primary : AppColors.surfaceVariant,
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(icon, color: selected ? AppColors.dark : AppColors.textSecondary, size: 26),
+              child: Icon(
+                icon,
+                color: selected ? AppColors.dark : AppColors.textSecondary,
+                size: 26,
+              ),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -154,25 +191,42 @@ class _RoleCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
-                            color: selected ? Colors.white : AppColors.textPrimary,
+                            color: selected
+                                ? Colors.white
+                                : AppColors.textPrimary,
                           ),
                         ),
                       ),
                       if (badge != null)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.primary,
                             borderRadius: BorderRadius.circular(5),
                           ),
-                          child: Text(badge!, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: AppColors.dark)),
+                          child: Text(
+                            badge!,
+                            style: const TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.dark,
+                            ),
+                          ),
                         ),
                     ],
                   ),
                   const SizedBox(height: 5),
                   Text(
                     subtitle,
-                    style: TextStyle(fontSize: 12, color: selected ? Colors.white60 : AppColors.textSecondary),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: selected
+                          ? Colors.white60
+                          : AppColors.textSecondary,
+                    ),
                   ),
                 ],
               ),

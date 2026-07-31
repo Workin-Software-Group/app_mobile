@@ -1,8 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/network/api_client.dart';
 import '../models/user_model.dart';
 import '../repositories/auth_repository.dart';
 
-final authRepositoryProvider = Provider<AuthRepository>((ref) => AuthRepository());
+final authRepositoryProvider = Provider<AuthRepository>(
+  (ref) => AuthRepository(),
+);
 
 typedef GoogleUserInfo = ({String nome, String email, String googleIdToken});
 
@@ -10,7 +14,7 @@ class AuthState {
   final UserModel? user;
   final bool isLoading;
   final String? error;
-  final String activeRole; // 'CLIENTE' or 'PRESTADOR'
+  final String activeRole;
   final GoogleUserInfo? pendingGoogleUser;
 
   const AuthState({
@@ -37,25 +41,24 @@ class AuthState {
     isLoading: isLoading ?? this.isLoading,
     error: clearError ? null : (error ?? this.error),
     activeRole: activeRole ?? this.activeRole,
-    pendingGoogleUser: clearPendingGoogleUser ? null : (pendingGoogleUser ?? this.pendingGoogleUser),
+    pendingGoogleUser: clearPendingGoogleUser
+        ? null
+        : (pendingGoogleUser ?? this.pendingGoogleUser),
   );
 }
 
 class AuthNotifier extends StateNotifier<AuthState> {
-  final AuthRepository _repo;
+  final AuthRepository _repositorio;
 
-  AuthNotifier(this._repo) : super(const AuthState());
+  AuthNotifier(this._repositorio) : super(const AuthState());
 
   Future<void> init() async {
     state = state.copyWith(isLoading: true);
     try {
-      final user = await _repo.getMe();
-      if (user != null) {
-        final role = user.isAmbos ? 'CLIENTE' : user.tipoUsuario;
-        state = state.copyWith(user: user, activeRole: role, isLoading: false);
-      } else {
-        state = state.copyWith(isLoading: false);
-      }
+      final usuario = await _repositorio.getMe();
+      state = usuario == null
+          ? state.copyWith(isLoading: false)
+          : _estadoAutenticado(usuario);
     } catch (_) {
       // Qualquer erro inesperado → vai para login
       state = state.copyWith(isLoading: false);
@@ -63,21 +66,31 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<bool> loginWithGoogle() async {
-    state = state.copyWith(isLoading: true, clearError: true, clearPendingGoogleUser: true);
+    state = state.copyWith(
+      isLoading: true,
+      clearError: true,
+      clearPendingGoogleUser: true,
+    );
     try {
-      final user = await _repo.loginWithGoogle();
-      final role = user.isAmbos ? 'CLIENTE' : user.tipoUsuario;
-      state = state.copyWith(user: user, activeRole: role, isLoading: false);
+      final usuario = await _repositorio.loginWithGoogle();
+      state = _estadoAutenticado(usuario);
       return true;
     } on GoogleUserNotFoundException catch (e) {
       state = state.copyWith(
         isLoading: false,
-        pendingGoogleUser: (nome: e.nome, email: e.email, googleIdToken: e.googleIdToken),
+        pendingGoogleUser: (
+          nome: e.nome,
+          email: e.email,
+          googleIdToken: e.googleIdToken,
+        ),
         clearError: true,
       );
       return false;
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        error: _mensagemSegura(e, 'Não foi possível entrar com o Google'),
+      );
       return false;
     }
   }
@@ -92,16 +105,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
-      final user = await _repo.registerWithGoogle(
+      final usuario = await _repositorio.registerWithGoogle(
         googleIdToken: googleIdToken,
         tipoUsuario: tipoUsuario,
         telefone: telefone,
       );
-      final role = user.isAmbos ? 'CLIENTE' : user.tipoUsuario;
-      state = state.copyWith(user: user, activeRole: role, isLoading: false);
+      state = _estadoAutenticado(usuario);
       return true;
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        error: _mensagemSegura(e, 'Não foi possível concluir o cadastro'),
+      );
       return false;
     }
   }
@@ -109,12 +124,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<bool> login({required String email, required String senha}) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
-      final user = await _repo.login(email: email, senha: senha);
-      final role = user.isAmbos ? 'CLIENTE' : user.tipoUsuario;
-      state = state.copyWith(user: user, activeRole: role, isLoading: false);
+      final usuario = await _repositorio.login(email: email, senha: senha);
+      state = _estadoAutenticado(usuario);
       return true;
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        error: _mensagemSegura(e, 'Não foi possível entrar'),
+      );
       return false;
     }
   }
@@ -128,24 +145,26 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
-      final user = await _repo.register(
+      final usuario = await _repositorio.register(
         nome: nome,
         email: email,
         senha: senha,
         tipoUsuario: tipoUsuario,
         telefone: telefone,
       );
-      final role = user.isAmbos ? 'CLIENTE' : user.tipoUsuario;
-      state = state.copyWith(user: user, activeRole: role, isLoading: false);
+      state = _estadoAutenticado(usuario);
       return true;
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      state = state.copyWith(
+        isLoading: false,
+        error: _mensagemSegura(e, 'Não foi possível concluir o cadastro'),
+      );
       return false;
     }
   }
 
   Future<void> logout() async {
-    await _repo.logout();
+    await _repositorio.logout();
     state = const AuthState();
   }
 
@@ -155,12 +174,31 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   void updateUser(UserModel user) => state = state.copyWith(user: user);
   void clearError() => state = state.copyWith(clearError: true);
+
+  AuthState _estadoAutenticado(UserModel usuario) {
+    return state.copyWith(
+      user: usuario,
+      activeRole: usuario.isAmbos ? 'CLIENTE' : usuario.tipoUsuario,
+      isLoading: false,
+      clearError: true,
+    );
+  }
+
+  String _mensagemSegura(Object erro, String mensagemPadrao) {
+    return erro is ApiException ? erro.message : mensagemPadrao;
+  }
 }
 
 final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
   return AuthNotifier(ref.read(authRepositoryProvider));
 });
 
-final currentUserProvider = Provider<UserModel?>((ref) => ref.watch(authProvider).user);
-final isAuthenticatedProvider = Provider<bool>((ref) => ref.watch(authProvider).isAuthenticated);
-final activeRoleProvider = Provider<String>((ref) => ref.watch(authProvider).activeRole);
+final currentUserProvider = Provider<UserModel?>(
+  (ref) => ref.watch(authProvider).user,
+);
+final isAuthenticatedProvider = Provider<bool>(
+  (ref) => ref.watch(authProvider).isAuthenticated,
+);
+final activeRoleProvider = Provider<String>(
+  (ref) => ref.watch(authProvider).activeRole,
+);

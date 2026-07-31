@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_text_field.dart';
@@ -26,31 +27,30 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _loginWithGoogle() async {
-    final ok = await ref.read(authProvider.notifier).loginWithGoogle();
+    final autenticado = await ref.read(authProvider.notifier).loginWithGoogle();
     if (!mounted) return;
-    if (ok) {
-      final user = ref.read(authProvider).user!;
-      if (user.isAmbos) {
-        context.go('/role-selection');
-      } else if (user.isPrestador) {
-        context.go('/provider');
-      } else {
-        context.go('/client');
-      }
+    if (autenticado) {
+      _redirecionarUsuarioAutenticado();
     } else {
-      final authState = ref.read(authProvider);
-      final pending = authState.pendingGoogleUser;
-      if (pending != null) {
+      final estadoAutenticacao = ref.read(authProvider);
+      final usuarioPendente = estadoAutenticacao.pendingGoogleUser;
+      if (usuarioPendente != null) {
         // Não limpa pendingGoogleUser aqui — RegisterScreen precisa do googleIdToken
-        context.push(
-          '/register?nome=${Uri.encodeComponent(pending.nome)}&email=${Uri.encodeComponent(pending.email)}&from_google=1',
+        final uriCadastro = Uri(
+          path: '/register',
+          queryParameters: {
+            'nome': usuarioPendente.nome,
+            'email': usuarioPendente.email,
+            'from_google': '1',
+          },
         );
+        context.push(uriCadastro.toString());
         return;
       }
-      final error = authState.error;
-      if (error != null && !error.contains('cancelado')) {
+      final erro = estadoAutenticacao.error;
+      if (erro != null && !erro.contains('cancelado')) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error), backgroundColor: AppColors.error),
+          SnackBar(content: Text(erro), backgroundColor: AppColors.error),
         );
       }
     }
@@ -58,19 +58,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
-    final ok = await ref
+    final autenticado = await ref
         .read(authProvider.notifier)
-        .login(email: _emailCtrl.text.trim(), senha: _senhaCtrl.text);
+        .login(
+          email: _emailCtrl.text.trim().toLowerCase(),
+          senha: _senhaCtrl.text,
+        );
     if (!mounted) return;
-    if (ok) {
-      final user = ref.read(authProvider).user!;
-      if (user.isAmbos) {
-        context.go('/role-selection');
-      } else if (user.isPrestador) {
-        context.go('/provider');
-      } else {
-        context.go('/client');
-      }
+    if (autenticado) {
+      _redirecionarUsuarioAutenticado();
     } else {
       final error = ref.read(authProvider).error;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -82,9 +78,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  void _redirecionarUsuarioAutenticado() {
+    final usuario = ref.read(authProvider).user;
+    if (usuario == null) return;
+
+    if (usuario.isAmbos) {
+      context.go('/role-selection');
+    } else if (usuario.isPrestador) {
+      context.go('/provider');
+    } else {
+      context.go('/client');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isLoading = ref.watch(authProvider).isLoading;
+    final carregando = ref.watch(authProvider).isLoading;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -156,8 +165,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     size: 20,
                   ),
                   validator: (v) {
-                    if (v == null || v.isEmpty) return 'Informe o e-mail';
-                    if (!v.contains('@')) return 'E-mail inválido';
+                    final email = v?.trim() ?? '';
+                    if (email.isEmpty) return 'Informe o e-mail';
+                    if (!RegExp(
+                      r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                    ).hasMatch(email)) {
+                      return 'E-mail inválido';
+                    }
                     return null;
                   },
                 ),
@@ -196,7 +210,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 AppButton(
                   label: 'Entrar →',
                   onPressed: _login,
-                  isLoading: isLoading,
+                  isLoading: carregando,
                 ),
                 const SizedBox(height: 24),
                 Row(
@@ -220,7 +234,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 _SocialButton(
                   label: 'Google',
                   icon: Icons.g_mobiledata_rounded,
-                  onPressed: isLoading ? null : _loginWithGoogle,
+                  onPressed: carregando ? null : _loginWithGoogle,
                 ),
                 const SizedBox(height: 32),
                 Center(
