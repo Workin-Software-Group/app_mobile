@@ -32,7 +32,12 @@ class AddressModel {
 
   factory AddressModel.fromJson(Map<String, dynamic> j) => AddressModel(
     id: j['id'] ?? '',
-    apelido: j['apelido'] ?? j['label'] ?? 'Endereço',
+    apelido: (j['apelido'] ??
+            j['label'] ??
+            j['nome'] ??
+            j['name'] ??
+            'Endereço')
+        .toString(),
     logradouro: j['logradouro'] ?? j['rua'] ?? '',
     numero: j['numero'] ?? '',
     complemento: j['complemento'],
@@ -40,8 +45,11 @@ class AddressModel {
     cidade: j['cidade'] ?? '',
     estado: j['estado'] ?? '',
     cep: j['cep'] ?? '',
-    isPrincipal: j['is_principal'] ?? j['principal'] ?? false,
+    isPrincipal: _asBool(j['is_principal'] ?? j['principal']),
   );
+
+  static bool _asBool(dynamic value) =>
+      value == true || value == 1 || value?.toString().toLowerCase() == 'true';
 
   String get fullAddress =>
       '$logradouro, $numero${complemento != null ? ' · $complemento' : ''} · $bairro · $cidade-$estado · $cep';
@@ -557,8 +565,13 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
     setState(() => _loading = true);
     try {
       final body = {
+        // O apelido identifica o endereço nas solicitações (ex.: Casa,
+        // Trabalho). Sem enviá-lo, a API aplica o valor padrão "Endereço".
+        'apelido': _apelidoCtrl.text.trim(),
+        'is_principal': _isPrincipal,
         'rua': _logradouroCtrl.text.trim(),
         'numero': _numeroCtrl.text.trim(),
+        'complemento': _complementoCtrl.text.trim(),
         'bairro': _bairroCtrl.text.trim(),
         'cidade': _cidadeCtrl.text.trim(),
         'estado': _estadoCtrl.text.trim(),
