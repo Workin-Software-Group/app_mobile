@@ -101,14 +101,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<bool> registerWithGoogle({
     required String googleIdToken,
     required String tipoUsuario,
-    String? telefone,
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       final usuario = await _repositorio.registerWithGoogle(
         googleIdToken: googleIdToken,
         tipoUsuario: tipoUsuario,
-        telefone: telefone,
       );
       state = _estadoAutenticado(usuario);
       return true;
@@ -141,7 +139,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required String email,
     required String senha,
     required String tipoUsuario,
-    String? telefone,
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
@@ -150,7 +147,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
         email: email,
         senha: senha,
         tipoUsuario: tipoUsuario,
-        telefone: telefone,
       );
       state = _estadoAutenticado(usuario);
       return true;

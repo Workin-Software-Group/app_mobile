@@ -50,10 +50,6 @@ void main() {
       'email@invalido',
     );
     await tester.enterText(
-      find.widgetWithText(TextFormField, '(11) 99999-9999'),
-      '11111111111',
-    );
-    await tester.enterText(
       find.widgetWithText(TextFormField, 'Mínimo 8 caracteres'),
       'senhafraca',
     );
@@ -67,7 +63,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Informe um e-mail válido'), findsOneWidget);
-    expect(find.text('Informe um número de celular válido'), findsOneWidget);
+    expect(find.text('TELEFONE'), findsNothing);
     expect(find.text('Inclua pelo menos uma letra maiúscula'), findsOneWidget);
   });
 }
