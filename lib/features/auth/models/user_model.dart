@@ -9,6 +9,7 @@ class UserModel {
   final String? fotoPerfil;
   final DateTime? ultimoLogin;
   final DateTime? criadoEm;
+  final DateTime? senhaAlteradaEm;
 
   const UserModel({
     required this.id,
@@ -21,6 +22,7 @@ class UserModel {
     this.fotoPerfil,
     this.ultimoLogin,
     this.criadoEm,
+    this.senhaAlteradaEm,
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json) => UserModel(
@@ -34,6 +36,7 @@ class UserModel {
     fotoPerfil: json['foto_perfil']?.toString(),
     ultimoLogin: _lerData(json['ultimo_login']),
     criadoEm: _lerData(json['criado_em']),
+    senhaAlteradaEm: _lerData(json['senha_alterada_em']),
   );
 
   static DateTime? _lerData(Object? valor) {
@@ -90,5 +93,6 @@ class UserModel {
     fotoPerfil: fotoPerfil ?? this.fotoPerfil,
     ultimoLogin: ultimoLogin,
     criadoEm: criadoEm,
+    senhaAlteradaEm: senhaAlteradaEm,
   );
 }
