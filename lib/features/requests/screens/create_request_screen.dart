@@ -561,9 +561,15 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                   children: [
                     ...addrs.map((a) {
                       final sel = _enderecoId == a['id'];
-                      final label = a['rua'] != null
-                          ? '${a['rua']}, ${a['numero']}'
-                          : 'Endereço';
+                      // A API pode retornar o logradouro como `rua` ou
+                      // `logradouro`; o apelido é o nome informado no cadastro.
+                      final apelido = (a['apelido'] ?? a['label'])?.toString().trim();
+                      final logradouro = a['logradouro'] ?? a['rua'];
+                      final label = apelido != null && apelido.isNotEmpty
+                          ? apelido
+                          : logradouro != null
+                              ? '$logradouro, ${a['numero'] ?? ''}'
+                              : 'Endereço';
                       final sub = a['bairro'] != null
                           ? '${a['bairro']} · ${a['cidade']}'
                           : '';

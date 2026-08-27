@@ -36,7 +36,10 @@ class AddressModel {
 
   factory AddressModel.fromJson(Map<String, dynamic> j) => AddressModel(
     id: profileString(j['id']),
-    apelido: j['apelido'] ?? j['label'] ?? 'Endereço',
+    apelido: profileString(
+      j['apelido'] ?? j['label'] ?? j['nome'] ?? j['name'],
+      fallback: 'Endereço',
+    ),
     logradouro: profileString(j['logradouro'] ?? j['rua']),
     numero: profileString(j['numero']),
     complemento: profileNullableString(j['complemento']),
@@ -587,6 +590,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
             : _apelidoCtrl.text.trim(),
         'rua': _logradouroCtrl.text.trim(),
         'numero': _numeroCtrl.text.trim(),
+        'complemento': _complementoCtrl.text.trim(),
         'bairro': _bairroCtrl.text.trim(),
         'cidade': _cidadeCtrl.text.trim(),
         'estado': _estadoCtrl.text.trim(),
