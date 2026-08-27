@@ -535,7 +535,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
     try {
       final resposta = await Dio().get('https://viacep.com.br/ws/$cep/json/');
       final dados = resposta.data;
-      if (dados is! Map || dados['erro'] == true) {
+      if (dados is! Map || dados['erro'].toString() == 'true') {
         if (mounted) setState(() => _cepErro = 'CEP não encontrado');
         return;
       }

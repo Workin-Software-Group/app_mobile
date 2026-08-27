@@ -1,9 +1,11 @@
 import 'dart:math' as math;
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../services/profile_response_parser.dart';
 
 // ── Models ────────────────────────────────────────────────────────────────────
@@ -71,24 +73,21 @@ class SecurityScreen extends ConsumerStatefulWidget {
 }
 
 class _SecurityScreenState extends ConsumerState<SecurityScreen> {
-  final bool _twoFactor = false;
-  final bool _biometrics = true;
-
   // ── Change password ───────────────────────────────────────────────────────
   void _changePassword() {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _ChangePasswordSheet(),
-    );
-  }
-
-  void _showUnavailable(String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$feature ainda nao esta disponivel no backend.'),
-        backgroundColor: AppColors.textPrimary,
+      builder: (_) => _ChangePasswordSheet(
+        onSaved: () async {
+          try {
+            final usuario = await ref.read(authRepositoryProvider).getMe();
+            if (usuario != null) {
+              ref.read(authProvider.notifier).updateUser(usuario);
+            }
+          } catch (_) {}
+        },
       ),
     );
   }
@@ -246,24 +245,7 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                       subtitle: 'Recomendado a cada 3 meses',
                       onTap: _changePassword,
                       isFirst: true,
-                      isLast: false,
-                    ),
-                    const Divider(height: 1, indent: 56),
-                    _SecToggleItem(
-                      icon: Icons.security_outlined,
-                      title: 'Verificação em 2 etapas',
-                      subtitle: 'Receba código via e-mail a cada login',
-                      value: _twoFactor,
-                      onChanged: (_) =>
-                          _showUnavailable('Verificacao em 2 etapas'),
-                    ),
-                    const Divider(height: 1, indent: 56),
-                    _SecToggleItem(
-                      icon: Icons.fingerprint_rounded,
-                      title: 'Login com biometria',
-                      subtitle: 'Digital ou Face ID',
-                      value: _biometrics,
-                      onChanged: (_) => _showUnavailable('Login com biometria'),
+                      isLast: true,
                     ),
                   ],
                 ),
@@ -417,8 +399,6 @@ class _ScoreCard extends StatelessWidget {
                 // Mini progress bars
                 ...[
                   ('Senha forte', score >= 7),
-                  ('2FA ativo', false),
-                  ('Biometria', true),
                 ].map(
                   (item) => Padding(
                     padding: const EdgeInsets.only(bottom: 4),
@@ -702,70 +682,11 @@ class _SecMenuItem extends StatelessWidget {
   }
 }
 
-class _SecToggleItem extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-  const _SecToggleItem({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 18, color: AppColors.textSecondary),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeTrackColor: AppColors.primary,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 // ── Change password sheet ─────────────────────────────────────────────────────
 class _ChangePasswordSheet extends StatefulWidget {
+  final VoidCallback? onSaved;
+  const _ChangePasswordSheet({this.onSaved});
+
   @override
   State<_ChangePasswordSheet> createState() => _ChangePasswordSheetState();
 }
@@ -777,6 +698,7 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
   bool _showAtual = false;
   bool _showNova = false;
   bool _loading = false;
+  String? _erro;
 
   @override
   void dispose() {
@@ -787,42 +709,24 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
   }
 
   Future<void> _save() async {
+    setState(() => _erro = null);
+
     if (_atualCtrl.text.trim().isEmpty ||
         _novaCtrl.text.trim().isEmpty ||
         _confirmCtrl.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Preencha todos os campos'),
-          backgroundColor: AppColors.error,
-        ),
-      );
+      setState(() => _erro = 'Preencha todos os campos');
       return;
     }
     if (_novaCtrl.text != _confirmCtrl.text) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('As senhas nao coincidem'),
-          backgroundColor: AppColors.error,
-        ),
-      );
+      setState(() => _erro = 'As senhas nao coincidem');
       return;
     }
     if (_novaCtrl.text.length < 8) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Minimo 8 caracteres'),
-          backgroundColor: AppColors.error,
-        ),
-      );
+      setState(() => _erro = 'Minimo 8 caracteres');
       return;
     }
     if (_atualCtrl.text == _novaCtrl.text) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('A nova senha precisa ser diferente da atual'),
-          backgroundColor: AppColors.error,
-        ),
-      );
+      setState(() => _erro = 'A nova senha precisa ser diferente da atual');
       return;
     }
     setState(() => _loading = true);
@@ -832,23 +736,24 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
         data: {'senha_atual': _atualCtrl.text, 'nova_senha': _novaCtrl.text},
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        final messenger = ScaffoldMessenger.of(context);
+        widget.onSaved?.call();
+        Navigator.of(context).pop();
+        messenger.showSnackBar(
           const SnackBar(
             content: Text('Senha alterada com sucesso!'),
             backgroundColor: AppColors.success,
           ),
         );
-        Navigator.of(context).pop();
       }
+    } on DioException catch (e) {
+      final resposta = e.response?.data;
+      final mensagem = (resposta is Map && resposta['error'] is Map)
+          ? (resposta['error']['message'] ?? 'Nao foi possivel alterar a senha.')
+          : 'Nao foi possivel alterar a senha.';
+      if (mounted) setState(() => _erro = mensagem.toString());
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Nao foi possivel alterar a senha.'),
-            backgroundColor: AppColors.error,
-          ),
-        );
-      }
+      if (mounted) setState(() => _erro = 'Nao foi possivel alterar a senha.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -912,6 +817,43 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
               show: _showNova,
               onToggle: null,
             ),
+            if (_erro != null) ...[
+              const SizedBox(height: 14),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.errorLight,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppColors.error.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      size: 16,
+                      color: AppColors.error,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _erro!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.error,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 20),
             SizedBox(
               width: double.infinity,

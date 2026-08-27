@@ -56,6 +56,20 @@ class AppFormatters {
     return date(dataHora);
   }
 
+  static String relativeLong(DateTime dataHora) {
+    final diferenca = DateTime.now().difference(dataHora);
+
+    if (diferenca.isNegative || diferenca.inDays < 1) return 'hoje';
+    if (diferenca.inDays == 1) return 'há 1 dia';
+    if (diferenca.inDays < 30) return 'há ${diferenca.inDays} dias';
+
+    final meses = diferenca.inDays ~/ 30;
+    if (meses < 12) return 'há $meses ${meses == 1 ? 'mês' : 'meses'}';
+
+    final anos = diferenca.inDays ~/ 365;
+    return 'há $anos ${anos == 1 ? 'ano' : 'anos'}';
+  }
+
   static String statusLabel(String status) {
     return _rotulosStatus[status] ?? status;
   }
