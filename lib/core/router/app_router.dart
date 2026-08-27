@@ -23,6 +23,7 @@ import '../../features/profile/screens/edit_profile_screen.dart';
 import '../../features/profile/screens/addresses_screen.dart';
 import '../../features/profile/screens/security_screen.dart';
 import '../../features/profile/screens/platform_settings_screen.dart';
+import '../../features/profile/screens/client_basic_profile_screen.dart';
 import '../../features/providers/screens/professional_profile_screen.dart';
 import '../../features/requests/screens/create_request_screen.dart';
 import '../../features/requests/screens/request_detail_screen.dart';
@@ -255,6 +256,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/profile/edit',
         builder: (_, _) => const EditProfileScreen(),
+      ),
+      GoRoute(
+        path: '/onboarding/client-basic-profile',
+        builder: (_, _) => const ClientBasicProfileScreen(),
       ),
       GoRoute(
         path: '/provider/professional-profile',

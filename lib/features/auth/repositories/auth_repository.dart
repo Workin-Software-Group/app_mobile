@@ -61,13 +61,11 @@ class AuthRepository {
   Future<UserModel> registerWithGoogle({
     required String googleIdToken,
     required String tipoUsuario,
-    String? telefone,
   }) async {
     try {
       final res = await _dio.post('/auth/google/register', data: {
         'id_token': googleIdToken,
         'tipo_usuario': tipoUsuario,
-        'telefone': ?telefone,
       });
       final data = res.data['data'] ?? res.data;
       await SecureStorage.saveTokens(
@@ -103,7 +101,6 @@ class AuthRepository {
     required String email,
     required String senha,
     required String tipoUsuario,
-    String? telefone,
   }) async {
     try {
       final res = await _dio.post('/auth/register', data: {
@@ -111,7 +108,6 @@ class AuthRepository {
         'email': email,
         'senha': senha,
         'tipo_usuario': tipoUsuario,
-        'telefone': ?telefone,
       });
       final data = res.data['data'] ?? res.data;
       await SecureStorage.saveTokens(

@@ -3,6 +3,7 @@ class UserModel {
   final String nome;
   final String email;
   final String? telefone;
+  final String? cpf;
   final String tipoUsuario;
   final bool isVerificado;
   final bool isAtivo;
@@ -15,6 +16,7 @@ class UserModel {
     required this.nome,
     required this.email,
     this.telefone,
+    this.cpf,
     required this.tipoUsuario,
     this.isVerificado = false,
     this.isAtivo = true,
@@ -28,6 +30,7 @@ class UserModel {
     nome: json['nome'] ?? '',
     email: json['email'] ?? '',
     telefone: json['telefone'],
+    cpf: json['cpf'],
     tipoUsuario: json['tipo_usuario'] ?? 'CLIENTE',
     isVerificado: json['is_verificado'] ?? false,
     isAtivo: json['is_ativo'] ?? true,
@@ -41,6 +44,7 @@ class UserModel {
     'nome': nome,
     'email': email,
     'telefone': telefone,
+    'cpf': cpf,
     'tipo_usuario': tipoUsuario,
     'is_verificado': isVerificado,
     'is_ativo': isAtivo,
@@ -60,6 +64,7 @@ class UserModel {
   UserModel copyWith({
     String? nome,
     String? telefone,
+    String? cpf,
     String? fotoPerfil,
     bool? isVerificado,
     bool? isAtivo,
@@ -68,6 +73,7 @@ class UserModel {
     nome: nome ?? this.nome,
     email: email,
     telefone: telefone ?? this.telefone,
+    cpf: cpf ?? this.cpf,
     tipoUsuario: tipoUsuario,
     isVerificado: isVerificado ?? this.isVerificado,
     isAtivo: isAtivo ?? this.isAtivo,

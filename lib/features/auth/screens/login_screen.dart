@@ -35,7 +35,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       } else if (user.isPrestador) {
         context.go('/provider');
       } else {
-        context.go('/client');
+        context.go('/onboarding/client-basic-profile');
       }
     } else {
       final authState = ref.read(authProvider);
@@ -69,7 +69,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       } else if (user.isPrestador) {
         context.go('/provider');
       } else {
-        context.go('/client');
+        context.go('/onboarding/client-basic-profile');
       }
     } else {
       final error = ref.read(authProvider).error;

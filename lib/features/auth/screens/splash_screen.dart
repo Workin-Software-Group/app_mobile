@@ -45,7 +45,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       } else if (user.isPrestador) {
         context.go('/provider');
       } else {
-        context.go('/client');
+        context.go('/onboarding/client-basic-profile');
       }
     } else {
       context.go('/login');

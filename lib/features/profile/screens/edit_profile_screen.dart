@@ -382,19 +382,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     hint: '+55 (11) 00000-0000',
                     icon: Icons.phone_outlined,
                     keyboardType: TextInputType.phone,
-                    suffix: user.telefone != null
-                        ? null
-                        : GestureDetector(
-                            onTap: () {},
-                            child: const Text(
-                              'VERIFICAR',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ),
                   ),
                   const SizedBox(height: 20),
 
