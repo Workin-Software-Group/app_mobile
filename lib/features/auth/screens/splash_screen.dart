@@ -48,8 +48,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         context.go('/role-selection');
       } else if (usuario.isPrestador) {
         context.go('/provider');
-      } else if (await _hasCompletedClientRegistration(user.cpf)) {
-        context.go('/client');
+      } else if (await _hasCompletedClientRegistration()) {
+        if (mounted) context.go('/client');
       } else {
         await ref.read(authProvider.notifier).logout();
         if (mounted) context.go('/login');
@@ -59,8 +59,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     }
   }
 
-  Future<bool> _hasCompletedClientRegistration(String? cpf) async {
-    if (cpf == null || cpf.trim().isEmpty) return false;
+  Future<bool> _hasCompletedClientRegistration() async {
     try {
       final response = await ApiClient.dio.get('/addresses');
       final data = response.data['data'] ?? response.data;

@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/onboarding_progress.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../profile/screens/addresses_screen.dart' show addressesProvider;
 import '../providers/provider_profile_provider.dart';
 import '../services/provider_response_parser.dart';
 
@@ -24,6 +26,7 @@ class _ProfessionalProfileScreenState
   final _profissaoCtrl = TextEditingController();
 
   Set<String> _categoriaIds = {};
+  int _raioAtuacaoKm = 10;
   bool _loading = false;
   bool _initialized = false;
   bool _initializationScheduled = false;
@@ -52,10 +55,12 @@ class _ProfessionalProfileScreenState
     _profissaoCtrl.text = (data['profissao'] ?? data['categoria'] ?? '')
         .toString();
     final ids = data['categoria_ids'];
+    final raio = data['raio_atuacao_km'];
     setState(() {
       _categoriaIds = ids is List
           ? ids.map((item) => item.toString()).toSet()
           : <String>{};
+      _raioAtuacaoKm = raio is num ? raio.toInt() : _raioAtuacaoKm;
     });
   }
 
@@ -91,8 +96,10 @@ class _ProfessionalProfileScreenState
         data: {
           'descricao': _sobreMimCtrl.text.trim(),
           'categoria_ids': _categoriaIds.toList(),
+          'raio_atuacao_km': _raioAtuacaoKm,
         },
       );
+      ref.invalidate(providerProfileProvider);
       _snack('Perfil salvo com sucesso!');
       if (widget.isOnboarding && mounted) {
         context.go('/provider');
@@ -115,11 +122,30 @@ class _ProfessionalProfileScreenState
     );
   }
 
+  Future<void> _abrirSeletorRaio() async {
+    final resultado = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _RaioAtuacaoSheet(raioInicial: _raioAtuacaoKm),
+    );
+    if (resultado != null && mounted) {
+      setState(() => _raioAtuacaoKm = resultado);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final profileAsync = ref.watch(providerProfileProvider);
     final providerId = (profileAsync.valueOrNull)?['id']?.toString();
+    final enderecos = ref.watch(addressesProvider).valueOrNull;
+    final enderecoAtuacao = enderecos == null || enderecos.isEmpty
+        ? null
+        : enderecos.firstWhere(
+            (e) => e.isPrincipal,
+            orElse: () => enderecos.first,
+          );
 
     profileAsync.whenData(_scheduleInitialization);
 
@@ -189,7 +215,7 @@ class _ProfessionalProfileScreenState
                 children: [
                   // ── Onboarding progress ─────────────────────────────
                   if (widget.isOnboarding) ...[
-                    _OnboardingProgress(step: 2, total: 4),
+                    const OnboardingProgress(step: 3, total: 3),
                     const SizedBox(height: 20),
                   ],
 
@@ -424,13 +450,36 @@ class _ProfessionalProfileScreenState
                   const SizedBox(height: 20),
 
                   // ── Área de atuação ─────────────────────────────────
-                  const Text(
-                    'Área de atuação',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  Row(
+                    children: [
+                      const Text(
+                        'Área de atuação',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryLight,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'Raio de $_raioAtuacaoKm km',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 10),
                   GestureDetector(
-                    onTap: () {},
+                    onTap: _abrirSeletorRaio,
                     child: Container(
                       height: 140,
                       decoration: BoxDecoration(
@@ -461,6 +510,31 @@ class _ProfessionalProfileScreenState
                             CustomPaint(
                               painter: _MapGridPainter(),
                               child: const SizedBox.expand(),
+                            ),
+                            // Coverage radius
+                            Center(
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                width: (24 + _raioAtuacaoKm * 1.1).clamp(
+                                  40,
+                                  180,
+                                ),
+                                height: (24 + _raioAtuacaoKm * 1.1).clamp(
+                                  40,
+                                  180,
+                                ),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: AppColors.primary.withValues(
+                                    alpha: 0.12,
+                                  ),
+                                  border: Border.all(
+                                    color: AppColors.primary.withValues(
+                                      alpha: 0.4,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                             // Center pin
                             Center(
@@ -494,17 +568,39 @@ class _ProfessionalProfileScreenState
                               right: 0,
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
                                   vertical: 8,
                                 ),
                                 color: Colors.white.withValues(alpha: 0.9),
-                                child: const Text(
-                                  'Toque para definir área de atuação',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: AppColors.textSecondary,
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      enderecoAtuacao == null
+                                          ? 'Endereço não cadastrado'
+                                          : [
+                                              enderecoAtuacao.bairro,
+                                              '${enderecoAtuacao.cidade}-${enderecoAtuacao.estado}',
+                                            ].where((p) => p.trim().isNotEmpty).join(' · '),
+                                      textAlign: TextAlign.center,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                    Text(
+                                      'Raio de $_raioAtuacaoKm km · Toque para alterar',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.textSecondary,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -707,64 +803,122 @@ class _ProfessionalProfileScreenState
   }
 }
 
-// ── Onboarding progress ───────────────────────────────────────────────────────
-class _OnboardingProgress extends StatelessWidget {
-  final int step;
-  final int total;
-  const _OnboardingProgress({required this.step, required this.total});
+// ── Raio de atuação sheet ─────────────────────────────────────────────────────
+class _RaioAtuacaoSheet extends StatefulWidget {
+  final int raioInicial;
+  const _RaioAtuacaoSheet({required this.raioInicial});
+
+  @override
+  State<_RaioAtuacaoSheet> createState() => _RaioAtuacaoSheetState();
+}
+
+class _RaioAtuacaoSheetState extends State<_RaioAtuacaoSheet> {
+  late int _raio;
+
+  @override
+  void initState() {
+    super.initState();
+    _raio = widget.raioInicial;
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: AppColors.primaryLight,
-              borderRadius: BorderRadius.circular(10),
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.border,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
-            child: const Icon(
-              Icons.emoji_events_outlined,
-              size: 18,
-              color: AppColors.primary,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            const SizedBox(height: 16),
+            Row(
               children: [
-                Text(
-                  'Onboarding · etapa $step de $total',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
+                const Text(
+                  'Raio de atuação',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                 ),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: step / total,
-                    minHeight: 5,
-                    backgroundColor: AppColors.border,
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                      AppColors.primary,
-                    ),
-                  ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
             ),
-          ),
-        ],
+            const SizedBox(height: 4),
+            const Text(
+              'A partir do seu endereço cadastrado, até quantos km você atende clientes?',
+              style: TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              '$_raio km',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 32,
+                fontWeight: FontWeight.w800,
+                color: AppColors.primary,
+              ),
+            ),
+            Slider(
+              value: _raio.toDouble(),
+              min: 1,
+              max: 100,
+              divisions: 99,
+              activeColor: AppColors.primary,
+              label: '$_raio km',
+              onChanged: (v) => setState(() => _raio = v.round()),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: const [
+                Text(
+                  '1 km',
+                  style: TextStyle(fontSize: 11, color: AppColors.textTertiary),
+                ),
+                Text(
+                  '100 km',
+                  style: TextStyle(fontSize: 11, color: AppColors.textTertiary),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => Navigator.of(context).pop(_raio),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  elevation: 0,
+                ),
+                child: const Text(
+                  'Salvar',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
