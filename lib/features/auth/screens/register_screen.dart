@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_text_field.dart';
@@ -26,8 +27,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _chaveFormulario = GlobalKey<FormState>();
   final _controladorNome = TextEditingController();
   final _controladorEmail = TextEditingController();
+  final _controladorTelefone = TextEditingController();
   final _controladorSenha = TextEditingController();
   final _controladorConfirmacaoSenha = TextEditingController();
+  final _mascaraTelefone = MaskTextInputFormatter(
+    mask: '(##) #####-####',
+    filter: {'#': RegExp(r'[0-9]')},
+    type: MaskAutoCompletionType.lazy,
+  );
   String _tipoUsuario = 'CLIENTE';
   bool _aceitouTermos = false;
 
@@ -46,6 +53,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   void dispose() {
     _controladorNome.dispose();
     _controladorEmail.dispose();
+    _controladorTelefone.dispose();
     _controladorSenha.dispose();
     _controladorConfirmacaoSenha.dispose();
     super.dispose();
@@ -70,6 +78,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (email.length > 254 || !formatoEmail.hasMatch(email)) {
       return 'Informe um e-mail válido';
     }
+    return null;
+  }
+
+  String? _validarTelefone(String? valor) {
+    final digitos = _mascaraTelefone.getUnmaskedText();
+    if (digitos.isEmpty) return 'Informe seu telefone';
+    if (digitos.length < 10) return 'Informe um telefone válido com DDD';
     return null;
   }
 
@@ -121,6 +136,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           .registerWithGoogle(
             googleIdToken: googleIdToken,
             tipoUsuario: _tipoUsuario,
+            telefone: _mascaraTelefone.getUnmaskedText(),
           );
     } else {
       cadastroRealizado = await ref
@@ -130,6 +146,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             email: _controladorEmail.text.trim().toLowerCase(),
             senha: _controladorSenha.text,
             tipoUsuario: _tipoUsuario,
+            telefone: _mascaraTelefone.getUnmaskedText(),
           );
     }
 
@@ -140,7 +157,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       if (user.isAmbos) {
         context.go('/role-selection');
       } else if (user.isPrestador) {
-        context.go('/provider/professional-profile/onboarding');
+        context.go('/provider/documents/onboarding');
       } else {
         context.go('/onboarding/client-basic-profile');
       }
@@ -232,6 +249,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       )
                     : null,
                 validator: _validarEmail,
+              ),
+              const SizedBox(height: 16),
+              AppTextField(
+                label: 'TELEFONE',
+                hint: '(11) 91234-5678',
+                controller: _controladorTelefone,
+                keyboardType: TextInputType.phone,
+                textInputAction: TextInputAction.next,
+                inputFormatters: [_mascaraTelefone],
+                validator: _validarTelefone,
               ),
               const SizedBox(height: 16),
               if (!widget.cadastroGoogle) ...[
