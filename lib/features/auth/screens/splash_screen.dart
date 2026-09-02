@@ -48,7 +48,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         context.go('/role-selection');
       } else if (usuario.isPrestador) {
         context.go('/provider');
-      } else if (await _hasCompletedClientRegistration(user.cpf)) {
+      } else if (await _hasCompletedClientRegistration(usuario.cpf)) {
         context.go('/client');
       } else {
         await ref.read(authProvider.notifier).logout();
