@@ -17,7 +17,7 @@ class ProviderHorizontalCard extends StatelessWidget {
         : 'Serviços ainda não informados';
 
     return SizedBox(
-      width: 180,
+      width: 172,
       child: Material(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
@@ -26,7 +26,7 @@ class ProviderHorizontalCard extends StatelessWidget {
           onTap: () =>
               context.push('/providers/${Uri.encodeComponent(provider.id)}'),
           child: Ink(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: AppColors.border),
@@ -35,32 +35,75 @@ class ProviderHorizontalCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     AppAvatar(
                       name: provider.nome,
                       imageUrl: provider.fotoPerfil,
-                      radius: 25,
+                      radius: 20,
                     ),
-                    const Spacer(),
-                    if (provider.isVerificado)
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.star_rounded,
+                                color: AppColors.warning,
+                                size: 16,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                provider.avaliacao.toStringAsFixed(1),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                          Text(
+                            '(${provider.totalAvaliacoes})',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.textTertiary,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        provider.nome,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                    if (provider.isVerificado) ...[
+                      const SizedBox(width: 4),
                       const Icon(
                         Icons.verified_rounded,
                         color: Color(0xFF3B9EFF),
-                        size: 18,
+                        size: 14,
                         semanticLabel: 'Prestador verificado',
                       ),
+                    ],
                   ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  provider.nome,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14,
-                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(
@@ -73,32 +116,6 @@ class ProviderHorizontalCard extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.star_rounded,
-                      color: AppColors.warning,
-                      size: 16,
-                    ),
-                    const SizedBox(width: 3),
-                    Text(
-                      provider.avaliacao.toStringAsFixed(1),
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(
-                      ' (${provider.totalAvaliacoes})',
-                      style: const TextStyle(
-                        color: AppColors.textTertiary,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 7),
                 Text(
                   _detailLabel(provider),
                   maxLines: 1,

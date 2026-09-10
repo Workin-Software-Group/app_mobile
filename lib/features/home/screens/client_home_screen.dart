@@ -75,220 +75,337 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
       );
       categories.insert(0, preferred);
     }
+    final topPadding = MediaQuery.paddingOf(context).top;
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () async {
-            ref.invalidate(homeOrdersProvider);
-            ref.invalidate(homeProposalsProvider);
-            ref.invalidate(homeProvidersProvider);
-            try {
-              await ref.read(homeProvidersProvider.future);
-            } catch (_) {
-              /* The section displays its own retry state. */
-            }
-          },
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                sliver: SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  name.isEmpty
-                                      ? 'Olá!'
-                                      : 'Olá, ${name.split(' ').first}!',
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                TextButton.icon(
-                                  onPressed: () =>
-                                      context.push('/profile/addresses'),
-                                  icon: const Icon(
-                                    Icons.location_on_outlined,
-                                    size: 18,
-                                  ),
-                                  label: Text(
-                                    location.isEmpty
-                                        ? 'Definir endereço'
-                                        : location,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Meu perfil',
-                            onPressed: () => context.push('/profile'),
-                            icon: AppAvatar(
-                              name: name.isEmpty ? 'Perfil' : name,
-                              imageUrl: user?.fotoPerfil,
-                              radius: 22,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const Text(
-                        'Qual serviço você precisa?',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _searchController,
-                              textInputAction: TextInputAction.search,
-                              maxLength: 300,
-                              onSubmitted: (_) => _search(ai: true),
-                              decoration: InputDecoration(
-                                labelText: 'Busca com IA',
-                                hintText: 'Descreva o serviço que precisa',
-                                counterText: '',
-                                prefixIcon: IconButton(
-                                  tooltip: 'Buscar com IA',
-                                  onPressed: () => _search(ai: true),
-                                  icon: const Icon(Icons.auto_awesome_rounded),
-                                ),
-                                suffixIcon: IconButton(
-                                  onPressed: () => _search(ai: true),
-                                  tooltip: 'Buscar serviço',
-                                  icon: const Icon(Icons.arrow_forward),
-                                ),
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Filtrar prestadores',
-                            onPressed: () => _search(filters: true),
-                            icon: const Icon(Icons.tune_rounded),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      _CategorySection(
-                        categories: categories
-                            .take(settings.visibleCategories)
-                            .map((name) => _HomeCategory(name: name))
-                            .toList(growable: false),
-                      ),
-                      const SizedBox(height: 12),
-                      if (orders.asData?.value.isNotEmpty == true)
-                        _HomeNotice(
-                          label:
-                              orders.asData!.value.first.servicoTitulo ??
-                              'Serviço em andamento',
-                          icon: Icons.event_available_outlined,
-                          onTap: () => context.push(
-                            '/client/orders/${Uri.encodeComponent(orders.asData!.value.first.id)}',
-                          ),
-                        ),
-                      if (proposals.asData?.value.isNotEmpty == true)
-                        _HomeNotice(
-                          label:
-                              '${proposals.asData!.value.length} proposta(s) aguardando resposta',
-                          icon: Icons.mark_email_unread_outlined,
-                          onTap: () => context.push('/client/requests'),
-                        ),
-                      if (orders.hasError || proposals.hasError)
-                        _HomeNotice(
-                          label:
-                              'Não foi possível atualizar seus pedidos. Tentar novamente',
-                          icon: Icons.refresh,
-                          onTap: () {
-                            ref.invalidate(homeOrdersProvider);
-                            ref.invalidate(homeProposalsProvider);
-                          },
-                        ),
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Mais bem avaliados',
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: () => context.push('/search'),
-                            child: const Text('Ver todos'),
-                          ),
-                        ],
-                      ),
-                    ],
+      body: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(homeOrdersProvider);
+          ref.invalidate(homeProposalsProvider);
+          ref.invalidate(homeProvidersProvider);
+          try {
+            await ref.read(homeProvidersProvider.future);
+          } catch (_) {
+            /* The section displays its own retry state. */
+          }
+        },
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            SliverToBoxAdapter(
+              child: Container(
+                width: double.infinity,
+                padding: EdgeInsets.fromLTRB(20, topPadding + 20, 20, 26),
+                decoration: const BoxDecoration(
+                  color: Color(0xFF1C0B2E),
+                  borderRadius: BorderRadius.only(
+                    bottomLeft: Radius.circular(28),
+                    bottomRight: Radius.circular(28),
                   ),
                 ),
-              ),
-              providers.when(
-                loading: () => const SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
-                ),
-                error: (_, _) => SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: _HomeNotice(
-                      label:
-                          'Não foi possível carregar os prestadores. Tentar novamente',
-                      icon: Icons.refresh,
-                      onTap: () => ref.invalidate(homeProvidersProvider),
+                child: Row(
+                  children: [
+                    Tooltip(
+                      message: 'Meu perfil',
+                      child: GestureDetector(
+                        onTap: () => context.push('/profile'),
+                        child: AppAvatar(
+                          name: name.isEmpty ? 'Perfil' : name,
+                          imageUrl: user?.fotoPerfil,
+                          radius: 26,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                data: (items) => items.isEmpty
-                    ? SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: _HomeNotice(
-                            label:
-                                'Nenhum prestador disponível no momento. Buscar serviços',
-                            icon: Icons.search,
-                            onTap: _search,
-                          ),
-                        ),
-                      )
-                    : SliverToBoxAdapter(
-                        child: SizedBox(
-                          height: 244,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                            itemCount: items.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(width: 12),
-                            itemBuilder: (_, index) => ProviderHorizontalCard(
-                              key: ValueKey(items[index].id),
-                              provider: items[index],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            DateTime.now().hour < 12
+                                ? 'BOM DIA ✨'
+                                : DateTime.now().hour < 18
+                                ? 'BOA TARDE ✨'
+                                : 'BOA NOITE ✨',
+                            style: const TextStyle(
+                              color: Colors.white54,
+                              fontSize: 11,
+                              letterSpacing: 0.2,
                             ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            name.isEmpty
+                                ? 'Olá!'
+                                : 'Olá, ${name.split(' ').first}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              height: 1.1,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Tooltip(
+                      message: 'Notificações',
+                      child: GestureDetector(
+                        onTap: () => context.push('/notifications'),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.notifications_outlined,
+                            size: 20,
+                            color: Colors.white,
                           ),
                         ),
                       ),
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => context.push('/profile/addresses'),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.location_on_outlined,
+                              size: 17,
+                              color: AppColors.primary,
+                            ),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                location.isEmpty
+                                    ? 'Definir endereço'
+                                    : location,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 18,
+                              color: AppColors.textTertiary,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Qual serviço você precisa?',
+                      style: TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _searchController,
+                            textInputAction: TextInputAction.search,
+                            maxLength: 300,
+                            onSubmitted: (_) => _search(ai: true),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              filled: true,
+                              fillColor: AppColors.surface,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 11,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(32),
+                                borderSide: const BorderSide(
+                                  color: AppColors.border,
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(32),
+                                borderSide: const BorderSide(
+                                  color: AppColors.border,
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(32),
+                                borderSide: const BorderSide(
+                                  color: AppColors.primary,
+                                  width: 1.5,
+                                ),
+                              ),
+                              prefixIconColor: AppColors.primary,
+                              hintText: 'Busca com IA',
+                              counterText: '',
+                              prefixIcon: IconButton(
+                                constraints: const BoxConstraints(
+                                  minWidth: 42,
+                                  minHeight: 42,
+                                ),
+                                padding: EdgeInsets.zero,
+                                tooltip: 'Buscar com IA',
+                                onPressed: () => _search(ai: true),
+                                icon: const Icon(
+                                  Icons.auto_awesome_rounded,
+                                  size: 20,
+                                ),
+                              ),
+                              suffixIcon: IconButton(
+                                constraints: const BoxConstraints(
+                                  minWidth: 42,
+                                  minHeight: 42,
+                                ),
+                                padding: EdgeInsets.zero,
+                                onPressed: () => _search(ai: true),
+                                tooltip: 'Buscar serviço',
+                                icon: const Icon(Icons.arrow_forward, size: 20),
+                              ),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Filtrar prestadores',
+                          onPressed: () => _search(filters: true),
+                          icon: const Icon(Icons.tune_rounded),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    _CategorySection(
+                      categories: categories
+                          .take(settings.visibleCategories)
+                          .map((name) => _HomeCategory(name: name))
+                          .toList(growable: false),
+                    ),
+                    const SizedBox(height: 12),
+                    if (orders.asData?.value.isNotEmpty == true)
+                      _HomeNotice(
+                        label:
+                            orders.asData!.value.first.servicoTitulo ??
+                            'Serviço em andamento',
+                        icon: Icons.event_available_outlined,
+                        onTap: () => context.push(
+                          '/client/orders/${Uri.encodeComponent(orders.asData!.value.first.id)}',
+                        ),
+                      ),
+                    if (proposals.asData?.value.isNotEmpty == true)
+                      _HomeNotice(
+                        label:
+                            '${proposals.asData!.value.length} proposta(s) aguardando resposta',
+                        icon: Icons.mark_email_unread_outlined,
+                        onTap: () => context.push('/client/requests'),
+                      ),
+                    if (orders.hasError || proposals.hasError)
+                      _HomeNotice(
+                        label:
+                            'Não foi possível atualizar seus pedidos. Tentar novamente',
+                        icon: Icons.refresh,
+                        onTap: () {
+                          ref.invalidate(homeOrdersProvider);
+                          ref.invalidate(homeProposalsProvider);
+                        },
+                      ),
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Mais bem avaliados',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => context.push('/search'),
+                          child: const Text('Ver todos'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            providers.when(
+              loading: () => const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              ),
+              error: (_, _) => SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: _HomeNotice(
+                    label:
+                        'Não foi possível carregar os prestadores. Tentar novamente',
+                    icon: Icons.refresh,
+                    onTap: () => ref.invalidate(homeProvidersProvider),
+                  ),
+                ),
+              ),
+              data: (items) => items.isEmpty
+                  ? SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: _HomeNotice(
+                          label:
+                              'Nenhum prestador disponível no momento. Buscar serviços',
+                          icon: Icons.search,
+                          onTap: _search,
+                        ),
+                      ),
+                    )
+                  : SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: 198,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                          itemCount: items.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 12),
+                          itemBuilder: (_, index) => ProviderHorizontalCard(
+                            key: ValueKey(items[index].id),
+                            provider: items[index],
+                          ),
+                        ),
+                      ),
+                    ),
+            ),
+          ],
         ),
       ),
     );
