@@ -77,6 +77,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/search',
             builder: (_, state) => SearchScreen(
               initialQuery: state.uri.queryParameters['q'],
+              initialCategory: state.uri.queryParameters['categoria'],
+              openAiOnStart: state.uri.queryParameters['ia'] == '1',
               openFiltersOnStart: state.uri.queryParameters['filters'] == '1',
             ),
           ),

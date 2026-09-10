@@ -7,6 +7,7 @@ import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../services/profile_response_parser.dart';
+import '../../auth/providers/auth_provider.dart';
 
 // ── Model ─────────────────────────────────────────────────────────────────────
 class AddressModel {
@@ -56,7 +57,10 @@ class AddressModel {
 }
 
 // ── Provider ──────────────────────────────────────────────────────────────────
-final addressesProvider = FutureProvider<List<AddressModel>>((ref) async {
+final addressesProvider = FutureProvider.autoDispose<List<AddressModel>>((
+  ref,
+) async {
+  ref.watch(authProvider.select((state) => state.user?.id));
   final res = await ApiClient.dio.get('/addresses');
   return profileListFromResponse(
     res.data,
