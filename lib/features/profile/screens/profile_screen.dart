@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../auth/models/user_model.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -156,7 +157,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   _Item(
                     icon: Icons.lock_outline_rounded,
                     title: 'Segurança & senha',
-                    subtitle: 'Última alteração há 2 meses',
+                    subtitle: user.senhaAlteradaEm != null
+                        ? 'Última alteração ${AppFormatters.relativeLong(user.senhaAlteradaEm!)}'
+                        : 'Senha nunca foi alterada',
                     onTap: () => context.push('/profile/security'),
                   ),
                 ],

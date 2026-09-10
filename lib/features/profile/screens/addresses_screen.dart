@@ -1,9 +1,13 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../services/profile_response_parser.dart';
+import '../../auth/providers/auth_provider.dart';
 
 // ── Model ─────────────────────────────────────────────────────────────────────
 class AddressModel {
@@ -33,7 +37,10 @@ class AddressModel {
 
   factory AddressModel.fromJson(Map<String, dynamic> j) => AddressModel(
     id: profileString(j['id']),
-    apelido: j['apelido'] ?? j['label'] ?? 'Endereço',
+    apelido: profileString(
+      j['apelido'] ?? j['label'] ?? j['nome'] ?? j['name'],
+      fallback: 'Endereço',
+    ),
     logradouro: profileString(j['logradouro'] ?? j['rua']),
     numero: profileString(j['numero']),
     complemento: profileNullableString(j['complemento']),
@@ -50,7 +57,10 @@ class AddressModel {
 }
 
 // ── Provider ──────────────────────────────────────────────────────────────────
-final addressesProvider = FutureProvider<List<AddressModel>>((ref) async {
+final addressesProvider = FutureProvider.autoDispose<List<AddressModel>>((
+  ref,
+) async {
+  ref.watch(authProvider.select((state) => state.user?.id));
   final res = await ApiClient.dio.get('/addresses');
   return profileListFromResponse(
     res.data,
@@ -61,26 +71,6 @@ final addressesProvider = FutureProvider<List<AddressModel>>((ref) async {
 // ── Screen ────────────────────────────────────────────────────────────────────
 class AddressesScreen extends ConsumerWidget {
   const AddressesScreen({super.key});
-
-  static const _emojiMap = {
-    'casa': '🏠',
-    'home': '🏠',
-    'trabalho': '🏢',
-    'work': '🏢',
-    'escritório': '🏢',
-    'pais': '👴',
-    'familia': '👨‍👩‍👧',
-    'academia': '🏋️',
-    'mercado': '🛒',
-  };
-
-  static String _emoji(String apelido) {
-    final lower = apelido.toLowerCase();
-    for (final entry in _emojiMap.entries) {
-      if (lower.contains(entry.key)) return entry.value;
-    }
-    return '📍';
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -132,7 +122,6 @@ class AddressesScreen extends ConsumerWidget {
                               padding: const EdgeInsets.only(bottom: 12),
                               child: _AddressCard(
                                 address: addr,
-                                emoji: _emoji(addr.apelido),
                                 onEdit: () => _showAddressSheet(
                                   context,
                                   ref,
@@ -232,13 +221,11 @@ class AddressesScreen extends ConsumerWidget {
 // ── Address card ──────────────────────────────────────────────────────────────
 class _AddressCard extends StatelessWidget {
   final AddressModel address;
-  final String emoji;
   final VoidCallback onEdit;
   final VoidCallback onRemove;
 
   const _AddressCard({
     required this.address,
-    required this.emoji,
     required this.onEdit,
     required this.onRemove,
   });
@@ -264,8 +251,6 @@ class _AddressCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(emoji, style: const TextStyle(fontSize: 22)),
-              const SizedBox(width: 10),
               Text(
                 address.apelido,
                 style: const TextStyle(
@@ -489,6 +474,14 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
   late final TextEditingController _estadoCtrl;
   bool _isPrincipal = false;
   bool _loading = false;
+  bool _buscandoCep = false;
+  String? _cepErro;
+  String? _ultimoCepBuscado;
+  final _numeroFocus = FocusNode();
+  final _mascaraCep = MaskTextInputFormatter(
+    mask: '#####-###',
+    filter: {'#': RegExp(r'[0-9]')},
+  );
 
   @override
   void initState() {
@@ -503,10 +496,16 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
     _cidadeCtrl = TextEditingController(text: a?.cidade ?? '');
     _estadoCtrl = TextEditingController(text: a?.estado ?? '');
     _isPrincipal = a?.isPrincipal ?? false;
+    if (_cepCtrl.text.isNotEmpty) {
+      _ultimoCepBuscado = _somenteDigitos(_cepCtrl.text);
+    }
+    _cepCtrl.addListener(_onCepAlterado);
   }
 
   @override
   void dispose() {
+    _cepCtrl.removeListener(_onCepAlterado);
+    _numeroFocus.dispose();
     for (final c in [
       _apelidoCtrl,
       _cepCtrl,
@@ -520,6 +519,43 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
       c.dispose();
     }
     super.dispose();
+  }
+
+  String _somenteDigitos(String value) => value.replaceAll(RegExp(r'\D'), '');
+
+  void _onCepAlterado() {
+    final digitos = _somenteDigitos(_cepCtrl.text);
+    if (digitos.length < 8) {
+      if (_cepErro != null) setState(() => _cepErro = null);
+      return;
+    }
+    if (digitos == _ultimoCepBuscado) return;
+    _ultimoCepBuscado = digitos;
+    _buscarCep(digitos);
+  }
+
+  Future<void> _buscarCep(String cep) async {
+    setState(() {
+      _buscandoCep = true;
+      _cepErro = null;
+    });
+    try {
+      final resposta = await Dio().get('https://viacep.com.br/ws/$cep/json/');
+      final dados = resposta.data;
+      if (dados is! Map || dados['erro'].toString() == 'true') {
+        if (mounted) setState(() => _cepErro = 'CEP não encontrado');
+        return;
+      }
+      _logradouroCtrl.text = dados['logradouro'] ?? '';
+      _bairroCtrl.text = dados['bairro'] ?? '';
+      _cidadeCtrl.text = dados['localidade'] ?? '';
+      _estadoCtrl.text = dados['uf'] ?? '';
+      if (mounted) FocusScope.of(context).requestFocus(_numeroFocus);
+    } catch (_) {
+      if (mounted) setState(() => _cepErro = 'Não foi possível buscar o CEP');
+    } finally {
+      if (mounted) setState(() => _buscandoCep = false);
+    }
   }
 
   Future<void> _save() async {
@@ -545,15 +581,25 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
       return;
     }
 
+    if (_somenteDigitos(_cepCtrl.text).length != 8) {
+      setState(() => _cepErro = 'CEP inválido');
+      return;
+    }
+
     setState(() => _loading = true);
     try {
       final body = {
+        'apelido': _apelidoCtrl.text.trim().isEmpty
+            ? 'Endereço'
+            : _apelidoCtrl.text.trim(),
         'rua': _logradouroCtrl.text.trim(),
         'numero': _numeroCtrl.text.trim(),
+        'complemento': _complementoCtrl.text.trim(),
         'bairro': _bairroCtrl.text.trim(),
         'cidade': _cidadeCtrl.text.trim(),
         'estado': _estadoCtrl.text.trim(),
         'cep': _cepCtrl.text.trim(),
+        'is_principal': _isPrincipal,
       };
       if (widget.address != null) {
         await ApiClient.dio.put(
@@ -581,8 +627,9 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
     return DraggableScrollableSheet(
-      initialChildSize: 0.92,
+      initialChildSize: keyboardOpen ? 0.97 : 0.92,
       maxChildSize: 0.97,
       minChildSize: 0.5,
       builder: (ctx, scroll) => Container(
@@ -643,6 +690,21 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                     hint: '00000-000',
                     icon: Icons.pin_outlined,
                     keyboard: TextInputType.number,
+                    inputFormatters: [_mascaraCep],
+                    errorText: _cepErro,
+                    suffixIcon: _buscandoCep
+                        ? const Padding(
+                            padding: EdgeInsets.all(14),
+                            child: SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          )
+                        : null,
                   ),
                   const SizedBox(height: 14),
                   _SheetField(
@@ -662,6 +724,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                           hint: '100',
                           icon: Icons.tag_rounded,
                           keyboard: TextInputType.number,
+                          focusNode: _numeroFocus,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -756,7 +819,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 80),
+                  SizedBox(height: 80 + MediaQuery.of(context).viewInsets.bottom),
                 ],
               ),
             ),
@@ -817,6 +880,10 @@ class _SheetField extends StatelessWidget {
   final String hint;
   final IconData icon;
   final TextInputType? keyboard;
+  final List<TextInputFormatter>? inputFormatters;
+  final FocusNode? focusNode;
+  final Widget? suffixIcon;
+  final String? errorText;
 
   const _SheetField({
     required this.label,
@@ -824,6 +891,10 @@ class _SheetField extends StatelessWidget {
     required this.hint,
     required this.icon,
     this.keyboard,
+    this.inputFormatters,
+    this.focusNode,
+    this.suffixIcon,
+    this.errorText,
   });
 
   @override
@@ -843,11 +914,15 @@ class _SheetField extends StatelessWidget {
         const SizedBox(height: 6),
         TextField(
           controller: ctrl,
+          focusNode: focusNode,
           keyboardType: keyboard,
+          inputFormatters: inputFormatters,
           style: const TextStyle(fontSize: 14),
           decoration: InputDecoration(
             hintText: hint,
+            errorText: errorText,
             prefixIcon: Icon(icon, size: 17, color: AppColors.textTertiary),
+            suffixIcon: suffixIcon,
             filled: true,
             fillColor: AppColors.background,
             contentPadding: const EdgeInsets.symmetric(

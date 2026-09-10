@@ -382,19 +382,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     hint: '+55 (11) 00000-0000',
                     icon: Icons.phone_outlined,
                     keyboardType: TextInputType.phone,
-                    suffix: user.telefone != null
-                        ? null
-                        : GestureDetector(
-                            onTap: () {},
-                            child: const Text(
-                              'VERIFICAR',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ),
                   ),
                   const SizedBox(height: 20),
 
@@ -556,7 +543,6 @@ class _InputField extends StatelessWidget {
   final IconData icon;
   final TextInputType? keyboardType;
   final TextCapitalization textCapitalization;
-  final Widget? suffix;
 
   const _InputField({
     required this.controller,
@@ -564,7 +550,6 @@ class _InputField extends StatelessWidget {
     required this.icon,
     this.keyboardType,
     this.textCapitalization = TextCapitalization.none,
-    this.suffix,
   });
 
   @override
@@ -577,10 +562,6 @@ class _InputField extends StatelessWidget {
         hintText: hint,
         hintStyle: const TextStyle(color: AppColors.textTertiary, fontSize: 14),
         prefixIcon: Icon(icon, size: 18, color: AppColors.textTertiary),
-        suffixIcon: suffix != null
-            ? Padding(padding: const EdgeInsets.only(right: 12), child: suffix!)
-            : null,
-        suffixIconConstraints: const BoxConstraints(),
         filled: true,
         fillColor: AppColors.background,
         contentPadding: const EdgeInsets.symmetric(

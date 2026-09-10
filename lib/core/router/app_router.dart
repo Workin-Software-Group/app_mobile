@@ -24,7 +24,9 @@ import '../../features/profile/screens/edit_profile_screen.dart';
 import '../../features/profile/screens/addresses_screen.dart';
 import '../../features/profile/screens/security_screen.dart';
 import '../../features/profile/screens/platform_settings_screen.dart';
+import '../../features/profile/screens/client_basic_profile_screen.dart';
 import '../../features/providers/screens/professional_profile_screen.dart';
+import '../../features/providers/screens/provider_documents_screen.dart';
 import '../../features/requests/screens/create_request_screen.dart';
 import '../../features/requests/screens/request_detail_screen.dart';
 import '../../features/requests/screens/requests_list_screen.dart';
@@ -75,6 +77,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/search',
             builder: (_, state) => SearchScreen(
               initialQuery: state.uri.queryParameters['q'],
+              initialCategory: state.uri.queryParameters['categoria'],
+              openAiOnStart: state.uri.queryParameters['ia'] == '1',
               openFiltersOnStart: state.uri.queryParameters['filters'] == '1',
             ),
           ),
@@ -248,12 +252,20 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const EditProfileScreen(),
       ),
       GoRoute(
+        path: '/onboarding/client-basic-profile',
+        builder: (_, _) => const ClientBasicProfileScreen(),
+      ),
+      GoRoute(
         path: '/provider/professional-profile',
         builder: (_, _) => const ProfessionalProfileScreen(),
       ),
       GoRoute(
         path: '/provider/professional-profile/onboarding',
         builder: (_, _) => const ProfessionalProfileScreen(isOnboarding: true),
+      ),
+      GoRoute(
+        path: '/provider/documents/onboarding',
+        builder: (_, _) => const ProviderDocumentsScreen(),
       ),
       GoRoute(
         path: '/profile/addresses',
