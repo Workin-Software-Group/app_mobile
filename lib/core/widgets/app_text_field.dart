@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import '../constants/app_colors.dart';
 
 class AppTextField extends StatefulWidget {
+  final AutovalidateMode? autovalidateMode;
+  final bool onboarding;
   final String? label;
   final String? hint;
   final TextEditingController? controller;
@@ -24,6 +26,8 @@ class AppTextField extends StatefulWidget {
 
   const AppTextField({
     super.key,
+    this.onboarding = false,
+    this.autovalidateMode,
     this.label,
     this.hint,
     this.controller,
@@ -73,9 +77,10 @@ class _AppTextFieldState extends State<AppTextField> {
         if (widget.label != null) ...[
           Text(
             widget.label!,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
+            style: TextStyle(
+              fontSize: widget.onboarding ? 11 : 13,
+              letterSpacing: widget.onboarding ? 0.6 : null,
+              fontWeight: widget.onboarding ? FontWeight.w700 : FontWeight.w500,
               color: AppColors.textSecondary,
             ),
           ),
@@ -86,6 +91,7 @@ class _AppTextFieldState extends State<AppTextField> {
           obscureText: widget.obscureText ? _obscure : false,
           keyboardType: widget.keyboardType,
           validator: widget.validator,
+          autovalidateMode: widget.autovalidateMode,
           onChanged: widget.onChanged,
           onFieldSubmitted: widget.onSubmitted,
           inputFormatters: widget.inputFormatters,
@@ -96,9 +102,32 @@ class _AppTextFieldState extends State<AppTextField> {
           focusNode: widget.focusNode,
           textInputAction: widget.textInputAction,
           autofocus: widget.autofocus,
-          style: const TextStyle(fontSize: 15, color: AppColors.textPrimary),
+          style: TextStyle(
+            fontSize: widget.onboarding ? 14 : 15,
+            color: AppColors.textPrimary,
+          ),
           decoration: InputDecoration(
             hintText: widget.hint,
+            filled: widget.onboarding ? true : null,
+            fillColor: widget.onboarding ? AppColors.surface : null,
+            contentPadding: widget.onboarding
+                ? const EdgeInsets.symmetric(horizontal: 14, vertical: 12)
+                : null,
+            enabledBorder: widget.onboarding
+                ? OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: AppColors.border),
+                  )
+                : null,
+            focusedBorder: widget.onboarding
+                ? OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(
+                      color: AppColors.primary,
+                      width: 1.5,
+                    ),
+                  )
+                : null,
             prefixIcon: widget.prefixIcon,
             suffixIcon: widget.obscureText
                 ? IconButton(

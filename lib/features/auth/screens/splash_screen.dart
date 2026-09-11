@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_colors.dart';
-import '../../../core/network/api_client.dart';
 import '../providers/auth_provider.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
@@ -48,27 +47,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
         context.go('/role-selection');
       } else if (usuario.isPrestador) {
         context.go('/provider');
-      } else if (await _hasCompletedClientRegistration()) {
+      } else if (usuario.onboardingClienteConcluido) {
         if (mounted) context.go('/client');
       } else {
-        await ref.read(authProvider.notifier).logout();
-        if (mounted) context.go('/login');
+        if (mounted) context.go('/onboarding/client-basic-profile');
       }
     } else {
       context.go('/login');
-    }
-  }
-
-  Future<bool> _hasCompletedClientRegistration() async {
-    try {
-      final response = await ApiClient.dio.get('/addresses');
-      final data = response.data['data'] ?? response.data;
-      final addresses = data is Map
-          ? data['addresses'] ?? data['data'] ?? const []
-          : data;
-      return addresses is List && addresses.isNotEmpty;
-    } catch (_) {
-      return false;
     }
   }
 
