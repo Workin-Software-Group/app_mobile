@@ -3,6 +3,22 @@ import 'package:workin/features/auth/models/user_model.dart';
 
 void main() {
   group('UserModel', () {
+    test('preserva conclusao do onboarding retornada pelo servidor', () {
+      final usuario = UserModel.fromJson({
+        'id': 'cliente',
+        'cpf': '12345678901',
+        'onboarding_cliente_concluido': true,
+      });
+      expect(usuario.onboardingClienteConcluido, isTrue);
+      expect(usuario.cpf, '12345678901');
+      final atualizado = usuario.copyWith(nome: 'Cliente');
+      expect(
+        UserModel.fromJson(atualizado.toJson()).onboardingClienteConcluido,
+        isTrue,
+      );
+      expect(UserModel.fromJson({}).onboardingClienteConcluido, isFalse);
+    });
+
     test('interpreta dados válidos e ignora datas com tipo inesperado', () {
       final usuario = UserModel.fromJson({
         'id': 42,

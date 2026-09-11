@@ -304,6 +304,8 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                       ],
                     ),
                     const SizedBox(height: 16),
+                    const _PremiumOfferCard(),
+                    const SizedBox(height: 16),
                     _CategorySection(
                       categories: categories
                           .take(settings.visibleCategories)
@@ -391,7 +393,8 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                     )
                   : SliverToBoxAdapter(
                       child: SizedBox(
-                        height: 198,
+                        height:
+                            148 + MediaQuery.textScalerOf(context).scale(64),
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
@@ -469,12 +472,12 @@ class _CategorySection extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         SizedBox(
-          height: 72,
+          height: 82 + MediaQuery.textScalerOf(context).scale(32),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: EdgeInsets.zero,
             itemCount: categories.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (context, index) {
               final category = categories[index];
               return _CategoryTile(category: category);
@@ -493,67 +496,55 @@ class _CategoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => context.push(
-          '/search?categoria=${Uri.encodeQueryComponent(category.name)}',
-        ),
-        child: Ink(
-          width: 172,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: _categoryColor(category.name).withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  _categoryIcon(category.name),
-                  color: _categoryColor(category.name),
-                  size: 17,
-                ),
+    return Semantics(
+      button: true,
+      label: 'Buscar ${category.name}',
+      excludeSemantics: true,
+      child: Tooltip(
+        message: category.name,
+        child: SizedBox(
+          width: 80,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => context.push(
+                '/search?categoria=${Uri.encodeQueryComponent(category.name)}',
               ),
-              const SizedBox(width: 8),
-              Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Ink(
+                      width: 64,
+                      height: 64,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFF0EAF4),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        _categoryIcon(category.name),
+                        color: Color(0xFF593669),
+                        size: 28,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     Text(
                       category.name,
-                      maxLines: 1,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: AppColors.textPrimary,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      'Buscar serviço',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 10.5,
+                        fontSize: 12,
+                        height: 1.3,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -583,16 +574,117 @@ class _CategoryTile extends StatelessWidget {
     }
     return Icons.home_repair_service_rounded;
   }
+}
 
-  static Color _categoryColor(String name) {
-    final colors = [
-      AppColors.primary,
-      AppColors.info,
-      AppColors.success,
-      AppColors.warning,
-      const Color(0xFFB33771),
-      const Color(0xFF16A085),
-    ];
-    return colors[name.hashCode.abs() % colors.length];
+class _PremiumOfferCard extends StatelessWidget {
+  const _PremiumOfferCard();
+
+  void _abrirPremium(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: AppColors.surface,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.workspace_premium_outlined,
+                size: 36,
+                color: Color(0xFF593669),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Workin Premium',
+                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Sua assinatura está chegando.',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Estamos preparando os planos e as condições da oferta de lançamento. Você poderá consultar os benefícios, o valor e as regras antes de assinar.',
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 1.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'A assinatura ainda não está disponível para contratação.',
+                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Entendi'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFF251830),
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _abrirPremium(context),
+        child: const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          child: Row(
+            children: [
+              Icon(
+                Icons.workspace_premium_outlined,
+                size: 32,
+                color: Color(0xFFE3C999),
+              ),
+              SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Seja Premium',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Oferta especial em breve',
+                      style: TextStyle(fontSize: 11, color: Color(0xFFD3C9DA)),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(width: 8),
+              Icon(
+                Icons.arrow_forward_rounded,
+                size: 19,
+                color: Color(0xFFE3C999),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

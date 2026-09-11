@@ -40,7 +40,11 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
     if (_selectedRole == 'PRESTADOR') {
       context.go('/provider');
     } else {
-      context.go('/client');
+      context.go(
+        usuario.onboardingClienteConcluido
+            ? '/client'
+            : '/onboarding/client-basic-profile',
+      );
     }
   }
 
