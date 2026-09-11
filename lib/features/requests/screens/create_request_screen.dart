@@ -563,13 +563,15 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                       final sel = _enderecoId == a['id'];
                       // A API pode retornar o logradouro como `rua` ou
                       // `logradouro`; o apelido é o nome informado no cadastro.
-                      final apelido = (a['apelido'] ?? a['label'])?.toString().trim();
+                      final apelido = (a['apelido'] ?? a['label'])
+                          ?.toString()
+                          .trim();
                       final logradouro = a['logradouro'] ?? a['rua'];
                       final label = apelido != null && apelido.isNotEmpty
                           ? apelido
                           : logradouro != null
-                              ? '$logradouro, ${a['numero'] ?? ''}'
-                              : 'Endereço';
+                          ? '$logradouro, ${a['numero'] ?? ''}'
+                          : 'Endereço';
                       final sub = a['bairro'] != null
                           ? '${a['bairro']} · ${a['cidade']}'
                           : '';
@@ -1172,11 +1174,13 @@ class _AddAddressCard extends StatelessWidget {
               color: AppColors.primary,
             ),
             const SizedBox(width: 12),
-            const Text(
-              'Adicionar endereço',
-              style: TextStyle(
-                fontWeight: FontWeight.w500,
-                color: AppColors.primary,
+            const Expanded(
+              child: Text(
+                'Adicionar endereço',
+                style: TextStyle(
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.primary,
+                ),
               ),
             ),
           ],

@@ -4,6 +4,7 @@ class UserModel {
   final String email;
   final String? telefone;
   final String? cpf;
+  final bool onboardingClienteConcluido;
   final String tipoUsuario;
   final bool isVerificado;
   final bool isAtivo;
@@ -18,6 +19,7 @@ class UserModel {
     required this.email,
     this.telefone,
     this.cpf,
+    this.onboardingClienteConcluido = false,
     required this.tipoUsuario,
     this.isVerificado = false,
     this.isAtivo = true,
@@ -33,6 +35,7 @@ class UserModel {
     email: json['email']?.toString() ?? '',
     telefone: json['telefone']?.toString(),
     cpf: json['cpf']?.toString(),
+    onboardingClienteConcluido: json['onboarding_cliente_concluido'] == true,
     tipoUsuario: json['tipo_usuario']?.toString() ?? 'CLIENTE',
     isVerificado: json['is_verificado'] == true,
     isAtivo: json['is_ativo'] != false,
@@ -52,6 +55,7 @@ class UserModel {
     'email': email,
     'telefone': telefone,
     'cpf': cpf,
+    'onboarding_cliente_concluido': onboardingClienteConcluido,
     'tipo_usuario': tipoUsuario,
     'is_verificado': isVerificado,
     'is_ativo': isAtivo,
@@ -84,6 +88,7 @@ class UserModel {
     String? nome,
     String? telefone,
     String? cpf,
+    bool? onboardingClienteConcluido,
     String? fotoPerfil,
     bool? isVerificado,
     bool? isAtivo,
@@ -93,6 +98,8 @@ class UserModel {
     email: email,
     telefone: telefone ?? this.telefone,
     cpf: cpf ?? this.cpf,
+    onboardingClienteConcluido:
+        onboardingClienteConcluido ?? this.onboardingClienteConcluido,
     tipoUsuario: tipoUsuario,
     isVerificado: isVerificado ?? this.isVerificado,
     isAtivo: isAtivo ?? this.isAtivo,

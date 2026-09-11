@@ -49,7 +49,7 @@ final _providerPortfolioProvider =
           .toList(growable: false);
     });
 
-final _providerReviewsProvider =
+final providerReviewsProvider =
     FutureProvider.family<Map<String, dynamic>, String>((ref, id) async {
       final res = await ApiClient.dio.get('/reviews/provider/$id');
       final data = _unwrapData(res.data);
@@ -667,7 +667,7 @@ class _ReviewsTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(_providerReviewsProvider(providerId));
+    final async = ref.watch(providerReviewsProvider(providerId));
     return async.when(
       loading: () => const Center(
         child: CircularProgressIndicator(
@@ -693,7 +693,14 @@ class _ReviewsTab extends ConsumerWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
           children: [
-            _ReviewSummary(summary: summary, rating: rating),
+            _ReviewSummary(
+              summary: summary,
+              rating:
+                  num.tryParse(
+                    summary['media']?.toString() ?? '',
+                  )?.toDouble() ??
+                  rating,
+            ),
             const SizedBox(height: 12),
             ...reviews.map(
               (review) => _ReviewItem(review: review as Map<String, dynamic>),
@@ -753,7 +760,8 @@ class _ReviewItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final evaluator = review['avaliador'] as Map<String, dynamic>?;
-    final rating = review['nota'] is int ? review['nota'] as int : 5;
+    final rating =
+        num.tryParse(review['nota']?.toString() ?? '')?.toDouble() ?? 0;
     final createdAt = review['criado_em'] != null
         ? DateTime.tryParse(review['criado_em'].toString())
         : null;

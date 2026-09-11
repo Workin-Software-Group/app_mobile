@@ -82,6 +82,8 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await mount(tester, ordersFail: true);
       await tester.pumpAndSettle();
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -450));
+      await tester.pumpAndSettle();
       expect(find.text('Profissional distante'), findsOneWidget);
       expect(find.text('Mais bem avaliados'), findsOneWidget);
       expect(
@@ -114,6 +116,8 @@ void main() {
 
   testWidgets('category opens search with selected category', (tester) async {
     await mount(tester);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -250));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Encanador'));
     await tester.pumpAndSettle();
@@ -155,6 +159,8 @@ void main() {
         return calls == 1 ? pending.future : Future.value([professional]);
       },
     );
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+    await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(find.textContaining('Nenhum prestador'), findsNothing);
     pending.completeError(Exception('private error'));
@@ -173,6 +179,8 @@ void main() {
 
   testWidgets('empty catalog provides a search action', (tester) async {
     await mount(tester, loadProviders: () async => []);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
     await tester.pumpAndSettle();
     expect(find.textContaining('Nenhum prestador disponível'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
