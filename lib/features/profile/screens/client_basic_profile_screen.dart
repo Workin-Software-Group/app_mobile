@@ -149,28 +149,39 @@ class _ClientBasicProfileScreenState
     }
   }
 
-  String? _required(String? value, String label) =>
-      value == null || value.trim().isEmpty ? 'Informe $label' : null;
+  String? _required(String? value, String label, int maxLength) {
+    final text = value?.trim() ?? '';
+    if (text.isEmpty) return 'Informe $label';
+    if (text.length > maxLength) {
+      return 'Use no máximo $maxLength caracteres';
+    }
+    return null;
+  }
 
   Future<void> _save() async {
+    if (_loading || _buscandoCep) return;
     setState(() => _tentouSalvar = true);
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
+    var etapa = 'salvar o CPF';
     try {
       final cpf = _cpfCtrl.text.replaceAll(RegExp(r'\D'), '');
       await ApiClient.dio.put('/users/me', data: {'cpf': cpf});
+      etapa = 'salvar o endereço';
       await ApiClient.dio.post(
         '/addresses',
         data: {
+          'apelido': 'Principal',
           'rua': _ruaCtrl.text.trim(),
           'numero': _numeroCtrl.text.trim(),
           'bairro': _bairroCtrl.text.trim(),
           'cidade': _cidadeCtrl.text.trim(),
           'estado': _estadoCtrl.text.trim().toUpperCase(),
-          'cep': _cepCtrl.text.trim(),
+          'cep': _cepCtrl.text.replaceAll(RegExp(r'\D'), ''),
           'is_principal': true,
         },
       );
+      etapa = 'confirmar o cadastro';
       final usuario = await ref.read(authRepositoryProvider).getMe();
       if (usuario == null || !usuario.onboardingClienteConcluido) {
         throw StateError(
@@ -180,11 +191,21 @@ class _ClientBasicProfileScreenState
       ref.read(authProvider.notifier).updateUser(usuario);
       ref.invalidate(addressesProvider);
       if (mounted) context.go('/client');
-    } catch (e) {
+    } on DioException catch (e) {
+      if (mounted) {
+        final status = e.response?.statusCode;
+        final mensagem = status != null && status >= 500
+            ? 'O servidor falhou ao $etapa (erro $status). Tente novamente em instantes.'
+            : 'Não foi possível $etapa. ${ApiException.fromDio(e).message}';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(mensagem), backgroundColor: AppColors.error),
+        );
+      }
+    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.toString()),
+            content: Text('Não foi possível $etapa. Tente novamente.'),
             backgroundColor: AppColors.error,
           ),
         );
@@ -325,7 +346,7 @@ class _ClientBasicProfileScreenState
                               size: 18,
                               color: AppColors.textTertiary,
                             ),
-                            validator: (v) => _required(v, 'o logradouro'),
+                            validator: (v) => _required(v, 'o logradouro', 255),
                           ),
                           const SizedBox(height: 16),
                           AppTextField(
@@ -339,7 +360,7 @@ class _ClientBasicProfileScreenState
                               size: 18,
                               color: AppColors.textTertiary,
                             ),
-                            validator: (v) => _required(v, 'o número'),
+                            validator: (v) => _required(v, 'o número', 20),
                           ),
                           const SizedBox(height: 16),
                           AppTextField(
@@ -350,7 +371,7 @@ class _ClientBasicProfileScreenState
                             prefixIcon: const Icon(
                               Icons.location_city_outlined,
                             ),
-                            validator: (v) => _required(v, 'o bairro'),
+                            validator: (v) => _required(v, 'o bairro', 100),
                           ),
                           const SizedBox(height: 16),
                           AppTextField(
@@ -363,7 +384,7 @@ class _ClientBasicProfileScreenState
                               size: 18,
                               color: AppColors.textTertiary,
                             ),
-                            validator: (v) => _required(v, 'a cidade'),
+                            validator: (v) => _required(v, 'a cidade', 100),
                           ),
                           const SizedBox(height: 16),
                           AppTextField(
@@ -377,7 +398,7 @@ class _ClientBasicProfileScreenState
                               size: 18,
                               color: AppColors.textTertiary,
                             ),
-                            validator: (v) => _required(v, 'o estado'),
+                            validator: (v) => _required(v, 'o estado', 50),
                           ),
                         ],
                       ),
