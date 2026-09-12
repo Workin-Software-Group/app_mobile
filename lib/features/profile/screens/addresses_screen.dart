@@ -57,9 +57,7 @@ class AddressModel {
 }
 
 // ── Provider ──────────────────────────────────────────────────────────────────
-final addressesProvider = FutureProvider.autoDispose<List<AddressModel>>((
-  ref,
-) async {
+final addressesProvider = FutureProvider<List<AddressModel>>((ref) async {
   ref.watch(authProvider.select((state) => state.user?.id));
   final res = await ApiClient.dio.get('/addresses');
   return profileListFromResponse(

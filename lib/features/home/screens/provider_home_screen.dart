@@ -156,6 +156,14 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
 
               const SizedBox(height: 16),
 
+              if (homeAsync.hasError)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: _HomeErrorBanner(
+                    onRetry: () => ref.invalidate(providerHomeProvider),
+                  ),
+                ),
+
               // ══════════════════════════════════════════════════════════
               // QUICK ACTIONS
               // ══════════════════════════════════════════════════════════
@@ -204,13 +212,14 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                         child: Row(
                           children: [
-                            const Text('🔥 ', style: TextStyle(fontSize: 15)),
                             const Text('Solicitações compatíveis', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                            const SizedBox(width: 4),
-                            Text(
-                              '· ${reqs.isNotEmpty ? reqs.length : 6}',
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary),
-                            ),
+                            if (reqs.isNotEmpty) ...[
+                              const SizedBox(width: 4),
+                              Text(
+                                '· ${reqs.length}',
+                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary),
+                              ),
+                            ],
                             const Spacer(),
                             GestureDetector(
                               onTap: () => context.go('/provider/requests'),
@@ -219,23 +228,39 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                           ],
                         ),
                       ),
-                      // Horizontal scroll
-                      SizedBox(
-                        height: 210,
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                          children: reqs.isNotEmpty
-                              ? reqs.take(6).map((r) => Padding(
-                                  padding: const EdgeInsets.only(right: 12),
-                                  child: _RequestCard(request: r),
-                                )).toList()
-                              : _demoRequests().map((r) => Padding(
-                                  padding: const EdgeInsets.only(right: 12),
-                                  child: _RequestCard(request: r),
-                                )).toList(),
+                      if (reqs.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                          child: Container(
+                            padding: const EdgeInsets.all(18),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: const Color(0xFFE8E8E6)),
+                            ),
+                            child: const Row(
+                              children: [
+                                Icon(Icons.description_outlined, color: AppColors.textTertiary, size: 20),
+                                SizedBox(width: 12),
+                                Expanded(
+                                  child: Text('Nenhuma solicitação compatível no momento', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      else
+                        SizedBox(
+                          height: 210,
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                            children: reqs.take(6).map((r) => Padding(
+                              padding: const EdgeInsets.only(right: 12),
+                              child: _RequestCard(request: r),
+                            )).toList(),
+                          ),
                         ),
-                      ),
                       const SizedBox(height: 20),
                     ],
                   );
@@ -320,12 +345,6 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
     if (parts.length >= 2) return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
     return nome.substring(0, nome.length.clamp(0, 2)).toUpperCase();
   }
-
-  List<RequestModel> _demoRequests() => [
-    const RequestModel(id: 'd1', titulo: 'Instalação de chuveiro elétrico', descricao: '', categoriaId: '', enderecoId: '', urgencia: 'ALTA', status: 'ABERTA', clienteId: '', clienteNome: 'Ana Souza', enderecoBairro: 'Pinheiros'),
-    const RequestModel(id: 'd2', titulo: 'Troca de tomadas', descricao: '', categoriaId: '', enderecoId: '', urgencia: 'MEDIA', status: 'ABERTA', clienteId: '', clienteNome: 'Pedro Alves', enderecoBairro: 'Vila Madalena'),
-    const RequestModel(id: 'd3', titulo: 'Reparo em quadro elétrico', descricao: '', categoriaId: '', enderecoId: '', urgencia: 'ALTA', status: 'ABERTA', clienteId: '', clienteNome: 'Maria Lima', enderecoBairro: 'Perdizes'),
-  ];
 }
 
 // ── Stat box ──────────────────────────────────────────────────────────────────
@@ -620,6 +639,55 @@ class _Pill extends StatelessWidget {
         borderRadius: BorderRadius.circular(5),
       ),
       child: Text(label, style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: color, letterSpacing: 0.3)),
+    );
+  }
+}
+
+// ── Home error banner ────────────────────────────────────────────────────────
+class _HomeErrorBanner extends StatelessWidget {
+  final VoidCallback onRetry;
+  const _HomeErrorBanner({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.errorLight,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: AppColors.error.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(Icons.wifi_off_rounded, color: AppColors.error, size: 18),
+          ),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Não foi possível carregar tudo', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                Text('Verifique sua conexão e tente novamente', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+              ],
+            ),
+          ),
+          GestureDetector(
+            onTap: onRetry,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(color: AppColors.error, borderRadius: BorderRadius.circular(10)),
+              child: const Text('Tentar de novo', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
