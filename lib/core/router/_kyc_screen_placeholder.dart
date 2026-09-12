@@ -1,27 +1,15 @@
+import 'dart:io';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
-import '../../features/auth/providers/auth_provider.dart';
 import '../constants/app_colors.dart';
 import '../network/api_client.dart';
+import '../providers/kyc_status_provider.dart';
 import '../widgets/app_button.dart';
-
-enum _StatusKyc {
-  naoEnviado,
-  pendente,
-  aprovado,
-  recusado;
-
-  factory _StatusKyc.fromApi(Object? valor) {
-    return switch (valor) {
-      'PENDENTE' => pendente,
-      'APROVADO' => aprovado,
-      'RECUSADO' => recusado,
-      _ => naoEnviado,
-    };
-  }
-}
 
 class KycPlaceholderScreen extends ConsumerStatefulWidget {
   const KycPlaceholderScreen({super.key});
@@ -32,111 +20,194 @@ class KycPlaceholderScreen extends ConsumerStatefulWidget {
 }
 
 class _KycPlaceholderScreenState extends ConsumerState<KycPlaceholderScreen> {
-  late _StatusKyc _status;
-  bool _carregandoStatus = true;
-  bool _falhaAoCarregar = false;
+  File? _documentoImg;
+  File? _selfieImg;
+  bool _enviando = false;
 
-  @override
-  void initState() {
-    super.initState();
-    final usuario = ref.read(currentUserProvider);
-    _status = usuario?.isVerificado == true
-        ? _StatusKyc.aprovado
-        : _StatusKyc.naoEnviado;
-    _carregarStatus();
-  }
-
-  Future<void> _carregarStatus() async {
-    if (mounted) {
-      setState(() {
-        _carregandoStatus = true;
-        _falhaAoCarregar = false;
-      });
-    }
-
-    try {
-      final resposta = await ApiClient.dio.get<Map<String, dynamic>>(
-        '/kyc/status',
-      );
-      final corpo = resposta.data;
-      final dados = corpo?['data'] is Map<String, dynamic>
-          ? corpo!['data'] as Map<String, dynamic>
-          : corpo;
-
-      if (!mounted) return;
-      setState(() {
-        _status = _StatusKyc.fromApi(dados?['status']);
-        _carregandoStatus = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _carregandoStatus = false;
-        _falhaAoCarregar = true;
-      });
-    }
-  }
-
-  void _informarEnvioIndisponivel() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'O envio seguro de documentos ainda não está disponível no app.',
+  Future<ImageSource?> _escolherFonte({bool permitirGaleria = true}) {
+    if (!permitirGaleria) return Future.value(ImageSource.camera);
+    return showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                leading: const Icon(
+                  Icons.photo_library_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text('Escolher da galeria'),
+                onTap: () => ctx.pop(ImageSource.gallery),
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.photo_camera_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text('Tirar foto'),
+                onTap: () => ctx.pop(ImageSource.camera),
+              ),
+            ],
+          ),
         ),
-        backgroundColor: AppColors.warning,
       ),
     );
   }
 
+  Future<void> _escolherDocumento() async {
+    final source = await _escolherFonte();
+    if (source == null) return;
+    final foto = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 1600,
+      imageQuality: 85,
+    );
+    if (foto == null || !mounted) return;
+    setState(() => _documentoImg = File(foto.path));
+  }
+
+  Future<void> _tirarSelfie() async {
+    final foto = await ImagePicker().pickImage(
+      source: ImageSource.camera,
+      preferredCameraDevice: CameraDevice.front,
+      maxWidth: 1600,
+      imageQuality: 85,
+    );
+    if (foto == null || !mounted) return;
+    setState(() => _selfieImg = File(foto.path));
+  }
+
+  Future<String> _uploadImagem(File arquivo) async {
+    final formData = FormData.fromMap({
+      'file': await MultipartFile.fromFile(
+        arquivo.path,
+        filename: 'foto_${DateTime.now().millisecondsSinceEpoch}.jpg',
+      ),
+    });
+    final resposta = await ApiClient.dio.post<Map<String, dynamic>>(
+      '/upload',
+      data: formData,
+    );
+    final corpo = resposta.data?['data'] ?? resposta.data;
+    return (corpo as Map)['url'] as String;
+  }
+
+  Future<void> _enviarVerificacao() async {
+    final documento = _documentoImg;
+    final selfie = _selfieImg;
+    if (documento == null || selfie == null) return;
+
+    setState(() => _enviando = true);
+    try {
+      final documentoUrl = await _uploadImagem(documento);
+      final selfieUrl = await _uploadImagem(selfie);
+      await ApiClient.dio.post(
+        '/kyc/submit',
+        data: {'documento_url': documentoUrl, 'selfie_url': selfieUrl},
+      );
+      if (!mounted) return;
+      setState(() {
+        _documentoImg = null;
+        _selfieImg = null;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Documentos enviados! Você será avisado do resultado.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      ref.invalidate(kycStatusProvider);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível enviar seus documentos. Tente novamente.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _enviando = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final statusAsync = ref.watch(kycStatusProvider);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Verificação de identidade'),
         leading: BackButton(onPressed: context.pop),
       ),
-      body: _carregandoStatus
+      body: statusAsync.isLoading && !statusAsync.hasValue
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
-              onRefresh: _carregarStatus,
+              onRefresh: () => ref.refresh(kycStatusProvider.future),
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(24),
                 children: [
-                  if (_falhaAoCarregar) ...[
-                    _AvisoFalha(onTentarNovamente: _carregarStatus),
+                  if (statusAsync.hasError) ...[
+                    _AvisoFalha(
+                      onTentarNovamente: () =>
+                          ref.refresh(kycStatusProvider.future),
+                    ),
                     const SizedBox(height: 16),
                   ],
-                  _CartaoStatus(status: _status),
+                  _CartaoStatus(
+                    status: statusAsync.valueOrNull ?? KycStatus.naoEnviado,
+                  ),
                   const SizedBox(height: 32),
-                  if (_status
-                      case _StatusKyc.naoEnviado || _StatusKyc.recusado) ...[
-                    const _Etapa(
+                  if (statusAsync.valueOrNull
+                      case KycStatus.naoEnviado || KycStatus.recusado) ...[
+                    _Etapa(
                       numero: 1,
                       titulo: 'Documento de identidade',
                       subtitulo: 'CNH ou RG (frente e verso)',
                       icone: Icons.badge_outlined,
+                      imagem: _documentoImg,
+                      onTap: _enviando ? null : _escolherDocumento,
                     ),
                     const SizedBox(height: 12),
-                    const _Etapa(
+                    _Etapa(
                       numero: 2,
                       titulo: 'Selfie com documento',
                       subtitulo: 'Segure o documento próximo ao rosto',
                       icone: Icons.face_outlined,
+                      imagem: _selfieImg,
+                      onTap: _enviando ? null : _tirarSelfie,
                     ),
                     const SizedBox(height: 32),
                     AppButton(
                       label: 'Enviar para verificação',
-                      onPressed: _informarEnvioIndisponivel,
+                      isLoading: _enviando,
+                      onPressed: _documentoImg != null && _selfieImg != null
+                          ? _enviarVerificacao
+                          : null,
                     ),
-                  ] else if (_status == _StatusKyc.pendente)
+                  ] else if (statusAsync.valueOrNull == KycStatus.pendente)
                     const _MensagemCentral(
                       icone: Icons.hourglass_top_rounded,
                       cor: AppColors.warning,
                       titulo: 'Análise em andamento',
                       descricao: 'Prazo: 1–2 dias úteis',
                     )
-                  else
+                  else if (statusAsync.valueOrNull == KycStatus.aprovado)
                     const _MensagemCentral(
                       icone: Icons.verified_user_rounded,
                       cor: AppColors.success,
@@ -177,34 +248,34 @@ class _AvisoFalha extends StatelessWidget {
 class _CartaoStatus extends StatelessWidget {
   const _CartaoStatus({required this.status});
 
-  final _StatusKyc status;
+  final KycStatus status;
 
   Color get _cor => switch (status) {
-    _StatusKyc.aprovado => AppColors.success,
-    _StatusKyc.pendente => AppColors.warning,
-    _StatusKyc.recusado => AppColors.error,
-    _StatusKyc.naoEnviado => AppColors.textSecondary,
+    KycStatus.aprovado => AppColors.success,
+    KycStatus.pendente => AppColors.warning,
+    KycStatus.recusado => AppColors.error,
+    KycStatus.naoEnviado => AppColors.textSecondary,
   };
 
   IconData get _icone => switch (status) {
-    _StatusKyc.aprovado => Icons.verified_user_rounded,
-    _StatusKyc.pendente => Icons.hourglass_top_rounded,
-    _StatusKyc.recusado => Icons.gpp_bad_rounded,
-    _StatusKyc.naoEnviado => Icons.shield_outlined,
+    KycStatus.aprovado => Icons.verified_user_rounded,
+    KycStatus.pendente => Icons.hourglass_top_rounded,
+    KycStatus.recusado => Icons.gpp_bad_rounded,
+    KycStatus.naoEnviado => Icons.shield_outlined,
   };
 
   String get _titulo => switch (status) {
-    _StatusKyc.aprovado => 'KYC aprovado',
-    _StatusKyc.pendente => 'Aguardando análise',
-    _StatusKyc.recusado => 'Verificação recusada',
-    _StatusKyc.naoEnviado => 'Verificação necessária',
+    KycStatus.aprovado => 'KYC aprovado',
+    KycStatus.pendente => 'Aguardando análise',
+    KycStatus.recusado => 'Verificação recusada',
+    KycStatus.naoEnviado => 'Verificação necessária',
   };
 
   String get _descricao => switch (status) {
-    _StatusKyc.aprovado => 'Sua identidade foi verificada com sucesso',
-    _StatusKyc.pendente => 'Seus documentos estão em análise',
-    _StatusKyc.recusado => 'Seus documentos foram recusados. Tente novamente.',
-    _StatusKyc.naoEnviado =>
+    KycStatus.aprovado => 'Sua identidade foi verificada com sucesso',
+    KycStatus.pendente => 'Seus documentos estão em análise',
+    KycStatus.recusado => 'Seus documentos foram recusados. Tente novamente.',
+    KycStatus.naoEnviado =>
       'Envie seus documentos para começar a receber serviços',
   };
 
@@ -286,57 +357,75 @@ class _Etapa extends StatelessWidget {
     required this.titulo,
     required this.subtitulo,
     required this.icone,
+    this.imagem,
+    this.onTap,
   });
 
   final int numero;
   final String titulo;
   final String subtitulo;
   final IconData icone;
+  final File? imagem;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: AppColors.dark,
+    final selecionada = imagem != null;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selecionada ? AppColors.success : AppColors.border,
+            width: selecionada ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
               borderRadius: BorderRadius.circular(12),
+              child: selecionada
+                  ? Image.file(imagem!, width: 44, height: 44, fit: BoxFit.cover)
+                  : Container(
+                      width: 44,
+                      height: 44,
+                      color: AppColors.dark,
+                      child: Icon(icone, color: AppColors.primary, size: 22),
+                    ),
             ),
-            child: Icon(icone, color: AppColors.primary, size: 22),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Passo $numero: $titulo',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Passo $numero: $titulo',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
                   ),
-                ),
-                Text(
-                  subtitulo,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
+                  Text(
+                    selecionada ? 'Foto selecionada · toque para trocar' : subtitulo,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: selecionada ? AppColors.success : AppColors.textSecondary,
+                      fontWeight: selecionada ? FontWeight.w600 : FontWeight.w400,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const Icon(Icons.upload_outlined, color: AppColors.primary),
-        ],
+            Icon(
+              selecionada ? Icons.check_circle_rounded : Icons.upload_outlined,
+              color: selecionada ? AppColors.success : AppColors.primary,
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,9 +1,11 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/kyc_guard.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../orders/screens/orders_list_screen.dart';
 import '../models/proposal_model.dart';
@@ -108,6 +110,17 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
           );
           context.pop();
         }
+      }
+    } on DioException catch (e) {
+      if (isKycRequiredError(ApiException.fromDio(e))) {
+        if (mounted) await showKycRequiredDialog(context);
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Nao foi possivel aceitar a proposta.'),
+            backgroundColor: AppColors.error,
+          ),
+        );
       }
     } catch (_) {
       if (mounted) {
