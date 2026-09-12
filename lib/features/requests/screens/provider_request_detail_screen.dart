@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../models/request_model.dart';
 import '../services/request_response_parser.dart';
@@ -86,8 +87,7 @@ class _DetailBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final clienteName = request.clienteNome ?? 'Cliente';
-    final firstName = clienteName.split(' ').first;
+    final nomeSolicitante = request.clienteNome ?? 'Cliente';
 
     return Column(
       children: [
@@ -130,6 +130,12 @@ class _DetailBody extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
 
+                _RequesterCard(
+                  name: nomeSolicitante,
+                  photo: request.clienteFoto,
+                ),
+                const SizedBox(height: 16),
+
                 // ── Info card ─────────────────────────────
                 Container(
                   padding: const EdgeInsets.all(14),
@@ -140,11 +146,6 @@ class _DetailBody extends StatelessWidget {
                   ),
                   child: Column(
                     children: [
-                      _InfoRow(
-                        icon: Icons.person_outline_rounded,
-                        label: 'Cliente',
-                        value: firstName,
-                      ),
                       if (request.categoriaNome != null)
                         _InfoRow(
                           icon: Icons.category_outlined,
@@ -278,6 +279,58 @@ class _DetailBody extends StatelessWidget {
 }
 
 // ── Info row ───────────────────────────────────────────────────────────────
+class _RequesterCard extends StatelessWidget {
+  final String name;
+  final String? photo;
+
+  const _RequesterCard({required this.name, this.photo});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        children: [
+          AppAvatar(name: name, imageUrl: photo, radius: 22),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'SOLICITANTE',
+                  style: TextStyle(
+                    fontSize: 10,
+                    letterSpacing: 0.3,
+                    color: AppColors.textTertiary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Info row ──────────────────────────────────────────────
 class _InfoRow extends StatelessWidget {
   final IconData icon;
   final String label;

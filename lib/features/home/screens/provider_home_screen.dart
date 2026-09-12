@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/app_avatar.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../chat/screens/chats_list_screen.dart';
 import '../../orders/models/order_model.dart';
@@ -24,23 +25,17 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
     return 'BOA NOITE ✨';
   }
 
-  String get _dateLabel {
-    const wd = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
-    const mo = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
-    final n = DateTime.now();
-    return '${wd[n.weekday - 1]} · ${n.day} ${mo[n.month - 1]}';
-  }
-
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
+    final nome = (user?.nome ?? '').trim();
     final homeAsync = ref.watch(providerHomeProvider);
     final chatsAsync = ref.watch(chatsProvider);
     final totalUnread = chatsAsync.valueOrNull?.fold(0, (sum, c) => sum + c.unreadCount) ?? 0;
     final topPad = MediaQuery.of(context).padding.top;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF2F2F7),
+      backgroundColor: AppColors.background,
       body: RefreshIndicator(
         color: AppColors.primary,
         displacement: 120,
@@ -61,7 +56,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                     bottomRight: Radius.circular(28),
                   ),
                 ),
-                padding: EdgeInsets.fromLTRB(20, topPad + 16, 20, 24),
+                padding: EdgeInsets.fromLTRB(20, topPad + 20, 20, 26),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -69,19 +64,14 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        // Avatar circle
-                        Container(
-                          width: 52,
-                          height: 52,
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: AppColors.primary.withValues(alpha: 0.4), width: 2),
-                          ),
-                          child: Center(
-                            child: Text(
-                              _initials(user?.nome ?? 'P'),
-                              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
+                        Tooltip(
+                          message: 'Meu perfil',
+                          child: GestureDetector(
+                            onTap: () => context.push('/profile'),
+                            child: AppAvatar(
+                              name: nome.isEmpty ? 'Perfil' : nome,
+                              imageUrl: user?.fotoPerfil,
+                              radius: 26,
                             ),
                           ),
                         ),
@@ -92,26 +82,32 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '$_dateLabel · $_greeting',
-                                style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.5), letterSpacing: 0.2),
+                                _greeting,
+                                style: const TextStyle(color: Colors.white54, fontSize: 11, letterSpacing: 0.2),
                               ),
+                              const SizedBox(height: 2),
                               Text(
-                                'Olá, ${(user?.nome ?? 'Prestador').split(' ').first}',
-                                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white, height: 1.1),
+                                nome.isEmpty ? 'Olá!' : 'Olá, ${nome.split(' ').first}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.white, fontSize: 20, height: 1.1, fontWeight: FontWeight.w800),
                               ),
                             ],
                           ),
                         ),
                         // Notification badge
-                        GestureDetector(
-                          onTap: () => context.push('/notifications'),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary,
-                              borderRadius: BorderRadius.circular(12),
+                        Tooltip(
+                          message: 'Notificações',
+                          child: GestureDetector(
+                            onTap: () => context.push('/notifications'),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(Icons.notifications_outlined, size: 20, color: Colors.white),
                             ),
-                            child: Icon(Icons.notifications_outlined, size: 20, color: Colors.white),
                           ),
                         ),
                       ],
@@ -173,8 +169,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                       _QuickAction(
                         icon: Icons.description_outlined,
                         label: 'Solicitações',
-                        badge: (homeAsync.valueOrNull?.availableRequests.length ?? 0) > 0
-                            ? '${homeAsync.valueOrNull!.availableRequests.length}'
+                        badge: (homeAsync.valueOrNull?.openRequests.length ?? 0) > 0
+                            ? '${homeAsync.valueOrNull!.openRequests.length}'
                             : null,
                         onTap: () => context.go('/provider/requests'),
                       ),
@@ -192,10 +188,20 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
               // SOLICITAÇÕES COMPATÍVEIS
               // ══════════════════════════════════════════════════════════
               homeAsync.when(
-                loading: () => const SizedBox(),
-                error: (_, _) => const SizedBox(),
+                loading: () => const Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(child: CircularProgressIndicator(color: AppColors.primary, strokeWidth: 2)),
+                ),
+                error: (_, _) => Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                  child: _HomeNotice(
+                    icon: Icons.refresh_rounded,
+                    label: 'Não foi possível carregar as solicitações. Tentar novamente',
+                    onTap: () => ref.invalidate(providerHomeProvider),
+                  ),
+                ),
                 data: (d) {
-                  final reqs = d.availableRequests;
+                  final reqs = d.openRequests;
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -204,38 +210,42 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                         child: Row(
                           children: [
-                            const Text('🔥 ', style: TextStyle(fontSize: 15)),
-                            const Text('Solicitações compatíveis', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                            const Expanded(
+                              child: Text('Solicitações em aberto', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                            ),
                             const SizedBox(width: 4),
                             Text(
-                              '· ${reqs.isNotEmpty ? reqs.length : 6}',
+                              '${reqs.length}',
                               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary),
                             ),
-                            const Spacer(),
-                            GestureDetector(
-                              onTap: () => context.go('/provider/requests'),
-                              child: const Text('Ver todas →', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                            TextButton(
+                              onPressed: () => context.go('/provider/requests'),
+                              child: const Text('Ver todas'),
                             ),
                           ],
                         ),
                       ),
-                      // Horizontal scroll
-                      SizedBox(
-                        height: 210,
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                          children: reqs.isNotEmpty
-                              ? reqs.take(6).map((r) => Padding(
-                                  padding: const EdgeInsets.only(right: 12),
-                                  child: _RequestCard(request: r),
-                                )).toList()
-                              : _demoRequests().map((r) => Padding(
+                      if (reqs.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                          child: _HomeNotice(
+                            icon: Icons.inbox_outlined,
+                            label: 'Nenhuma solicitação em aberto no momento',
+                            onTap: () => context.go('/provider/requests'),
+                          ),
+                        )
+                      else
+                        SizedBox(
+                          height: 210,
+                          child: ListView(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                            children: reqs.take(6).map((r) => Padding(
                                   padding: const EdgeInsets.only(right: 12),
                                   child: _RequestCard(request: r),
                                 )).toList(),
+                          ),
                         ),
-                      ),
                       const SizedBox(height: 20),
                     ],
                   );
@@ -256,16 +266,24 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                   children: [
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      child: Row(
-                        children: [
-                          const Text('Agenda de hoje', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                          const SizedBox(width: 4),
-                          if (d.todayOrders.isNotEmpty)
-                            Text('· ${d.todayOrders.length}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary)),
-                          const Spacer(),
-                          GestureDetector(
-                            onTap: () => context.push('/provider/schedule'),
-                            child: const Text('Ver semana →', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  const Flexible(
+                                    child: Text('Agenda de hoje', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                                  ),
+                                  if (d.todayOrders.isNotEmpty) ...[
+                                    const SizedBox(width: 4),
+                                    Text('· ${d.todayOrders.length}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.primary)),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            TextButton(
+                            onPressed: () => context.push('/provider/schedule'),
+                            child: const Text('Ver semana'),
                           ),
                         ],
                       ),
@@ -284,7 +302,9 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                             children: [
                               Icon(Icons.calendar_today_outlined, color: AppColors.textTertiary, size: 20),
                               SizedBox(width: 12),
-                              Text('Nenhum serviço agendado para hoje', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                              Expanded(
+                                child: Text('Nenhum serviço agendado para hoje', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+                              ),
                             ],
                           ),
                         ),
@@ -315,20 +335,29 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
     );
   }
 
-  String _initials(String nome) {
-    final parts = nome.trim().split(' ');
-    if (parts.length >= 2) return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
-    return nome.substring(0, nome.length.clamp(0, 2)).toUpperCase();
-  }
-
-  List<RequestModel> _demoRequests() => [
-    const RequestModel(id: 'd1', titulo: 'Instalação de chuveiro elétrico', descricao: '', categoriaId: '', enderecoId: '', urgencia: 'ALTA', status: 'ABERTA', clienteId: '', clienteNome: 'Ana Souza', enderecoBairro: 'Pinheiros'),
-    const RequestModel(id: 'd2', titulo: 'Troca de tomadas', descricao: '', categoriaId: '', enderecoId: '', urgencia: 'MEDIA', status: 'ABERTA', clienteId: '', clienteNome: 'Pedro Alves', enderecoBairro: 'Vila Madalena'),
-    const RequestModel(id: 'd3', titulo: 'Reparo em quadro elétrico', descricao: '', categoriaId: '', enderecoId: '', urgencia: 'ALTA', status: 'ABERTA', clienteId: '', clienteNome: 'Maria Lima', enderecoBairro: 'Perdizes'),
-  ];
 }
 
 // ── Stat box ──────────────────────────────────────────────────────────────────
+class _HomeNotice extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  const _HomeNotice({required this.label, required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: EdgeInsets.zero,
+    child: ListTile(
+      leading: Icon(icon),
+      title: Text(label, style: const TextStyle(fontSize: 13)),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: onTap,
+    ),
+  );
+}
+
+// ── Indicadores ───────────────────────────────────────────────────────────
 class _StatBox extends StatelessWidget {
   final String label;
   final String value;
@@ -428,23 +457,15 @@ class _RequestCard extends StatelessWidget {
 
   const _RequestCard({required this.request});
 
-  static const _colors = [Color(0xFF4CAF50), Color(0xFF2196F3), Color(0xFFFF9800), Color(0xFF9C27B0), Color(0xFFE91E63)];
-
   @override
   Widget build(BuildContext context) {
     final isUrgente = request.urgencia == 'ALTA';
     final clienteName = request.clienteNome ?? 'Cliente';
-    final firstName = clienteName.split(' ').first;
-    final lastName = clienteName.split(' ').length > 1 ? clienteName.split(' ').last : '';
-    final displayName = '$firstName${lastName.isNotEmpty ? ' ${lastName[0]}.' : ''}';
-    final initials = '${firstName[0]}${lastName.isNotEmpty ? lastName[0] : ''}'.toUpperCase();
-    final colorIdx = clienteName.codeUnits.first % _colors.length;
-    final avatarColor = _colors[colorIdx];
     final bairro = request.enderecoBairro;
     final categoria = request.categoriaNome;
 
     return GestureDetector(
-      onTap: () => context.push('/provider/requests/${request.id}'),
+      onTap: () => context.push('/provider/requests/${Uri.encodeComponent(request.id)}'),
       child: Container(
         width: 220,
         padding: const EdgeInsets.all(14),
@@ -472,14 +493,20 @@ class _RequestCard extends StatelessWidget {
             // Avatar + name
             Row(
               children: [
-                CircleAvatar(
+                AppAvatar(
+                  name: clienteName,
+                  imageUrl: request.clienteFoto,
                   radius: 16,
-                  backgroundColor: avatarColor,
-                  child: Text(initials, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white)),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text(displayName, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('SOLICITANTE', style: TextStyle(fontSize: 8, letterSpacing: 0.2, color: AppColors.textTertiary, fontWeight: FontWeight.w700)),
+                      Text(clienteName, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ],
+                  ),
                 ),
                 if (categoria != null)
                   Container(
@@ -539,9 +566,10 @@ class _AgendaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isEmAndamento = order.status == 'EM_ANDAMENTO';
+    final clienteName = order.clienteNome ?? 'Cliente';
 
     return GestureDetector(
-      onTap: () => context.push('/provider/orders/${order.id}'),
+      onTap: () => context.push('/provider/orders/${Uri.encodeComponent(order.id)}'),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
@@ -568,6 +596,8 @@ class _AgendaCard extends StatelessWidget {
             ),
             // Divider
             Container(width: 1, height: 44, margin: const EdgeInsets.symmetric(horizontal: 12), color: const Color(0xFFE8E8E6)),
+            AppAvatar(name: clienteName, imageUrl: order.clienteFoto, radius: 18),
+            const SizedBox(width: 10),
             // Info
             Expanded(
               child: Column(
@@ -589,12 +619,11 @@ class _AgendaCard extends StatelessWidget {
                     style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF1A1A1A)),
                     maxLines: 1, overflow: TextOverflow.ellipsis,
                   ),
-                  if (order.clienteNome != null)
-                    Text(
-                      '${order.clienteNome}${order.enderecoRua != null ? ' · ${order.enderecoRua}' : ''}',
-                      style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                      maxLines: 1, overflow: TextOverflow.ellipsis,
-                    ),
+                  Text(
+                    '$clienteName${order.enderecoRua != null ? ' · ${order.enderecoRua}' : ''}',
+                    style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                  ),
                 ],
               ),
             ),
