@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/kyc_guard.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../models/request_model.dart';
@@ -442,7 +443,9 @@ class _ProposalSheetState extends ConsumerState<_ProposalSheet> {
         }
       }
     } catch (e) {
-      if (mounted) {
+      if (e.toString().contains('KYC_REQUIRED')) {
+        if (mounted) await showKycRequiredDialog(context);
+      } else if (mounted) {
         final msg = _parseError(e.toString());
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(msg), backgroundColor: AppColors.error),
