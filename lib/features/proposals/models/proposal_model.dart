@@ -16,6 +16,7 @@ class ProposalModel {
   final String? solicitacaoStatus;
   final String? solicitacaoUrgencia;
   final String? clienteNome;
+  final String? clienteFoto;
 
   const ProposalModel({
     required this.id,
@@ -35,11 +36,13 @@ class ProposalModel {
     this.solicitacaoStatus,
     this.solicitacaoUrgencia,
     this.clienteNome,
+    this.clienteFoto,
   });
 
   factory ProposalModel.fromJson(Map<String, dynamic> json) {
     final prestador = _asStringMap(json['prestador']);
     final solicitacao = _asStringMap(json['solicitacao']);
+    final cliente = _asStringMap(solicitacao?['cliente']);
     return ProposalModel(
       id: _asString(json['id']),
       solicitacaoId: _asString(json['solicitacao_id']),
@@ -57,7 +60,12 @@ class ProposalModel {
       solicitacaoTitulo: _asNullableString(solicitacao?['titulo']),
       solicitacaoStatus: _asNullableString(solicitacao?['status']),
       solicitacaoUrgencia: _asNullableString(solicitacao?['urgencia']),
-      clienteNome: _asNullableString(solicitacao?['cliente_nome']),
+      clienteNome: _asNullableString(
+        cliente?['nome'] ?? solicitacao?['cliente_nome'],
+      ),
+      clienteFoto: _asNullableString(
+        cliente?['foto_perfil'] ?? solicitacao?['cliente_foto'],
+      ),
     );
   }
 

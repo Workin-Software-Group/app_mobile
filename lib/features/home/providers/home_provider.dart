@@ -30,6 +30,10 @@ class ProviderHomeData {
     required this.isAtivo,
     required this.kycStatus,
   });
+
+  List<RequestModel> get openRequests => availableRequests
+      .where((request) => request.normalizedStatus == 'ABERTA')
+      .toList(growable: false);
 }
 
 // Each section loads independently and is discarded when the Home leaves scope.
@@ -91,7 +95,10 @@ final providerHomeProvider = FutureProvider<ProviderHomeData>((ref) async {
       '/orders',
       queryParameters: {'role': 'provider', 'status': 'AGENDADO', 'limit': 20},
     ),
-    dio.get('/requests/available', queryParameters: {'limit': 6}),
+    dio.get(
+      '/requests/available',
+      queryParameters: {'status': 'ABERTA', 'limit': 6},
+    ),
     dio.get('/providers/me'),
     dio.get('/kyc/status'),
   ]);
