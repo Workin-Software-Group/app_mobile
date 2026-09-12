@@ -260,6 +260,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const ProfessionalProfileScreen(),
       ),
       GoRoute(
+        path: '/provider/professional-profile/prices',
+        builder: (_, _) => const ProfessionalPricesScreen(),
+      ),
+      GoRoute(
+        path: '/provider/professional-profile/portfolio',
+        builder: (_, _) => const ProfessionalPortfolioScreen(),
+      ),
+      GoRoute(
+        path: '/provider/professional-profile/reviews',
+        builder: (_, _) => const ProfessionalReviewsScreen(),
+      ),
+      GoRoute(
         path: '/provider/professional-profile/onboarding',
         builder: (_, _) => const ProfessionalProfileScreen(isOnboarding: true),
       ),

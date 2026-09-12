@@ -513,8 +513,18 @@ class _ServiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final price = service['preco_base'] ?? service['preco'] ?? 0;
-    final priceNum = price is num ? price : num.tryParse(price.toString()) ?? 0;
+    final minRaw =
+        service['preco_min'] ?? service['preco_base'] ?? service['preco'] ?? 0;
+    final maxRaw = service['preco_max'];
+    final minPrice = minRaw is num
+        ? minRaw.toDouble()
+        : double.tryParse(minRaw.toString()) ?? 0;
+    final maxPrice = maxRaw is num
+        ? maxRaw.toDouble()
+        : double.tryParse(maxRaw?.toString() ?? '') ?? 0;
+    final priceLabel = maxPrice > minPrice && minPrice > 0
+        ? '${AppFormatters.currency(minPrice)} – ${AppFormatters.currency(maxPrice)}'
+        : AppFormatters.currency(minPrice);
 
     return Material(
       color: Colors.white,
@@ -569,7 +579,7 @@ class _ServiceCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      AppFormatters.currency(priceNum.toDouble()),
+                      priceLabel,
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
@@ -639,21 +649,95 @@ class _PortfolioItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final url = item['url']?.toString();
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
+    final url = (item['url'] ?? item['imagem_url'] ?? item['imagem'])
+        ?.toString();
+    final canOpen = url != null && url.isNotEmpty;
+    return Semantics(
+      button: canOpen,
+      label: canOpen ? 'Ampliar foto do portfólio' : 'Foto indisponível',
+      child: Material(
         color: AppColors.surfaceVariant,
-        child: url == null || url.isEmpty
-            ? const Icon(Icons.image_outlined, color: AppColors.textSecondary)
-            : Image.network(
-                url,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => const Icon(
-                  Icons.broken_image_outlined,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: canOpen
+              ? () => showDialog<void>(
+                  context: context,
+                  barrierColor: Colors.black,
+                  builder: (_) => _PortfolioPhotoViewer(url: url),
+                )
+              : null,
+          child: canOpen
+              ? Image.network(
+                  url,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) => const Icon(
+                    Icons.broken_image_outlined,
+                    color: AppColors.textSecondary,
+                  ),
+                )
+              : const Icon(
+                  Icons.image_outlined,
                   color: AppColors.textSecondary,
                 ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PortfolioPhotoViewer extends StatelessWidget {
+  final String url;
+
+  const _PortfolioPhotoViewer({required this.url});
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      insetPadding: EdgeInsets.zero,
+      backgroundColor: Colors.black,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          InteractiveViewer(
+            minScale: 1,
+            maxScale: 4,
+            child: Center(
+              child: Image.network(
+                url,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) => const Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.broken_image_outlined,
+                      color: Colors.white70,
+                      size: 42,
+                    ),
+                    SizedBox(height: 10),
+                    Text(
+                      'Não foi possível abrir esta foto.',
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                  ],
+                ),
               ),
+            ),
+          ),
+          Positioned(
+            top: MediaQuery.paddingOf(context).top + 8,
+            right: 12,
+            child: IconButton.filled(
+              tooltip: 'Fechar foto',
+              onPressed: () => Navigator.of(context).pop(),
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.black.withValues(alpha: .62),
+                foregroundColor: Colors.white,
+              ),
+              icon: const Icon(Icons.close_rounded),
+            ),
+          ),
+        ],
       ),
     );
   }
