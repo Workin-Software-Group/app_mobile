@@ -36,6 +36,8 @@ void main() {
                           'titulo': 'Visita técnica',
                           'descricao': 'Atendimento residencial',
                           'preco_base': 180,
+                          'preco_min': 180,
+                          'preco_max': 260,
                         },
                       ]
                     : options.path.contains('/reviews')
@@ -54,6 +56,13 @@ void main() {
                         ],
                         'summary': {'total': 2, 'media': 4.5},
                       }
+                    : options.path.contains('/portfolio')
+                    ? [
+                        {
+                          'id': 'foto-1',
+                          'url': 'https://example.invalid/portfolio.jpg',
+                        },
+                      ]
                     : [],
               },
             ),
@@ -100,6 +109,18 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Portfolio'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Ampliar foto do portfólio'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    expect(find.byTooltip('Fechar foto'), findsOneWidget);
+    await tester.tap(find.byTooltip('Fechar foto'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Servicos'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Avaliacoes'));
     await tester.pumpAndSettle();
     expect(find.text('4.5'), findsOneWidget);
@@ -114,7 +135,10 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('Servicos'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(AppFormatters.currency(180)));
+    final priceRange =
+        '${AppFormatters.currency(180)} – ${AppFormatters.currency(260)}';
+    expect(find.text(priceRange), findsOneWidget);
+    await tester.tap(find.text(priceRange));
     await tester.pumpAndSettle();
     expect(find.text('Nova solicitação'), findsOneWidget);
     expect(tester.takeException(), isNull);
