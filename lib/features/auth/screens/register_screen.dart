@@ -82,13 +82,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   String? _validarTelefone(String? valor) {
-    final digitos = (valor ?? '').replaceAll(RegExp(r'\D'), '');
-    if (digitos.isEmpty) return 'Informe seu celular';
-    if (digitos.length != 11) return 'Informe DDD e celular com 11 dígitos';
-    if (digitos[2] != '9') return 'Informe um número de celular válido';
-    if (RegExp(r'^(\d)\1+$').hasMatch(digitos)) {
-      return 'Informe um número de celular válido';
-    }
+    final digitos = _mascaraTelefone.getUnmaskedText();
+    if (digitos.isEmpty) return 'Informe seu telefone';
+    if (digitos.length < 10) return 'Informe um telefone válido com DDD';
     return null;
   }
 
@@ -120,8 +116,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       return;
     }
 
-    final telefone = _mascaraTelefone.getUnmaskedText();
-    final telefoneParaEnvio = telefone.isEmpty ? null : telefone;
     bool cadastroRealizado;
 
     if (widget.cadastroGoogle) {
@@ -142,7 +136,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           .registerWithGoogle(
             googleIdToken: googleIdToken,
             tipoUsuario: _tipoUsuario,
-            telefone: telefoneParaEnvio,
+            telefone: _mascaraTelefone.getUnmaskedText(),
           );
     } else {
       cadastroRealizado = await ref
@@ -152,7 +146,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             email: _controladorEmail.text.trim().toLowerCase(),
             senha: _controladorSenha.text,
             tipoUsuario: _tipoUsuario,
-            telefone: telefoneParaEnvio,
+            telefone: _mascaraTelefone.getUnmaskedText(),
           );
     }
 
@@ -163,9 +157,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       if (user.isAmbos) {
         context.go('/role-selection');
       } else if (user.isPrestador) {
-        context.go('/provider/professional-profile/onboarding');
+        context.go('/provider/documents/onboarding');
       } else {
-        context.go('/client');
+        context.go('/onboarding/client-basic-profile');
       }
     } else {
       final erro = ref.read(authProvider).error;
@@ -259,15 +253,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               const SizedBox(height: 16),
               AppTextField(
                 label: 'TELEFONE',
-                hint: '(11) 99999-9999',
+                hint: '(11) 91234-5678',
                 controller: _controladorTelefone,
                 keyboardType: TextInputType.phone,
                 textInputAction: TextInputAction.next,
                 inputFormatters: [_mascaraTelefone],
                 validator: _validarTelefone,
               ),
+              const SizedBox(height: 16),
               if (!widget.cadastroGoogle) ...[
-                const SizedBox(height: 16),
                 AppTextField(
                   label: 'SENHA',
                   hint: 'Mínimo 8 caracteres',

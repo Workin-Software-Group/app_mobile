@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/providers/kyc_status_provider.dart';
+import '../../../core/utils/kyc_guard.dart';
 import '../../discovery/services/search_ia_service.dart';
 import 'requests_list_screen.dart';
 import '../services/request_response_parser.dart';
@@ -87,7 +89,11 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
         context.go('/client/requests');
       }
     } on DioException catch (e) {
-      if (mounted) _showSnack(_submitErrorMessage(e), isError: true);
+      if (isKycRequiredError(ApiException.fromDio(e))) {
+        if (mounted) await showKycRequiredDialog(context);
+      } else if (mounted) {
+        _showSnack(_submitErrorMessage(e), isError: true);
+      }
     } catch (_) {
       if (mounted) {
         _showSnack(
@@ -339,6 +345,8 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     final addressesAsync = ref.watch(addressesProvider);
     final categories =
         categoriesAsync.asData?.value ?? const <Map<String, dynamic>>[];
+    final kycAprovado =
+        ref.watch(kycStatusProvider).valueOrNull == KycStatus.aprovado;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -379,7 +387,51 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                 letterSpacing: -0.5,
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
+            if (!kycAprovado) ...[
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.warningLight,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.warning.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.verified_user_outlined,
+                      color: AppColors.warning,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text(
+                        'Verifique sua identidade (KYC) para poder publicar solicitações.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () => context.push('/onboarding/kyc'),
+                      child: const Text(
+                        'Verificar',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.warning,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
 
             // ── TÍTULO ────────────────────────────────────
             const _FieldLabel('TÍTULO'),
@@ -561,8 +613,16 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                   children: [
                     ...addrs.map((a) {
                       final sel = _enderecoId == a['id'];
-                      final label = a['rua'] != null
-                          ? '${a['rua']}, ${a['numero']}'
+                      // A API pode retornar o logradouro como `rua` ou
+                      // `logradouro`; o apelido é o nome informado no cadastro.
+                      final apelido = (a['apelido'] ?? a['label'])
+                          ?.toString()
+                          .trim();
+                      final logradouro = a['logradouro'] ?? a['rua'];
+                      final label = apelido != null && apelido.isNotEmpty
+                          ? apelido
+                          : logradouro != null
+                          ? '$logradouro, ${a['numero'] ?? ''}'
                           : 'Endereço';
                       final sub = a['bairro'] != null
                           ? '${a['bairro']} · ${a['cidade']}'
@@ -1166,11 +1226,13 @@ class _AddAddressCard extends StatelessWidget {
               color: AppColors.primary,
             ),
             const SizedBox(width: 12),
-            const Text(
-              'Adicionar endereço',
-              style: TextStyle(
-                fontWeight: FontWeight.w500,
-                color: AppColors.primary,
+            const Expanded(
+              child: Text(
+                'Adicionar endereço',
+                style: TextStyle(
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.primary,
+                ),
               ),
             ),
           ],

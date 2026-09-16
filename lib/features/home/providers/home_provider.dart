@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart';
+import '../../auth/providers/auth_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../orders/models/order_model.dart';
 import '../../proposals/models/proposal_model.dart';
@@ -5,18 +7,6 @@ import '../../discovery/models/provider_model.dart';
 import '../../requests/models/request_model.dart';
 import '../../../core/network/api_client.dart';
 import '../services/home_response_parser.dart';
-
-class ClientHomeData {
-  final List<OrderModel> activeOrders;
-  final List<ProposalModel> pendingProposals;
-  final List<ProviderModel> featuredProviders;
-
-  const ClientHomeData({
-    required this.activeOrders,
-    required this.pendingProposals,
-    required this.featuredProviders,
-  });
-}
 
 class ProviderHomeData {
   final List<OrderModel> todayOrders;
@@ -40,69 +30,63 @@ class ProviderHomeData {
     required this.isAtivo,
     required this.kycStatus,
   });
+
+  List<RequestModel> get openRequests => availableRequests
+      .where((request) => request.normalizedStatus == 'ABERTA')
+      .toList(growable: false);
 }
 
-final clientHomeProvider = FutureProvider<ClientHomeData>((ref) async {
-  final dio = ApiClient.dio;
-  final futures = await Future.wait([
-    dio.get(
-      '/orders',
-      queryParameters: {'status': 'AGENDADO,EM_ANDAMENTO', 'limit': 5},
-    ),
-    dio.get('/proposals', queryParameters: {'status': 'ENVIADA', 'limit': 10}),
-    _loadAllProviders(),
-  ]);
-
-  final ordersResponse = futures[0] as dynamic;
-  final proposalsResponse = futures[1] as dynamic;
-  final providers = futures[2] as List<ProviderModel>;
-
-  return ClientHomeData(
-    activeOrders: homeListFromPayload(
-      ordersResponse.data,
-      'orders',
-    ).map(OrderModel.fromJson).toList(growable: false),
-    pendingProposals: homeListFromPayload(
-      proposalsResponse.data,
-      'proposals',
-    ).map(ProposalModel.fromJson).toList(growable: false),
-    featuredProviders: providers,
+// Each section loads independently and is discarded when the Home leaves scope.
+final homeProvidersProvider = FutureProvider.autoDispose<List<ProviderModel>>((
+  ref,
+) async {
+  ref.watch(authProvider.select((state) => state.user?.id));
+  final cancelToken = CancelToken();
+  ref.onDispose(cancelToken.cancel);
+  final response = await ApiClient.dio.get(
+    '/providers',
+    queryParameters: {'order_by': 'avaliacao', 'limit': 10},
+    cancelToken: cancelToken,
   );
+  return homeListFromPayload(
+    response.data,
+    'providers',
+  ).map(ProviderModel.fromJson).toList(growable: false);
 });
 
-Future<List<ProviderModel>> _loadAllProviders() async {
-  final providers = <ProviderModel>[];
-  final processedCursors = <String>{};
-  String? cursor;
+final homeOrdersProvider = FutureProvider.autoDispose<List<OrderModel>>((
+  ref,
+) async {
+  ref.watch(authProvider.select((state) => state.user?.id));
+  final cancelToken = CancelToken();
+  ref.onDispose(cancelToken.cancel);
+  final response = await ApiClient.dio.get(
+    '/orders',
+    queryParameters: {'status': 'AGENDADO,EM_ANDAMENTO', 'limit': 5},
+    cancelToken: cancelToken,
+  );
+  return homeListFromPayload(
+    response.data,
+    'orders',
+  ).map(OrderModel.fromJson).toList(growable: false);
+});
 
-  do {
-    final queryParameters = <String, dynamic>{
-      'order_by': 'criado_em',
-      'limit': 100,
-    };
-    if (cursor != null) {
-      queryParameters['cursor'] = cursor;
-    }
-
-    final res = await ApiClient.dio.get(
-      '/providers',
-      queryParameters: queryParameters,
-    );
-    providers.addAll(
-      homeListFromPayload(res.data, 'providers').map(ProviderModel.fromJson),
-    );
-
-    final meta = res.data is Map ? res.data['meta'] : null;
-    final nextCursor = meta is Map
-        ? homeStringFromValue(meta['next_cursor'])
-        : '';
-    cursor = nextCursor.isEmpty || !processedCursors.add(nextCursor)
-        ? null
-        : nextCursor;
-  } while (cursor != null && cursor.isNotEmpty);
-
-  return providers;
-}
+final homeProposalsProvider = FutureProvider.autoDispose<List<ProposalModel>>((
+  ref,
+) async {
+  ref.watch(authProvider.select((state) => state.user?.id));
+  final cancelToken = CancelToken();
+  ref.onDispose(cancelToken.cancel);
+  final response = await ApiClient.dio.get(
+    '/proposals',
+    queryParameters: {'status': 'ENVIADA', 'limit': 10},
+    cancelToken: cancelToken,
+  );
+  return homeListFromPayload(
+    response.data,
+    'proposals',
+  ).map(ProposalModel.fromJson).toList(growable: false);
+});
 
 final providerHomeProvider = FutureProvider<ProviderHomeData>((ref) async {
   final dio = ApiClient.dio;
@@ -111,7 +95,10 @@ final providerHomeProvider = FutureProvider<ProviderHomeData>((ref) async {
       '/orders',
       queryParameters: {'role': 'provider', 'status': 'AGENDADO', 'limit': 20},
     ),
-    dio.get('/requests/available', queryParameters: {'limit': 6}),
+    dio.get(
+      '/requests/available',
+      queryParameters: {'status': 'ABERTA', 'limit': 6},
+    ),
     dio.get('/providers/me'),
     dio.get('/kyc/status'),
   ]);

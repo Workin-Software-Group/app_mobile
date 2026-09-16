@@ -3,24 +3,30 @@ class UserModel {
   final String nome;
   final String email;
   final String? telefone;
+  final String? cpf;
+  final bool onboardingClienteConcluido;
   final String tipoUsuario;
   final bool isVerificado;
   final bool isAtivo;
   final String? fotoPerfil;
   final DateTime? ultimoLogin;
   final DateTime? criadoEm;
+  final DateTime? senhaAlteradaEm;
 
   const UserModel({
     required this.id,
     required this.nome,
     required this.email,
     this.telefone,
+    this.cpf,
+    this.onboardingClienteConcluido = false,
     required this.tipoUsuario,
     this.isVerificado = false,
     this.isAtivo = true,
     this.fotoPerfil,
     this.ultimoLogin,
     this.criadoEm,
+    this.senhaAlteradaEm,
   });
 
   factory UserModel.fromJson(Map<String, dynamic> json) => UserModel(
@@ -28,12 +34,15 @@ class UserModel {
     nome: json['nome']?.toString() ?? '',
     email: json['email']?.toString() ?? '',
     telefone: json['telefone']?.toString(),
+    cpf: json['cpf']?.toString(),
+    onboardingClienteConcluido: json['onboarding_cliente_concluido'] == true,
     tipoUsuario: json['tipo_usuario']?.toString() ?? 'CLIENTE',
     isVerificado: json['is_verificado'] == true,
     isAtivo: json['is_ativo'] != false,
     fotoPerfil: json['foto_perfil']?.toString(),
     ultimoLogin: _lerData(json['ultimo_login']),
     criadoEm: _lerData(json['criado_em']),
+    senhaAlteradaEm: _lerData(json['senha_alterada_em']),
   );
 
   static DateTime? _lerData(Object? valor) {
@@ -45,6 +54,8 @@ class UserModel {
     'nome': nome,
     'email': email,
     'telefone': telefone,
+    'cpf': cpf,
+    'onboarding_cliente_concluido': onboardingClienteConcluido,
     'tipo_usuario': tipoUsuario,
     'is_verificado': isVerificado,
     'is_ativo': isAtivo,
@@ -76,6 +87,8 @@ class UserModel {
   UserModel copyWith({
     String? nome,
     String? telefone,
+    String? cpf,
+    bool? onboardingClienteConcluido,
     String? fotoPerfil,
     bool? isVerificado,
     bool? isAtivo,
@@ -84,11 +97,15 @@ class UserModel {
     nome: nome ?? this.nome,
     email: email,
     telefone: telefone ?? this.telefone,
+    cpf: cpf ?? this.cpf,
+    onboardingClienteConcluido:
+        onboardingClienteConcluido ?? this.onboardingClienteConcluido,
     tipoUsuario: tipoUsuario,
     isVerificado: isVerificado ?? this.isVerificado,
     isAtivo: isAtivo ?? this.isAtivo,
     fotoPerfil: fotoPerfil ?? this.fotoPerfil,
     ultimoLogin: ultimoLogin,
     criadoEm: criadoEm,
+    senhaAlteradaEm: senhaAlteradaEm,
   );
 }

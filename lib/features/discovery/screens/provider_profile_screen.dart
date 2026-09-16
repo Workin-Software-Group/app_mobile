@@ -49,7 +49,7 @@ final _providerPortfolioProvider =
           .toList(growable: false);
     });
 
-final _providerReviewsProvider =
+final providerReviewsProvider =
     FutureProvider.family<Map<String, dynamic>, String>((ref, id) async {
       final res = await ApiClient.dio.get('/reviews/provider/$id');
       final data = _unwrapData(res.data);
@@ -513,8 +513,18 @@ class _ServiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final price = service['preco_base'] ?? service['preco'] ?? 0;
-    final priceNum = price is num ? price : num.tryParse(price.toString()) ?? 0;
+    final minRaw =
+        service['preco_min'] ?? service['preco_base'] ?? service['preco'] ?? 0;
+    final maxRaw = service['preco_max'];
+    final minPrice = minRaw is num
+        ? minRaw.toDouble()
+        : double.tryParse(minRaw.toString()) ?? 0;
+    final maxPrice = maxRaw is num
+        ? maxRaw.toDouble()
+        : double.tryParse(maxRaw?.toString() ?? '') ?? 0;
+    final priceLabel = maxPrice > minPrice && minPrice > 0
+        ? '${AppFormatters.currency(minPrice)} – ${AppFormatters.currency(maxPrice)}'
+        : AppFormatters.currency(minPrice);
 
     return Material(
       color: Colors.white,
@@ -569,7 +579,7 @@ class _ServiceCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      AppFormatters.currency(priceNum.toDouble()),
+                      priceLabel,
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
@@ -639,21 +649,95 @@ class _PortfolioItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final url = item['url']?.toString();
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
+    final url = (item['url'] ?? item['imagem_url'] ?? item['imagem'])
+        ?.toString();
+    final canOpen = url != null && url.isNotEmpty;
+    return Semantics(
+      button: canOpen,
+      label: canOpen ? 'Ampliar foto do portfólio' : 'Foto indisponível',
+      child: Material(
         color: AppColors.surfaceVariant,
-        child: url == null || url.isEmpty
-            ? const Icon(Icons.image_outlined, color: AppColors.textSecondary)
-            : Image.network(
-                url,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => const Icon(
-                  Icons.broken_image_outlined,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: canOpen
+              ? () => showDialog<void>(
+                  context: context,
+                  barrierColor: Colors.black,
+                  builder: (_) => _PortfolioPhotoViewer(url: url),
+                )
+              : null,
+          child: canOpen
+              ? Image.network(
+                  url,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) => const Icon(
+                    Icons.broken_image_outlined,
+                    color: AppColors.textSecondary,
+                  ),
+                )
+              : const Icon(
+                  Icons.image_outlined,
                   color: AppColors.textSecondary,
                 ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PortfolioPhotoViewer extends StatelessWidget {
+  final String url;
+
+  const _PortfolioPhotoViewer({required this.url});
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      insetPadding: EdgeInsets.zero,
+      backgroundColor: Colors.black,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          InteractiveViewer(
+            minScale: 1,
+            maxScale: 4,
+            child: Center(
+              child: Image.network(
+                url,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) => const Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.broken_image_outlined,
+                      color: Colors.white70,
+                      size: 42,
+                    ),
+                    SizedBox(height: 10),
+                    Text(
+                      'Não foi possível abrir esta foto.',
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                  ],
+                ),
               ),
+            ),
+          ),
+          Positioned(
+            top: MediaQuery.paddingOf(context).top + 8,
+            right: 12,
+            child: IconButton.filled(
+              tooltip: 'Fechar foto',
+              onPressed: () => Navigator.of(context).pop(),
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.black.withValues(alpha: .62),
+                foregroundColor: Colors.white,
+              ),
+              icon: const Icon(Icons.close_rounded),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -667,7 +751,7 @@ class _ReviewsTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(_providerReviewsProvider(providerId));
+    final async = ref.watch(providerReviewsProvider(providerId));
     return async.when(
       loading: () => const Center(
         child: CircularProgressIndicator(
@@ -693,7 +777,14 @@ class _ReviewsTab extends ConsumerWidget {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
           children: [
-            _ReviewSummary(summary: summary, rating: rating),
+            _ReviewSummary(
+              summary: summary,
+              rating:
+                  num.tryParse(
+                    summary['media']?.toString() ?? '',
+                  )?.toDouble() ??
+                  rating,
+            ),
             const SizedBox(height: 12),
             ...reviews.map(
               (review) => _ReviewItem(review: review as Map<String, dynamic>),
@@ -753,7 +844,8 @@ class _ReviewItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final evaluator = review['avaliador'] as Map<String, dynamic>?;
-    final rating = review['nota'] is int ? review['nota'] as int : 5;
+    final rating =
+        num.tryParse(review['nota']?.toString() ?? '')?.toDouble() ?? 0;
     final createdAt = review['criado_em'] != null
         ? DateTime.tryParse(review['criado_em'].toString())
         : null;

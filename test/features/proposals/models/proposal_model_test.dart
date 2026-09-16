@@ -17,7 +17,13 @@ void main() {
         'mensagem': 123,
         'rodada_negociacao': '2',
         'criado_em': '2026-07-29T10:00:00Z',
-        'solicitacao': <Object?, Object?>{'titulo': 'Reparo'},
+        'solicitacao': <Object?, Object?>{
+          'titulo': 'Reparo',
+          'cliente': <Object?, Object?>{
+            'nome': ' Carla ',
+            'foto_perfil': 'https://example.com/carla.jpg',
+          },
+        },
       });
 
       expect(proposal.id, '10');
@@ -30,6 +36,8 @@ void main() {
       expect(proposal.mensagem, '123');
       expect(proposal.rodadaNegociacao, 2);
       expect(proposal.criadoEm, DateTime.utc(2026, 7, 29, 10));
+      expect(proposal.clienteNome, 'Carla');
+      expect(proposal.clienteFoto, 'https://example.com/carla.jpg');
     });
 
     test('usa valores seguros para payload invalido', () {

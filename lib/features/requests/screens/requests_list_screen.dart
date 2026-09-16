@@ -76,23 +76,10 @@ class RequestsListScreen extends ConsumerStatefulWidget {
   ConsumerState<RequestsListScreen> createState() => _RequestsListScreenState();
 }
 
-class _RequestsListScreenState extends ConsumerState<RequestsListScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tab;
-
+class _RequestsListScreenState extends ConsumerState<RequestsListScreen> {
   static const _tabs = ['Abertas', 'Fechadas', 'Canceladas'];
-
-  @override
-  void initState() {
-    super.initState();
-    _tab = TabController(length: _tabs.length, vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _tab.dispose();
-    super.dispose();
-  }
+  int _selectedTab = 0;
+  String _urgencyFilter = '';
 
   List<RequestModel> _filterByTab(List<RequestModel> requests, String tab) {
     return requests.where((request) {
@@ -118,14 +105,6 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen>
     if (mounted) ref.invalidate(clientRequestsProvider);
   }
 
-  void _goBack() {
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go('/client');
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final requestsAsync = ref.watch(clientRequestsProvider);
@@ -134,65 +113,124 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen>
       backgroundColor: AppColors.surface,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
-        leading: BackButton(onPressed: _goBack),
+        automaticallyImplyLeading: false,
         title: const Text(
-          'Minhas solicitacoes',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          'Solicitações',
+          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
-        actions: [const SizedBox(width: 8)],
-        bottom: TabBar(
-          controller: _tab,
-          labelColor: AppColors.textPrimary,
-          unselectedLabelColor: AppColors.textTertiary,
-          indicatorColor: AppColors.primary,
-          tabs: _tabs
-              .map(
-                (tab) => Tab(
-                  text: requestsAsync.maybeWhen(
-                    data: (requests) =>
-                        '$tab (${_filterByTab(requests, tab).length})',
-                    orElse: () => tab,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
+      ),
+      body: Column(
+        children: [
+          Container(
+            color: AppColors.surface,
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: Row(
+              children: List.generate(_tabs.length, (index) {
+                final count = requestsAsync.valueOrNull == null
+                    ? null
+                    : _filterByTab(
+                        requestsAsync.valueOrNull!,
+                        _tabs[index],
+                      ).length;
+                return Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      right: index == _tabs.length - 1 ? 0 : 8,
+                    ),
+                    child: _SectionTab(
+                      label: _tabs[index],
+                      badge: count == null ? null : '$count',
+                      selected: _selectedTab == index,
+                      onTap: () => setState(() => _selectedTab = index),
+                    ),
                   ),
-                ),
-              )
-              .toList(),
-        ),
-      ),
-      // ─── CORREÇÃO: TabBarView sincronizado com o TabController ───────────
-      body: requestsAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
-        error: (e, _) => Center(
-          child: ErrorState(
-            subtitle: 'Nao conseguimos carregar suas solicitacoes agora.',
-            errorCode: _errorCode(e),
-            onRetry: () => ref.invalidate(clientRequestsProvider),
-            onSupport: () {},
+                );
+              }),
+            ),
           ),
-        ),
-        data: (requests) {
-          return TabBarView(
-            controller: _tab,
-            children: _tabs.map((tab) {
-              final filtered = _filterByTab(requests, tab);
-              return _RequestsTabContent(
-                tab: tab,
-                requests: filtered,
-                onRefresh: () => ref.refresh(clientRequestsProvider.future),
-                onCreate: _openCreateRequest,
-              );
-            }).toList(),
-          );
-        },
+          Container(
+            color: AppColors.surface,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Row(
+                children: [
+                  _UrgencyFilter(
+                    label: 'Todas',
+                    selected: _urgencyFilter.isEmpty,
+                    onTap: () => setState(() => _urgencyFilter = ''),
+                  ),
+                  const SizedBox(width: 8),
+                  _UrgencyFilter(
+                    label: 'Urgente',
+                    color: AppColors.error,
+                    selected: _urgencyFilter == 'ALTA',
+                    onTap: () => setState(() => _urgencyFilter = 'ALTA'),
+                  ),
+                  const SizedBox(width: 8),
+                  _UrgencyFilter(
+                    label: 'Média',
+                    color: AppColors.warning,
+                    selected: _urgencyFilter == 'MEDIA',
+                    onTap: () => setState(() => _urgencyFilter = 'MEDIA'),
+                  ),
+                  const SizedBox(width: 8),
+                  _UrgencyFilter(
+                    label: 'Baixa',
+                    color: AppColors.success,
+                    selected: _urgencyFilter == 'BAIXA',
+                    onTap: () => setState(() => _urgencyFilter = 'BAIXA'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: requestsAsync.when(
+              loading: () => const Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              ),
+              error: (e, _) => Center(
+                child: ErrorState(
+                  subtitle: 'Não conseguimos carregar suas solicitações agora.',
+                  errorCode: _errorCode(e),
+                  onRetry: () => ref.invalidate(clientRequestsProvider),
+                  onSupport: () {},
+                ),
+              ),
+              data: (requests) {
+                final tab = _tabs[_selectedTab];
+                final filtered = _filterByTab(requests, tab)
+                    .where(
+                      (request) =>
+                          _urgencyFilter.isEmpty ||
+                          request.urgencia == _urgencyFilter,
+                    )
+                    .toList(growable: false);
+                return _RequestsTabContent(
+                  tab: tab,
+                  requests: filtered,
+                  hasUrgencyFilter: _urgencyFilter.isNotEmpty,
+                  onClearFilter: () => setState(() => _urgencyFilter = ''),
+                  onRefresh: () => ref.refresh(clientRequestsProvider.future),
+                  onCreate: _openCreateRequest,
+                );
+              },
+            ),
+          ),
+        ],
       ),
-      // ─────────────────────────────────────────────────────────────────────
       floatingActionButton: FloatingActionButton(
         heroTag: 'new-client-request',
         onPressed: _openCreateRequest,
         backgroundColor: AppColors.primary,
-        foregroundColor: Colors.black,
-        tooltip: 'Nova solicitacao',
+        foregroundColor: Colors.white,
+        tooltip: 'Nova solicitação',
         child: const Icon(Icons.add_rounded),
       ),
     );
@@ -200,6 +238,111 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen>
 }
 
 // ─── Widgets auxiliares ────────────────────────────────────────────────────────
+
+class _SectionTab extends StatelessWidget {
+  final String label;
+  final String? badge;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _SectionTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.badge,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.dark : AppColors.background,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? Colors.white : AppColors.textSecondary,
+                ),
+              ),
+            ),
+            if (badge != null) ...[
+              const SizedBox(width: 5),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? AppColors.primary
+                      : AppColors.primary.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  badge!,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: selected ? Colors.white : AppColors.primary,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _UrgencyFilter extends StatelessWidget {
+  final String label;
+  final Color? color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _UrgencyFilter({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final activeColor = color ?? AppColors.primary;
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? activeColor : AppColors.background,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: selected ? activeColor : AppColors.border),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: selected ? Colors.white : AppColors.textSecondary,
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _EmptyRequestsTab extends StatelessWidget {
   final EmptyStateType type;
@@ -250,12 +393,16 @@ class _EmptyRequestsTab extends StatelessWidget {
 class _RequestsTabContent extends StatelessWidget {
   final String tab;
   final List<RequestModel> requests;
+  final bool hasUrgencyFilter;
+  final VoidCallback onClearFilter;
   final Future<void> Function() onRefresh;
   final VoidCallback onCreate;
 
   const _RequestsTabContent({
     required this.tab,
     required this.requests,
+    required this.hasUrgencyFilter,
+    required this.onClearFilter,
     required this.onRefresh,
     required this.onCreate,
   });
@@ -266,14 +413,26 @@ class _RequestsTabContent extends StatelessWidget {
       final isActiveTab = tab == 'Abertas';
       return _EmptyRequestsTab(
         type: EmptyStateType.proposals,
-        title: isActiveTab
-            ? 'Nenhuma solicitacao aberta.'
-            : 'Nada por aqui ainda.',
-        subtitle: isActiveTab
-            ? 'As solicitacoes abertas ou em negociacao aparecerao aqui.'
-            : 'Nenhuma solicitacao ${tab.toLowerCase()} no momento.',
-        buttonLabel: isActiveTab ? 'Criar solicitacao' : null,
-        onButton: isActiveTab ? onCreate : null,
+        title: hasUrgencyFilter
+            ? 'Nenhuma solicitação com essa urgência'
+            : isActiveTab
+            ? 'Nenhuma solicitação aberta'
+            : 'Nada por aqui ainda',
+        subtitle: hasUrgencyFilter
+            ? 'Tente selecionar outro filtro para encontrar solicitações.'
+            : isActiveTab
+            ? 'As solicitações abertas ou em negociação aparecerão aqui.'
+            : 'Nenhuma solicitação ${tab.toLowerCase()} no momento.',
+        buttonLabel: hasUrgencyFilter
+            ? 'Ver todas'
+            : isActiveTab
+            ? 'Criar solicitação'
+            : null,
+        onButton: hasUrgencyFilter
+            ? onClearFilter
+            : isActiveTab
+            ? onCreate
+            : null,
         onRefresh: onRefresh,
       );
     }
@@ -288,12 +447,17 @@ class _RequestsTabContent extends StatelessWidget {
             child: _RequestsCountHeader(tab: tab, count: requests.length),
           ),
           Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-              itemCount: requests.length,
-              itemBuilder: (context, index) => Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _RequestCard(request: requests[index]),
+            child: RefreshIndicator(
+              color: AppColors.primary,
+              onRefresh: onRefresh,
+              child: ListView.builder(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                itemCount: requests.length,
+                itemBuilder: (context, index) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _RequestCard(request: requests[index]),
+                ),
               ),
             ),
           ),
@@ -311,7 +475,7 @@ class _RequestsCountHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = count == 1 ? '1 solicitacao' : '$count solicitacoes';
+    final label = count == 1 ? '1 solicitação' : '$count solicitações';
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Text(
@@ -337,96 +501,103 @@ class _RequestCard extends StatelessWidget {
 
     return Material(
       color: AppColors.surface,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: () =>
             context.push('/client/requests/${Uri.encodeComponent(request.id)}'),
-        borderRadius: BorderRadius.circular(12),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: request.urgencia == 'ALTA'
+                  ? AppColors.error.withValues(alpha: 0.3)
+                  : AppColors.border,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 5,
-                decoration: BoxDecoration(
-                  color: status == 'EM_NEGOCIACAO'
-                      ? AppColors.warning
-                      : AppColors.info,
-                  borderRadius: const BorderRadius.horizontal(
-                    left: Radius.circular(12),
+              Row(
+                children: [
+                  StatusChip(status: status),
+                  const SizedBox(width: 8),
+                  UrgencyChip(urgency: request.urgencia),
+                  const Spacer(),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.textTertiary,
+                    size: 20,
                   ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                request.titulo.isEmpty
+                    ? 'Solicitação sem título'
+                    : request.titulo,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  height: 1.25,
+                  color: AppColors.textPrimary,
                 ),
               ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 10, 10),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          StatusChip(status: status),
-                          const SizedBox(width: 8),
-                          UrgencyChip(urgency: request.urgencia),
-                          const Spacer(),
-                          const Icon(
-                            Icons.chevron_right_rounded,
-                            color: AppColors.textTertiary,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        request.titulo.isEmpty
-                            ? 'Solicitacao sem titulo'
-                            : request.titulo,
+              const SizedBox(height: 6),
+              Text(
+                request.descricao.isEmpty
+                    ? 'Sem descrição informada.'
+                    : request.descricao,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  height: 1.4,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  if (request.categoriaNome != null) ...[
+                    const Icon(
+                      Icons.category_outlined,
+                      size: 14,
+                      color: AppColors.textTertiary,
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        request.categoriaNome!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        request.descricao.isEmpty
-                            ? 'Sem descricao informada.'
-                            : request.descricao,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          height: 1.35,
+                          fontSize: 12,
                           color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                      const SizedBox(height: 9),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.schedule_rounded,
-                            size: 14,
-                            color: AppColors.textTertiary,
-                          ),
-                          const SizedBox(width: 4),
-                          Expanded(
-                            child: Text(
-                              'Criada em ${_createdAtLabel(request.criadoEm)}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: AppColors.textTertiary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                  const Spacer(),
+                  const Icon(
+                    Icons.schedule_rounded,
+                    size: 14,
+                    color: AppColors.textTertiary,
                   ),
-                ),
+                  const SizedBox(width: 4),
+                  Text(
+                    _createdAtLabel(request.criadoEm),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textTertiary,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -436,7 +607,7 @@ class _RequestCard extends StatelessWidget {
   }
 
   String _createdAtLabel(DateTime? date) {
-    if (date == null) return 'data nao informada';
+    if (date == null) return 'Data não informada';
     final day = date.day.toString().padLeft(2, '0');
     final month = date.month.toString().padLeft(2, '0');
     final year = date.year.toString();

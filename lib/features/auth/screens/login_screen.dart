@@ -87,7 +87,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } else if (usuario.isPrestador) {
       context.go('/provider');
     } else {
-      context.go('/client');
+      context.go(
+        usuario.onboardingClienteConcluido
+            ? '/client'
+            : '/onboarding/client-basic-profile',
+      );
     }
   }
 

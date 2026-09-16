@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/skeleton.dart';
@@ -368,7 +369,7 @@ class _RequestCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final firstName = (request.clienteNome ?? 'Cliente').split(' ').first;
+    final nomeSolicitante = request.clienteNome ?? 'Cliente';
 
     return Material(
       color: AppColors.surface,
@@ -448,18 +449,36 @@ class _RequestCard extends StatelessWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  const Icon(
-                    Icons.person_outline_rounded,
-                    size: 14,
-                    color: AppColors.textTertiary,
+                  AppAvatar(
+                    name: nomeSolicitante,
+                    imageUrl: request.clienteFoto,
+                    radius: 15,
                   ),
-                  const SizedBox(width: 4),
-                  Text(
-                    firstName,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                      fontWeight: FontWeight.w500,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'SOLICITANTE',
+                          style: TextStyle(
+                            fontSize: 9,
+                            letterSpacing: 0.2,
+                            color: AppColors.textTertiary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          nomeSolicitante,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   if (request.enderecoBairro != null) ...[
@@ -470,7 +489,7 @@ class _RequestCard extends StatelessWidget {
                       color: AppColors.textTertiary,
                     ),
                     const SizedBox(width: 2),
-                    Expanded(
+                    Flexible(
                       child: Text(
                         request.enderecoBairro!,
                         maxLines: 1,
@@ -481,14 +500,16 @@ class _RequestCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                  ] else
-                    const Spacer(),
+                  ],
                   if (request.criadoEm != null)
-                    Text(
-                      AppFormatters.timeAgo(request.criadoEm!),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textTertiary,
+                    Padding(
+                      padding: const EdgeInsets.only(left: 10),
+                      child: Text(
+                        AppFormatters.timeAgo(request.criadoEm!),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.textTertiary,
+                        ),
                       ),
                     ),
                 ],
@@ -510,6 +531,7 @@ class _MyProposalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isCounter = proposal.status == 'CONTRAPROPOSTA';
+    final nomeSolicitante = proposal.clienteNome ?? 'Cliente';
     final statusLabel = isCounter
         ? 'Contraproposta do cliente'
         : 'Aguardando resposta do cliente';
@@ -574,23 +596,25 @@ class _MyProposalCard extends StatelessWidget {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  if (proposal.clienteNome != null) ...[
-                    const Icon(
-                      Icons.person_outline_rounded,
-                      size: 14,
-                      color: AppColors.textTertiary,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      proposal.clienteNome!,
+                  AppAvatar(
+                    name: nomeSolicitante,
+                    imageUrl: proposal.clienteFoto,
+                    radius: 14,
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      nomeSolicitante,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(width: 10),
-                  ],
+                  ),
+                  const SizedBox(width: 10),
                   Text(
                     'Prazo: ${proposal.prazoLabel}',
                     style: const TextStyle(

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/providers/kyc_status_provider.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../auth/models/user_model.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -49,6 +51,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
+    final kycStatus = ref.watch(kycStatusProvider).valueOrNull;
     final addressesCount = ref
         .watch(addressesProvider)
         .maybeWhen(data: (addresses) => addresses.length, orElse: () => null);
@@ -156,7 +159,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   _Item(
                     icon: Icons.lock_outline_rounded,
                     title: 'Segurança & senha',
-                    subtitle: 'Última alteração há 2 meses',
+                    subtitle: user.senhaAlteradaEm != null
+                        ? 'Última alteração ${AppFormatters.relativeLong(user.senhaAlteradaEm!)}'
+                        : 'Senha nunca foi alterada',
                     onTap: () => context.push('/profile/security'),
                   ),
                 ],
@@ -193,7 +198,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       icon: Icons.verified_user_outlined,
                       title: 'Verificação KYC',
                       subtitle: 'Identidade e documentos',
-                      badge: _KycBadge(verified: user.isVerificado),
+                      badge: _KycBadge(status: kycStatus),
                       onTap: () => context.push('/onboarding/kyc'),
                     ),
                   ],
@@ -219,6 +224,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       title: 'Minhas solicitações',
                       subtitle: requestsSummary?.label ?? 'Carregando...',
                       onTap: () => context.push('/client/requests'),
+                    ),
+                    _Item(
+                      icon: Icons.verified_user_outlined,
+                      title: 'Verificação KYC',
+                      subtitle: 'Identidade e documentos',
+                      badge: _KycBadge(status: kycStatus),
+                      onTap: () => context.push('/onboarding/kyc'),
                     ),
                     _Item(
                       icon: Icons.calendar_today_outlined,
@@ -833,34 +845,47 @@ class _NavItem extends StatelessWidget {
 
 // ── KYC badge ─────────────────────────────────────────────────────────────────
 class _KycBadge extends StatelessWidget {
-  final bool verified;
-  const _KycBadge({required this.verified});
+  final KycStatus? status;
+  const _KycBadge({required this.status});
+
+  Color get _cor => switch (status) {
+    KycStatus.aprovado => AppColors.success,
+    KycStatus.recusado => AppColors.error,
+    _ => AppColors.warning,
+  };
+
+  IconData get _icone => switch (status) {
+    KycStatus.aprovado => Icons.check_circle_rounded,
+    KycStatus.recusado => Icons.gpp_bad_rounded,
+    _ => Icons.hourglass_empty_rounded,
+  };
+
+  String get _rotulo => switch (status) {
+    KycStatus.aprovado => 'APROVADO',
+    KycStatus.recusado => 'RECUSADO',
+    KycStatus.pendente => 'PENDENTE',
+    _ => 'NÃO ENVIADO',
+  };
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: verified ? const Color(0xFFD5F5E3) : const Color(0xFFFEF9E7),
+        color: _cor.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            verified
-                ? Icons.check_circle_rounded
-                : Icons.hourglass_empty_rounded,
-            size: 11,
-            color: verified ? AppColors.success : AppColors.warning,
-          ),
+          Icon(_icone, size: 11, color: _cor),
           const SizedBox(width: 3),
           Text(
-            verified ? 'APROVADO' : 'PENDENTE',
+            _rotulo,
             style: TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w800,
-              color: verified ? AppColors.success : AppColors.warning,
+              color: _cor,
               letterSpacing: 0.3,
             ),
           ),

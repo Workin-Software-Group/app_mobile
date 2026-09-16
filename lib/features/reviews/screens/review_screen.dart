@@ -4,6 +4,9 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../discovery/screens/provider_profile_screen.dart';
+import '../../home/providers/home_provider.dart';
+import 'sent_reviews_screen.dart';
 
 class ReviewScreen extends ConsumerStatefulWidget {
   final String ordemServicoId;
@@ -79,6 +82,11 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         },
       );
       if (mounted) {
+        ref.invalidate(providerPublicProvider);
+        ref.invalidate(providerReviewsProvider);
+        ref.invalidate(homeProvidersProvider);
+        ref.invalidate(providerHomeProvider);
+        ref.invalidate(sentReviewsProvider);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Avaliação enviada! Obrigado.'),
@@ -158,7 +166,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Eletricista · ${widget.codigoOs}',
+                    widget.codigoOs,
                     style: const TextStyle(
                       fontSize: 13,
                       color: AppColors.textSecondary,
@@ -187,6 +195,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: List.generate(5, (i) {
                       return GestureDetector(
+                        key: ValueKey('nota-${i + 1}'),
                         onTap: () => setState(() => _nota = i + 1),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 150),

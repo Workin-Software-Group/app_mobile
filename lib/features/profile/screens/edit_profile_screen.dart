@@ -1,15 +1,19 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/utils/document_validators.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../auth/models/user_model.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../providers/providers/provider_profile_provider.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
@@ -164,6 +168,33 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     return target.path;
   }
 
+  Future<void> _abrirCadastroDocumento() async {
+    final salvou = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const _DocumentoSheet(),
+    );
+    if (salvou == true) {
+      ref.invalidate(providerProfileProvider);
+    }
+  }
+
+  String _formatCpfCnpj(String? digitsRaw, String? tipo) {
+    final digits = (digitsRaw ?? '').replaceAll(RegExp(r'\D'), '');
+    if (digits.isEmpty) return 'Não informado';
+    if (tipo == 'CNPJ' && digits.length == 14) {
+      return '${digits.substring(0, 2)}.${digits.substring(2, 5)}.'
+          '${digits.substring(5, 8)}/${digits.substring(8, 12)}-'
+          '${digits.substring(12, 14)}';
+    }
+    if (digits.length == 11) {
+      return '${digits.substring(0, 3)}.${digits.substring(3, 6)}.'
+          '${digits.substring(6, 9)}-${digits.substring(9, 11)}';
+    }
+    return digits;
+  }
+
   void _snack(String msg, {bool error = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -177,6 +208,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     if (user == null) return const SizedBox();
+    final providerData = user.isPrestador
+        ? ref.watch(providerProfileProvider).valueOrNull
+        : null;
+    final cpfCnpj = providerData?['cpf_cnpj']?.toString();
+    final tipoDocumento = providerData?['tipo_documento']?.toString();
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -331,36 +367,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                             ),
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.successLight,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.check_circle_rounded,
-                                size: 11,
-                                color: AppColors.success,
-                              ),
-                              SizedBox(width: 3),
-                              Text(
-                                'VERIFICADO',
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.success,
-                                  letterSpacing: 0.3,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                       ],
                     ),
                   ),
@@ -382,68 +388,70 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     hint: '+55 (11) 00000-0000',
                     icon: Icons.phone_outlined,
                     keyboardType: TextInputType.phone,
-                    suffix: user.telefone != null
-                        ? null
-                        : GestureDetector(
-                            onTap: () {},
-                            child: const Text(
-                              'VERIFICAR',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ),
                   ),
                   const SizedBox(height: 20),
 
-                  // ── CPF ───────────────────────────────────────────────
-                  _FieldLabel('CPF'),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 14,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceVariant,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.lock_outline_rounded,
-                          size: 18,
-                          color: AppColors.textTertiary,
+                  // ── CPF/CNPJ (prestador) ───────────────────────────────
+                  if (user.isPrestador) ...[
+                    _FieldLabel(tipoDocumento == 'CNPJ' ? 'CNPJ' : 'CPF'),
+                    const SizedBox(height: 8),
+                    GestureDetector(
+                      onTap: (cpfCnpj == null || cpfCnpj.isEmpty)
+                          ? _abrirCadastroDocumento
+                          : null,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 14,
                         ),
-                        const SizedBox(width: 10),
-                        const Text(
-                          '•••.•••.•••-••',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: AppColors.textTertiary,
-                            letterSpacing: 2,
-                          ),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceVariant,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppColors.border),
                         ),
-                        const Spacer(),
-                        const Icon(
-                          Icons.lock_rounded,
-                          size: 14,
-                          color: AppColors.textTertiary,
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.badge_outlined,
+                              size: 18,
+                              color: AppColors.textTertiary,
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              _formatCpfCnpj(cpfCnpj, tipoDocumento),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: AppColors.textSecondary,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                            const Spacer(),
+                            Icon(
+                              (cpfCnpj == null || cpfCnpj.isEmpty)
+                                  ? Icons.add_circle_outline_rounded
+                                  : Icons.lock_rounded,
+                              size: (cpfCnpj == null || cpfCnpj.isEmpty)
+                                  ? 18
+                                  : 14,
+                              color: (cpfCnpj == null || cpfCnpj.isEmpty)
+                                  ? AppColors.primary
+                                  : AppColors.textTertiary,
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'Para alterar seu CPF, entre em contato com o suporte.',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: AppColors.textTertiary,
+                    const SizedBox(height: 6),
+                    Text(
+                      cpfCnpj == null || cpfCnpj.isEmpty
+                          ? 'Toque para cadastrar seu documento.'
+                          : 'Para alterar seu documento, entre em contato com o suporte.',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textTertiary,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -530,6 +538,247 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   }
 }
 
+class _DocumentoSheet extends StatefulWidget {
+  const _DocumentoSheet();
+
+  @override
+  State<_DocumentoSheet> createState() => _DocumentoSheetState();
+}
+
+class _DocumentoSheetState extends State<_DocumentoSheet> {
+  String _tipo = 'CPF';
+  final _docCtrl = TextEditingController();
+  String? _erro;
+  bool _salvando = false;
+
+  final _mascaraCpf = MaskTextInputFormatter(
+    mask: '###.###.###-##',
+    filter: {'#': RegExp(r'[0-9]')},
+  );
+  final _mascaraCnpj = MaskTextInputFormatter(
+    mask: '##.###.###/####-##',
+    filter: {'#': RegExp(r'[0-9]')},
+  );
+
+  MaskTextInputFormatter get _mascara =>
+      _tipo == 'CNPJ' ? _mascaraCnpj : _mascaraCpf;
+
+  @override
+  void dispose() {
+    _docCtrl.dispose();
+    super.dispose();
+  }
+
+  void _selecionar(String tipo) {
+    if (_tipo == tipo) return;
+    setState(() {
+      _tipo = tipo;
+      _docCtrl.clear();
+      _mascaraCpf.clear();
+      _mascaraCnpj.clear();
+      _erro = null;
+    });
+  }
+
+  Future<void> _salvar() async {
+    final digitos = _docCtrl.text.replaceAll(RegExp(r'\D'), '');
+    if (!DocumentValidators.isValid(digitos, _tipo)) {
+      setState(
+        () => _erro = _tipo == 'CPF' ? 'CPF inválido' : 'CNPJ inválido',
+      );
+      return;
+    }
+    setState(() {
+      _salvando = true;
+      _erro = null;
+    });
+    try {
+      await ApiClient.dio.put(
+        '/providers/me',
+        data: {'cpf_cnpj': digitos, 'tipo_documento': _tipo},
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } on DioException catch (e) {
+      final resposta = e.response?.data;
+      final mensagem = (resposta is Map && resposta['error'] is Map)
+          ? (resposta['error']['message']?.toString() ??
+                'Não foi possível salvar. Tente novamente.')
+          : 'Não foi possível salvar. Tente novamente.';
+      if (mounted) setState(() => _erro = mensagem);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _erro = 'Não foi possível salvar. Tente novamente.');
+      }
+    } finally {
+      if (mounted) setState(() => _salvando = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Cadastrar documento',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Informe seu CPF ou CNPJ para completar sua verificação.',
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                _TipoDocBtn(
+                  label: 'CPF',
+                  selecionado: _tipo == 'CPF',
+                  onTap: () => _selecionar('CPF'),
+                ),
+                const SizedBox(width: 16),
+                _TipoDocBtn(
+                  label: 'CNPJ',
+                  selecionado: _tipo == 'CNPJ',
+                  onTap: () => _selecionar('CNPJ'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _docCtrl,
+              keyboardType: TextInputType.number,
+              inputFormatters: [_mascara],
+              decoration: InputDecoration(
+                hintText: _tipo == 'CPF' ? '000.000.000-00' : '00.000.000/0000-00',
+                errorText: _erro,
+                prefixIcon: const Icon(
+                  Icons.badge_outlined,
+                  size: 18,
+                  color: AppColors.textTertiary,
+                ),
+                filled: true,
+                fillColor: AppColors.background,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: AppColors.border),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: AppColors.border),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                    color: AppColors.primary,
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _salvando ? null : _salvar,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  elevation: 0,
+                ),
+                child: _salvando
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text(
+                        'Salvar',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                        ),
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TipoDocBtn extends StatelessWidget {
+  final String label;
+  final bool selecionado;
+  final VoidCallback onTap;
+  const _TipoDocBtn({
+    required this.label,
+    required this.selecionado,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            color: selecionado ? AppColors.primary : AppColors.background,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selecionado ? AppColors.primary : AppColors.border,
+            ),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              color: selecionado ? Colors.white : AppColors.textPrimary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _FieldLabel extends StatelessWidget {
   final String text;
   const _FieldLabel(this.text);
@@ -556,7 +805,6 @@ class _InputField extends StatelessWidget {
   final IconData icon;
   final TextInputType? keyboardType;
   final TextCapitalization textCapitalization;
-  final Widget? suffix;
 
   const _InputField({
     required this.controller,
@@ -564,7 +812,6 @@ class _InputField extends StatelessWidget {
     required this.icon,
     this.keyboardType,
     this.textCapitalization = TextCapitalization.none,
-    this.suffix,
   });
 
   @override
@@ -577,10 +824,6 @@ class _InputField extends StatelessWidget {
         hintText: hint,
         hintStyle: const TextStyle(color: AppColors.textTertiary, fontSize: 14),
         prefixIcon: Icon(icon, size: 18, color: AppColors.textTertiary),
-        suffixIcon: suffix != null
-            ? Padding(padding: const EdgeInsets.only(right: 12), child: suffix!)
-            : null,
-        suffixIconConstraints: const BoxConstraints(),
         filled: true,
         fillColor: AppColors.background,
         contentPadding: const EdgeInsets.symmetric(

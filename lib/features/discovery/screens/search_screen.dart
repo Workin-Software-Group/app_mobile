@@ -3,8 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
-import '../../../core/widgets/app_avatar.dart';
-import '../../../core/utils/formatters.dart';
+import '../widgets/provider_list_card.dart';
 import '../models/provider_model.dart';
 import '../services/search_ia_service.dart';
 
@@ -90,10 +89,14 @@ class _Filters {
 // ── Screen ────────────────────────────────────────────────────────────────────
 class SearchScreen extends ConsumerStatefulWidget {
   final String? initialQuery;
+  final String? initialCategory;
+  final bool openAiOnStart;
   final bool openFiltersOnStart;
   const SearchScreen({
     super.key,
     this.initialQuery,
+    this.initialCategory,
+    this.openAiOnStart = false,
     this.openFiltersOnStart = false,
   });
 
@@ -124,7 +127,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   void initState() {
     super.initState();
-    _filters = _Filters(query: widget.initialQuery ?? '');
+    _filters = _Filters(
+      query: widget.initialQuery ?? '',
+      categorias: [
+        if (widget.initialCategory?.isNotEmpty == true) widget.initialCategory!,
+      ],
+    );
     _searchCtrl = TextEditingController(text: widget.initialQuery ?? '');
     _aiSessionId = 'mobile-search-${DateTime.now().millisecondsSinceEpoch}';
     _search();
@@ -317,7 +325,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           Expanded(
                             child: TextField(
                               controller: _searchCtrl,
-                              autofocus: _searchCtrl.text.isEmpty,
+                              autofocus: widget.openAiOnStart || _searchCtrl.text.isEmpty,
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w500,
@@ -569,7 +577,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           );
                         }
                         final index = showAi ? i - 1 : i;
-                        return _ProviderListCard(
+                        return ProviderListCard(
                           provider: _results[index],
                           isTop: index == 0,
                         );
@@ -642,233 +650,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 }
 
 // ── Provider list card ────────────────────────────────────────────────────────
-class _ProviderListCard extends StatelessWidget {
-  final ProviderModel provider;
-  final bool isTop;
-  const _ProviderListCard({required this.provider, this.isTop = false});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => context.push('/providers/${provider.id}'),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Avatar
-            _ColoredAvatar(
-              name: provider.nome,
-              imageUrl: provider.fotoPerfil,
-              radius: 28,
-            ),
-            const SizedBox(width: 12),
-
-            // Info
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Name + verified + TOP badge
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                provider.nome,
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (provider.isVerificado) ...[
-                              const SizedBox(width: 4),
-                              const Icon(
-                                Icons.verified_rounded,
-                                size: 15,
-                                color: Color(0xFF3B9EFF),
-                              ),
-                            ],
-                            if (isTop) ...[
-                              const SizedBox(width: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFF7A00),
-                                  borderRadius: BorderRadius.circular(5),
-                                ),
-                                child: const Text(
-                                  '★ TOP',
-                                  style: TextStyle(
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                    letterSpacing: 0.3,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  // Profession + years
-                  Text(
-                    provider.categorias.isNotEmpty
-                        ? provider.categorias.first
-                        : '',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  // Rating + distance + works
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.star_rounded,
-                        size: 13,
-                        color: AppColors.warning,
-                      ),
-                      const SizedBox(width: 2),
-                      Text(
-                        '${provider.avaliacao.toStringAsFixed(1)} ',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        '(${provider.totalAvaliacoes})',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textTertiary,
-                        ),
-                      ),
-                      if (provider.distanciaKm != null) ...[
-                        const Text(
-                          ' · ',
-                          style: TextStyle(
-                            color: AppColors.textTertiary,
-                            fontSize: 12,
-                          ),
-                        ),
-                        Text(
-                          provider.distanciaLabel,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                      if (provider.totalServicos > 0) ...[
-                        const Text(
-                          ' · ',
-                          style: TextStyle(
-                            color: AppColors.textTertiary,
-                            fontSize: 12,
-                          ),
-                        ),
-                        Text(
-                          '${provider.totalServicos} trabalhos',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  // Price + Solicitar button
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      if (provider.precoFrom != null)
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'A PARTIR DE',
-                              style: TextStyle(
-                                fontSize: 9,
-                                color: AppColors.textTertiary,
-                                letterSpacing: 0.3,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            RichText(
-                              text: TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: AppFormatters.currency(
-                                      provider.precoFrom!,
-                                    ),
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF1A1A1A),
-                                    ),
-                                  ),
-                                  const TextSpan(
-                                    text: '/visita',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textTertiary,
-                                      fontWeight: FontWeight.w400,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      const Spacer(),
-                      GestureDetector(
-                        onTap: () => context.push('/providers/${provider.id}'),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 10,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(22),
-                          ),
-                          child: const Text(
-                            'Solicitar',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Colored avatar (consistent color per name) ────────────────────────────────
 class _SearchResultsList extends StatelessWidget {
   final String? aiResponse;
   final bool aiLoading;
@@ -912,7 +693,7 @@ class _SearchResultsList extends StatelessWidget {
           return _EmptySearch(query: query, onClear: onClear);
         }
 
-        return _ProviderListCard(provider: results[index], isTop: index == 0);
+        return ProviderListCard(provider: results[index], isTop: index == 0);
       },
     );
   }
@@ -1005,56 +786,6 @@ class _SearchIACard extends StatelessWidget {
   }
 }
 
-class _ColoredAvatar extends StatelessWidget {
-  final String name;
-  final String? imageUrl;
-  final double radius;
-  const _ColoredAvatar({
-    required this.name,
-    this.imageUrl,
-    required this.radius,
-  });
-
-  static const _colors = [
-    Color(0xFF8A05BE),
-    Color(0xFF1ABC9C),
-    Color(0xFF3498DB),
-    Color(0xFFE67E22),
-    Color(0xFFE91E63),
-    Color(0xFF2ECC71),
-  ];
-
-  Color get _color => _colors[name.codeUnits.first % _colors.length];
-
-  String get _initials {
-    final parts = name.trim().split(' ');
-    if (parts.length >= 2) {
-      return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
-    }
-    return name.substring(0, name.length.clamp(0, 2)).toUpperCase();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (imageUrl != null) {
-      return AppAvatar(name: name, imageUrl: imageUrl, radius: radius);
-    }
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: _color,
-      child: Text(
-        _initials,
-        style: TextStyle(
-          fontSize: radius * 0.55,
-          fontWeight: FontWeight.w800,
-          color: Colors.white,
-        ),
-      ),
-    );
-  }
-}
-
-// ── Empty state ───────────────────────────────────────────────────────────────
 class _EmptySearch extends StatelessWidget {
   final String query;
   final VoidCallback onClear;
