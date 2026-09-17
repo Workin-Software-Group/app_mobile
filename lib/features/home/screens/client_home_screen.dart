@@ -31,12 +31,20 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
   void _search({bool ai = false, bool filters = false}) {
     final query = _searchController.text.trim();
     FocusScope.of(context).unfocus();
+    if (ai) {
+      context.push(
+        Uri(
+          path: '/ai-search',
+          queryParameters: {if (query.isNotEmpty) 'q': query},
+        ).toString(),
+      );
+      return;
+    }
     context.push(
       Uri(
         path: '/search',
         queryParameters: {
           if (query.isNotEmpty) 'q': query,
-          if (ai) 'ia': '1',
           if (filters) 'filters': '1',
         },
       ).toString(),

@@ -50,6 +50,14 @@ void main() {
             ),
           ),
         ),
+        GoRoute(
+          path: '/ai-search',
+          builder: (_, state) => Scaffold(
+            body: Text(
+              'Resultado: ${state.uri.queryParameters['q'] ?? 'todos'}',
+            ),
+          ),
+        ),
       ],
     );
     addTearDown(router.dispose);
@@ -139,7 +147,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Buscar com IA'));
     await tester.pumpAndSettle();
-    expect(find.text('Filtros: null; IA: 1'), findsOneWidget);
+    expect(find.text('Resultado: Preciso pintar a sala'), findsOneWidget);
     router.pop();
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Meu perfil'));

@@ -41,6 +41,7 @@ import '../../features/disputes/screens/disputes_list_screen.dart';
 import '../widgets/success_animation.dart';
 import '../widgets/app_shell.dart';
 import '../../features/discovery/screens/search_screen.dart';
+import '../../features/discovery/screens/ai_search_screen.dart';
 import '_kyc_screen_placeholder.dart';
 import '../../features/schedule/screens/schedule_screen.dart' as sched;
 
@@ -80,6 +81,32 @@ final routerProvider = Provider<GoRouter>((ref) {
               initialCategory: state.uri.queryParameters['categoria'],
               openAiOnStart: state.uri.queryParameters['ia'] == '1',
               openFiltersOnStart: state.uri.queryParameters['filters'] == '1',
+            ),
+          ),
+          GoRoute(
+            path: '/ai-search',
+            pageBuilder: (_, state) => CustomTransitionPage<void>(
+              key: state.pageKey,
+              child: AiSearchScreen(
+                initialQuery: state.uri.queryParameters['q'],
+              ),
+              transitionsBuilder: (_, animation, secondaryAnimation, child) =>
+                  FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position:
+                          Tween<Offset>(
+                            begin: const Offset(0, .03),
+                            end: Offset.zero,
+                          ).animate(
+                            CurvedAnimation(
+                              parent: animation,
+                              curve: Curves.easeOutCubic,
+                            ),
+                          ),
+                      child: child,
+                    ),
+                  ),
             ),
           ),
           GoRoute(
