@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workin/features/discovery/models/provider_model.dart';
+import 'package:workin/features/discovery/services/search_ia_service.dart';
 import 'package:workin/features/home/providers/home_provider.dart';
 import 'package:workin/features/home/screens/client_home_screen.dart';
 import 'package:workin/features/profile/screens/addresses_screen.dart';
@@ -25,12 +26,17 @@ void main() {
   Future<GoRouter> mount(
     WidgetTester tester, {
     Future<List<ProviderModel>> Function()? loadProviders,
+    AiProviderSearch? aiProviderSearch,
     bool ordersFail = false,
   }) async {
     final router = GoRouter(
       initialLocation: '/client',
       routes: [
-        GoRoute(path: '/client', builder: (_, _) => const ClientHomeScreen()),
+        GoRoute(
+          path: '/client',
+          builder: (_, _) =>
+              ClientHomeScreen(aiProviderSearch: aiProviderSearch),
+        ),
         GoRoute(
           path: '/profile',
           builder: (_, _) => const Scaffold(body: Text('Perfil aberto')),
@@ -47,14 +53,6 @@ void main() {
                   'Filtros: ${state.uri.queryParameters['filters']}; IA: ${state.uri.queryParameters['ia']}',
                 ),
               ],
-            ),
-          ),
-        ),
-        GoRoute(
-          path: '/ai-search',
-          builder: (_, state) => Scaffold(
-            body: Text(
-              'Resultado: ${state.uri.queryParameters['q'] ?? 'todos'}',
             ),
           ),
         ),
@@ -108,10 +106,14 @@ void main() {
     },
   );
 
-  testWidgets('search waits for submit and preserves reserved characters', (
+  testWidgets('AI search stays on home and preserves reserved characters', (
     tester,
   ) async {
-    final router = await mount(tester);
+    final router = await mount(
+      tester,
+      aiProviderSearch: ({required message, required sessionId}) async =>
+          SearchIAResult(response: message, sessionId: sessionId),
+    );
     await tester.pumpAndSettle();
     const query = 'Pintura & reparos #1';
     await tester.enterText(find.byType(TextField), query);
@@ -119,7 +121,8 @@ void main() {
     expect(router.routeInformationProvider.value.uri.path, '/client');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
-    expect(find.text('Resultado: $query'), findsOneWidget);
+    expect(find.text('Workin IA'), findsOneWidget);
+    expect(find.text(query), findsOneWidget);
   });
 
   testWidgets('category opens search with selected category', (tester) async {
@@ -133,7 +136,14 @@ void main() {
   });
 
   testWidgets('restores AI, filters and profile shortcuts', (tester) async {
-    final router = await mount(tester);
+    final router = await mount(
+      tester,
+      aiProviderSearch: ({required message, required sessionId}) async =>
+          SearchIAResult(
+            response: 'Encontrei prestadores para sua pintura.',
+            sessionId: sessionId,
+          ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Busca com IA'), findsOneWidget);
     expect(find.byTooltip('Buscar com IA'), findsOneWidget);
@@ -147,9 +157,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Buscar com IA'));
     await tester.pumpAndSettle();
-    expect(find.text('Resultado: Preciso pintar a sala'), findsOneWidget);
-    router.pop();
-    await tester.pumpAndSettle();
+    expect(find.text('Qual serviço você precisa?'), findsOneWidget);
+    expect(find.text('Resultado: Preciso pintar a sala'), findsNothing);
+    expect(find.text('Workin IA'), findsOneWidget);
+    expect(
+      find.text('Encontrei prestadores para sua pintura.'),
+      findsOneWidget,
+    );
     await tester.tap(find.byTooltip('Meu perfil'));
     await tester.pumpAndSettle();
     expect(find.text('Perfil aberto'), findsOneWidget);
