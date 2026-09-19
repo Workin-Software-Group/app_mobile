@@ -68,7 +68,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (autenticado) {
       _redirecionarUsuarioAutenticado();
     } else {
-      final error = ref.read(authProvider).error;
+      final estadoAutenticacao = ref.read(authProvider);
+      final emailPendente = estadoAutenticacao.pendingVerificationEmail;
+      if (emailPendente != null) {
+        context.push(
+          Uri(
+            path: '/verify-email',
+            queryParameters: {'email': emailPendente},
+          ).toString(),
+        );
+        return;
+      }
+      final error = estadoAutenticacao.error;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(error ?? 'Erro ao fazer login'),

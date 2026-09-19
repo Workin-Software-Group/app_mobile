@@ -16,6 +16,7 @@ class AuthState {
   final String? error;
   final String activeRole;
   final GoogleUserInfo? pendingGoogleUser;
+  final String? pendingVerificationEmail;
 
   const AuthState({
     this.user,
@@ -23,6 +24,7 @@ class AuthState {
     this.error,
     this.activeRole = 'CLIENTE',
     this.pendingGoogleUser,
+    this.pendingVerificationEmail,
   });
 
   bool get isAuthenticated => user != null;
@@ -33,9 +35,11 @@ class AuthState {
     String? error,
     String? activeRole,
     GoogleUserInfo? pendingGoogleUser,
+    String? pendingVerificationEmail,
     bool clearUser = false,
     bool clearError = false,
     bool clearPendingGoogleUser = false,
+    bool clearPendingVerificationEmail = false,
   }) => AuthState(
     user: clearUser ? null : (user ?? this.user),
     isLoading: isLoading ?? this.isLoading,
@@ -44,6 +48,9 @@ class AuthState {
     pendingGoogleUser: clearPendingGoogleUser
         ? null
         : (pendingGoogleUser ?? this.pendingGoogleUser),
+    pendingVerificationEmail: clearPendingVerificationEmail
+        ? null
+        : (pendingVerificationEmail ?? this.pendingVerificationEmail),
   );
 }
 
@@ -122,11 +129,26 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<bool> login({required String email, required String senha}) async {
-    state = state.copyWith(isLoading: true, clearError: true);
+    state = state.copyWith(
+      isLoading: true,
+      clearError: true,
+      clearPendingVerificationEmail: true,
+    );
     try {
       final usuario = await _repositorio.login(email: email, senha: senha);
       state = _estadoAutenticado(usuario);
       return true;
+    } on ApiException catch (e) {
+      if (e.code == 'EMAIL_NOT_VERIFIED') {
+        state = state.copyWith(
+          isLoading: false,
+          pendingVerificationEmail: email,
+          clearError: true,
+        );
+        return false;
+      }
+      state = state.copyWith(isLoading: false, error: e.message);
+      return false;
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
@@ -145,14 +167,18 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
-      final usuario = await _repositorio.register(
+      final resultado = await _repositorio.register(
         nome: nome,
         email: email,
         senha: senha,
         tipoUsuario: tipoUsuario,
         telefone: telefone,
       );
-      state = _estadoAutenticado(usuario);
+      state = state.copyWith(
+        isLoading: false,
+        pendingVerificationEmail: resultado.email,
+        clearError: true,
+      );
       return true;
     } catch (e) {
       state = state.copyWith(
@@ -162,6 +188,44 @@ class AuthNotifier extends StateNotifier<AuthState> {
       return false;
     }
   }
+
+  Future<bool> verifyEmail({
+    required String email,
+    required String codigo,
+  }) async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      final usuario = await _repositorio.verifyEmail(
+        email: email,
+        codigo: codigo,
+      );
+      state = _estadoAutenticado(usuario).copyWith(
+        clearPendingVerificationEmail: true,
+      );
+      return true;
+    } catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        error: _mensagemSegura(e, 'Código inválido ou expirado'),
+      );
+      return false;
+    }
+  }
+
+  Future<bool> resendVerification(String email) async {
+    try {
+      await _repositorio.resendVerification(email);
+      return true;
+    } catch (e) {
+      state = state.copyWith(
+        error: _mensagemSegura(e, 'Não foi possível reenviar o código'),
+      );
+      return false;
+    }
+  }
+
+  void clearPendingVerificationEmail() =>
+      state = state.copyWith(clearPendingVerificationEmail: true);
 
   Future<void> logout() async {
     await _repositorio.logout();
