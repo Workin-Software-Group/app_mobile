@@ -19,6 +19,8 @@ class GoogleUserNotFoundException implements Exception {
   String toString() => 'Usuario Google nao cadastrado';
 }
 
+typedef RegisterResult = ({String email, bool emailEnviado});
+
 class AuthRepository {
   final Dio _dio = ApiClient.dio;
 
@@ -89,7 +91,7 @@ class AuthRepository {
     }
   }
 
-  Future<UserModel> register({
+  Future<RegisterResult> register({
     required String nome,
     required String email,
     required String senha,
@@ -107,7 +109,34 @@ class AuthRepository {
           'telefone': ?telefone,
         },
       );
+      final dados = _extrairDados(resposta.data);
+      return (
+        email: (dados['email'] as String?) ?? email,
+        emailEnviado: dados['email_enviado'] as bool? ?? true,
+      );
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
+  }
+
+  Future<UserModel> verifyEmail({
+    required String email,
+    required String codigo,
+  }) async {
+    try {
+      final resposta = await _dio.post<Map<String, dynamic>>(
+        '/auth/verify-email',
+        data: {'email': email, 'codigo': codigo},
+      );
       return _persistirSessao(resposta.data);
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
+  }
+
+  Future<void> resendVerification(String email) async {
+    try {
+      await _dio.post('/auth/resend-verification', data: {'email': email});
     } on DioException catch (e) {
       throw ApiException.fromDio(e);
     }

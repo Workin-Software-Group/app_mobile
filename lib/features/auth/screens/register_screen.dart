@@ -152,14 +152,19 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
     if (!mounted) return;
     if (cadastroRealizado) {
-      ref.read(authProvider.notifier).clearPendingGoogleUser();
-      final user = ref.read(authProvider).user!;
-      if (user.isAmbos) {
-        context.go('/role-selection');
-      } else if (user.isPrestador) {
-        context.go('/provider/documents/onboarding');
+      if (widget.cadastroGoogle) {
+        ref.read(authProvider.notifier).clearPendingGoogleUser();
+        final user = ref.read(authProvider).user!;
+        if (user.isAmbos) {
+          context.go('/role-selection');
+        } else if (user.isPrestador) {
+          context.go('/provider/documents/onboarding');
+        } else {
+          context.go('/onboarding/client-basic-profile');
+        }
       } else {
-        context.go('/onboarding/client-basic-profile');
+        final email = ref.read(authProvider).pendingVerificationEmail!;
+        context.go(Uri(path: '/verify-email', queryParameters: {'email': email}).toString());
       }
     } else {
       final erro = ref.read(authProvider).error;

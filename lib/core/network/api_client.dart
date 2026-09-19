@@ -49,7 +49,7 @@ class SearchIAClient {
   // searchIA roda em 8001 no docker-compose do projeto.
   static const String baseUrl = String.fromEnvironment(
     'SEARCH_IA_BASE_URL',
-    defaultValue: 'http://10.0.2.2:8001',
+    defaultValue: 'https://10.69.115.210:8000/api/v1',
   );
 
   static Dio? _dio;
