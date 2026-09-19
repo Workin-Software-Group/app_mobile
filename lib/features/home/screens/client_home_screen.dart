@@ -5,6 +5,9 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../discovery/widgets/provider_horizontal_card.dart';
+import '../../discovery/widgets/provider_list_card.dart';
+import '../../discovery/models/provider_model.dart';
+import '../../discovery/services/search_ia_service.dart';
 import '../../profile/screens/addresses_screen.dart';
 import '../providers/home_provider.dart';
 import '../services/platform_settings_service.dart';
@@ -13,14 +16,28 @@ final _homeSettingsProvider = FutureProvider.autoDispose<PlatformSettings>(
   (ref) => PlatformSettingsService().load(),
 );
 
+typedef AiProviderSearch =
+    Future<SearchIAResult> Function({
+      required String message,
+      required String sessionId,
+    });
+
 class ClientHomeScreen extends ConsumerStatefulWidget {
-  const ClientHomeScreen({super.key});
+  final AiProviderSearch? aiProviderSearch;
+
+  const ClientHomeScreen({super.key, this.aiProviderSearch});
   @override
   ConsumerState<ClientHomeScreen> createState() => _ClientHomeScreenState();
 }
 
 class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
   final _searchController = TextEditingController();
+  final _searchIA = const SearchIAService();
+  List<ProviderModel> _aiProviders = const [];
+  String? _aiResponse;
+  String? _aiError;
+  bool _aiLoading = false;
+  int _aiSearchId = 0;
 
   @override
   void dispose() {
@@ -31,16 +48,61 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
   void _search({bool ai = false, bool filters = false}) {
     final query = _searchController.text.trim();
     FocusScope.of(context).unfocus();
+    if (ai) {
+      _searchWithAi(query);
+      return;
+    }
     context.push(
       Uri(
         path: '/search',
         queryParameters: {
           if (query.isNotEmpty) 'q': query,
-          if (ai) 'ia': '1',
           if (filters) 'filters': '1',
         },
       ).toString(),
     );
+  }
+
+  Future<void> _searchWithAi(String query) async {
+    if (query.isEmpty) return;
+    final searchId = ++_aiSearchId;
+    setState(() {
+      _aiLoading = true;
+      _aiProviders = const [];
+      _aiResponse = null;
+      _aiError = null;
+    });
+
+    try {
+      final result =
+          await (widget.aiProviderSearch ?? _searchIA.searchProviders)(
+            message: query,
+            sessionId:
+                'home-ai-search-${DateTime.now().millisecondsSinceEpoch}',
+          );
+      if (!mounted || searchId != _aiSearchId) return;
+      setState(() {
+        _aiLoading = false;
+        _aiResponse = result.response.trim().isEmpty ? null : result.response;
+        _aiProviders = result.providers;
+      });
+    } catch (_) {
+      if (!mounted || searchId != _aiSearchId) return;
+      setState(() {
+        _aiLoading = false;
+        _aiError = 'Não foi possível consultar a IA agora. Tente novamente.';
+      });
+    }
+  }
+
+  void _closeAiSearch() {
+    _aiSearchId++;
+    setState(() {
+      _aiLoading = false;
+      _aiProviders = const [];
+      _aiResponse = null;
+      _aiError = null;
+    });
   }
 
   @override
@@ -303,6 +365,30 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                         ),
                       ],
                     ),
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 280),
+                      curve: Curves.easeOutCubic,
+                      child:
+                          _aiLoading ||
+                              _aiResponse != null ||
+                              _aiError != null ||
+                              _aiProviders.isNotEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: _AiSearchBubble(
+                                query: _searchController.text.trim(),
+                                loading: _aiLoading,
+                                response: _aiResponse,
+                                error: _aiError,
+                                providers: _aiProviders,
+                                onClose: _closeAiSearch,
+                                onRetry: () => _searchWithAi(
+                                  _searchController.text.trim(),
+                                ),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
                     const SizedBox(height: 16),
                     const _PremiumOfferCard(),
                     const SizedBox(height: 16),
@@ -413,6 +499,238 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
       ),
     );
   }
+}
+
+class _AiSearchBubble extends StatelessWidget {
+  final String query;
+  final bool loading;
+  final String? response;
+  final String? error;
+  final List<ProviderModel> providers;
+  final VoidCallback onClose;
+  final VoidCallback onRetry;
+
+  const _AiSearchBubble({
+    required this.query,
+    required this.loading,
+    required this.response,
+    required this.error,
+    required this.providers,
+    required this.onClose,
+    required this.onRetry,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF9F6FB),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE5DDEA)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: .05),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: const BoxDecoration(
+                  color: AppColors.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.auto_awesome_rounded,
+                  color: Colors.white,
+                  size: 16,
+                ),
+              ),
+              const SizedBox(width: 9),
+              const Expanded(
+                child: Text(
+                  'Workin IA',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Fechar resposta da IA',
+                onPressed: onClose,
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(
+                  Icons.close_rounded,
+                  size: 19,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            child: loading
+                ? const _AiThinkingLine(key: ValueKey('thinking'))
+                : error != null
+                ? _AiSearchError(
+                    key: const ValueKey('error'),
+                    error: error!,
+                    onRetry: onRetry,
+                  )
+                : _AiSearchAnswer(
+                    key: const ValueKey('answer'),
+                    query: query,
+                    response: response,
+                    providers: providers,
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AiThinkingLine extends StatefulWidget {
+  const _AiThinkingLine({super.key});
+
+  @override
+  State<_AiThinkingLine> createState() => _AiThinkingLineState();
+}
+
+class _AiThinkingLineState extends State<_AiThinkingLine>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _animation;
+
+  @override
+  void initState() {
+    super.initState();
+    _animation = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _animation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(39, 2, 4, 12),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Text(
+              'A IA está pensando e procurando os melhores prestadores...',
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.35,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          AnimatedBuilder(
+            animation: _animation,
+            builder: (_, _) => SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                value: _animation.value,
+                strokeWidth: 2.2,
+                color: AppColors.primary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AiSearchError extends StatelessWidget {
+  final String error;
+  final VoidCallback onRetry;
+
+  const _AiSearchError({super.key, required this.error, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(39, 2, 4, 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          error,
+          style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+        ),
+        TextButton(onPressed: onRetry, child: const Text('Tentar novamente')),
+      ],
+    ),
+  );
+}
+
+class _AiSearchAnswer extends StatelessWidget {
+  final String query;
+  final String? response;
+  final List<ProviderModel> providers;
+
+  const _AiSearchAnswer({
+    super.key,
+    required this.query,
+    required this.response,
+    required this.providers,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(39, 2, 0, 0),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          response ?? 'Encontrei opções para “$query”.',
+          style: const TextStyle(
+            fontSize: 13,
+            height: 1.38,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (providers.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: Text(
+              'Não encontramos prestadores para esse pedido.',
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            ),
+          )
+        else ...[
+          Text(
+            '${providers.length} prestadores recomendados',
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 2),
+          ...providers
+              .take(3)
+              .map(
+                (provider) =>
+                    ProviderListCard(provider: provider, compact: true),
+              ),
+        ],
+      ],
+    ),
+  );
 }
 
 class _HomeNotice extends StatelessWidget {
