@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/widgets/voice_input_button.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../widgets/provider_list_card.dart';
 import '../models/provider_model.dart';
@@ -315,7 +316,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Container(
-                      height: 44,
+                      height: 48,
                       decoration: BoxDecoration(
                         color: AppColors.background,
                         borderRadius: BorderRadius.circular(12),
@@ -323,20 +324,21 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       ),
                       child: Row(
                         children: [
-                          const SizedBox(width: 12),
-                          GestureDetector(
-                            onTap: () => _submitSearch(_searchCtrl.text),
-                            child: Icon(
-                              Icons.search_rounded,
-                              size: 18,
-                              color: Colors.grey.shade400,
+                          const SizedBox(width: 4),
+                          IconButton(
+                            tooltip: 'Buscar',
+                            onPressed: () => _submitSearch(_searchCtrl.text),
+                            style: searchBarIconStyle(
+                              color: Colors.grey.shade500,
                             ),
+                            icon: const Icon(Icons.search_rounded, size: 20),
                           ),
-                          const SizedBox(width: 8),
                           Expanded(
                             child: TextField(
                               controller: _searchCtrl,
-                              autofocus: widget.openAiOnStart || _searchCtrl.text.isEmpty,
+                              autofocus:
+                                  widget.openAiOnStart ||
+                                  _searchCtrl.text.isEmpty,
                               style: const TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w500,
@@ -348,7 +350,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                   color: Colors.grey.shade400,
                                 ),
                                 border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
                                 isDense: true,
+                                filled: false,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
                               ),
                               textInputAction: TextInputAction.search,
                               onSubmitted: _submitSearch,
@@ -357,24 +365,30 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                               ),
                             ),
                           ),
+                          VoiceInputButton(
+                            controller: _searchCtrl,
+                            onText: (text) => setState(
+                              () => _filters = _filters.copyWith(query: text),
+                            ),
+                            onCompleted: _submitSearch,
+                          ),
                           if (_searchCtrl.text.isNotEmpty)
-                            GestureDetector(
-                              onTap: () {
+                            IconButton(
+                              tooltip: 'Limpar busca',
+                              onPressed: () {
                                 _searchCtrl.clear();
                                 setState(
                                   () => _filters = _filters.copyWith(query: ''),
                                 );
                                 _search();
                               },
-                              child: Padding(
-                                padding: const EdgeInsets.only(right: 10),
-                                child: Icon(
-                                  Icons.close_rounded,
-                                  size: 18,
-                                  color: Colors.grey.shade400,
-                                ),
+                              style: searchBarIconStyle(
+                                color: Colors.grey.shade500,
                               ),
-                            ),
+                              icon: const Icon(Icons.close_rounded, size: 20),
+                            )
+                          else
+                            const SizedBox(width: 4),
                         ],
                       ),
                     ),
@@ -686,10 +700,7 @@ class _SearchResultsList extends StatelessWidget {
         }
 
         if (index < results.length) {
-          return ProviderListCard(
-            provider: results[index],
-            isTop: index == 0,
-          );
+          return ProviderListCard(provider: results[index], isTop: index == 0);
         }
         index -= results.length;
 

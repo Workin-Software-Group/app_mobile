@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/speech/voice_dictation.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/voice_input_button.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../discovery/widgets/provider_horizontal_card.dart';
 import '../../discovery/widgets/provider_list_card.dart';
@@ -25,23 +27,42 @@ typedef AiProviderSearch =
 
 class ClientHomeScreen extends ConsumerStatefulWidget {
   final AiProviderSearch? aiProviderSearch;
+  final VoiceDictation? voiceDictation;
 
-  const ClientHomeScreen({super.key, this.aiProviderSearch});
+  const ClientHomeScreen({
+    super.key,
+    this.aiProviderSearch,
+    this.voiceDictation,
+  });
   @override
   ConsumerState<ClientHomeScreen> createState() => _ClientHomeScreenState();
 }
 
 class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
   final _searchController = TextEditingController();
+  final _searchFocus = FocusNode();
   final _searchIA = const SearchIAService();
   List<ProviderModel> _aiProviders = const [];
   String? _aiResponse;
   String? _aiError;
   bool _aiLoading = false;
+  bool _dictating = false;
   int _aiSearchId = 0;
 
   @override
+  void initState() {
+    super.initState();
+    _searchFocus.addListener(_onSearchFocusChange);
+  }
+
+  void _onSearchFocusChange() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    _searchFocus.removeListener(_onSearchFocusChange);
+    _searchFocus.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -297,74 +318,96 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                     ),
                     const SizedBox(height: 14),
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Expanded(
-                          child: TextField(
-                            controller: _searchController,
-                            textInputAction: TextInputAction.search,
-                            maxLength: 300,
-                            onSubmitted: (_) => _search(ai: true),
-                            decoration: InputDecoration(
-                              isDense: true,
-                              filled: true,
-                              fillColor: AppColors.surface,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 11,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 160),
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(
+                                color: _searchFocus.hasFocus || _dictating
+                                    ? AppColors.primary
+                                    : AppColors.border,
+                                width: _searchFocus.hasFocus || _dictating
+                                    ? 1.5
+                                    : 1,
                               ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(32),
-                                borderSide: const BorderSide(
-                                  color: AppColors.border,
+                            ),
+                            child: Row(
+                              children: [
+                                const SizedBox(width: 4),
+                                IconButton(
+                                  tooltip: 'Buscar com IA',
+                                  onPressed: () => _search(ai: true),
+                                  style: searchBarIconStyle(
+                                    color: AppColors.primary,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.auto_awesome_rounded,
+                                    size: 20,
+                                  ),
                                 ),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(32),
-                                borderSide: const BorderSide(
-                                  color: AppColors.border,
+                                Expanded(
+                                  child: TextField(
+                                    controller: _searchController,
+                                    focusNode: _searchFocus,
+                                    textInputAction: TextInputAction.search,
+                                    maxLength: 300,
+                                    onSubmitted: (_) => _search(ai: true),
+                                    style: const TextStyle(fontSize: 15),
+                                    decoration: InputDecoration(
+                                      hintText: _dictating
+                                          ? 'Pode falar...'
+                                          : 'Busca com IA',
+                                      counterText: '',
+                                      isDense: true,
+                                      filled: false,
+                                      fillColor: Colors.transparent,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            vertical: 12,
+                                          ),
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      disabledBorder: InputBorder.none,
+                                      errorBorder: InputBorder.none,
+                                      focusedErrorBorder: InputBorder.none,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(32),
-                                borderSide: const BorderSide(
-                                  color: AppColors.primary,
-                                  width: 1.5,
+                                VoiceInputButton(
+                                  controller: _searchController,
+                                  dictation: widget.voiceDictation,
+                                  onListeningChanged: (listening) {
+                                    if (mounted) {
+                                      setState(() => _dictating = listening);
+                                    }
+                                  },
+                                  onCompleted: (_) => _search(ai: true),
                                 ),
-                              ),
-                              prefixIconColor: AppColors.primary,
-                              hintText: 'Busca com IA',
-                              counterText: '',
-                              prefixIcon: IconButton(
-                                constraints: const BoxConstraints(
-                                  minWidth: 42,
-                                  minHeight: 42,
+                                IconButton(
+                                  tooltip: 'Buscar serviço',
+                                  onPressed: () => _search(ai: true),
+                                  style: searchBarIconStyle(),
+                                  icon: const Icon(
+                                    Icons.arrow_forward_rounded,
+                                    size: 20,
+                                  ),
                                 ),
-                                padding: EdgeInsets.zero,
-                                tooltip: 'Buscar com IA',
-                                onPressed: () => _search(ai: true),
-                                icon: const Icon(
-                                  Icons.auto_awesome_rounded,
-                                  size: 20,
-                                ),
-                              ),
-                              suffixIcon: IconButton(
-                                constraints: const BoxConstraints(
-                                  minWidth: 42,
-                                  minHeight: 42,
-                                ),
-                                padding: EdgeInsets.zero,
-                                onPressed: () => _search(ai: true),
-                                tooltip: 'Buscar serviço',
-                                icon: const Icon(Icons.arrow_forward, size: 20),
-                              ),
+                                const SizedBox(width: 4),
+                              ],
                             ),
                           ),
                         ),
+                        const SizedBox(width: 4),
                         IconButton(
                           tooltip: 'Filtrar prestadores',
                           onPressed: () => _search(filters: true),
-                          icon: const Icon(Icons.tune_rounded),
+                          style: searchBarIconStyle(),
+                          icon: const Icon(Icons.tune_rounded, size: 22),
                         ),
                       ],
                     ),
