@@ -8,6 +8,7 @@ import '../../discovery/widgets/provider_horizontal_card.dart';
 import '../../discovery/widgets/provider_list_card.dart';
 import '../../discovery/models/provider_model.dart';
 import '../../discovery/services/search_ia_service.dart';
+import '../../discovery/services/search_ia_session.dart';
 import '../../profile/screens/addresses_screen.dart';
 import '../providers/home_provider.dart';
 import '../services/platform_settings_service.dart';
@@ -77,8 +78,10 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
       final result =
           await (widget.aiProviderSearch ?? _searchIA.searchProviders)(
             message: query,
-            sessionId:
-                'home-ai-search-${DateTime.now().millisecondsSinceEpoch}',
+            sessionId: buildSearchIASessionId(
+              ref.read(authProvider).user?.id,
+              scope: 'home',
+            ),
           );
       if (!mounted || searchId != _aiSearchId) return;
       setState(() {

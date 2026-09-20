@@ -146,7 +146,11 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       _urgencia = draft.urgency;
       if (draft.categoryId != null) _categoriaId = draft.categoryId;
     });
-    _showSnack('Rascunho preenchido com IA');
+    _showSnack(
+      draft.isLocalFallback
+          ? 'Rascunho local aplicado (IA indisponivel)'
+          : 'Rascunho preenchido com IA',
+    );
   }
 
   _AiRequestDraft _buildAiDraft(
@@ -162,6 +166,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       description: description,
       urgency: _suggestUrgency(cleanPrompt),
       categoryId: _suggestCategoryId(cleanPrompt, categories),
+      isLocalFallback: true,
     );
   }
 
@@ -187,6 +192,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       categoryId:
           _categoryIdFromHint(result.categoryHint, categories) ??
           _suggestCategoryId(prompt, categories),
+      isLocalFallback: false,
     );
   }
 
@@ -806,12 +812,14 @@ class _AiRequestDraft {
   final String description;
   final String urgency;
   final String? categoryId;
+  final bool isLocalFallback;
 
   const _AiRequestDraft({
     required this.title,
     required this.description,
     required this.urgency,
     required this.categoryId,
+    this.isLocalFallback = false,
   });
 }
 
@@ -835,7 +843,6 @@ class _AiRequestSheetState extends State<_AiRequestSheet> {
   final _promptCtrl = TextEditingController();
   _AiRequestDraft? _draft;
   bool _isGenerating = false;
-  String? _error;
 
   @override
   void dispose() {
@@ -847,10 +854,7 @@ class _AiRequestSheetState extends State<_AiRequestSheet> {
     final prompt = _promptCtrl.text.trim();
     if (prompt.length < 12) return;
 
-    setState(() {
-      _isGenerating = true;
-      _error = null;
-    });
+    setState(() => _isGenerating = true);
 
     try {
       final draft = await widget.generateDraft(prompt, widget.categories);
@@ -858,11 +862,7 @@ class _AiRequestSheetState extends State<_AiRequestSheet> {
       setState(() => _draft = draft);
     } catch (_) {
       if (!mounted) return;
-      setState(() {
-        _draft = widget.buildDraft(prompt, widget.categories);
-        _error =
-            'Nao foi possivel consultar a IA agora. Geramos um rascunho local.';
-      });
+      setState(() => _draft = widget.buildDraft(prompt, widget.categories));
     } finally {
       if (mounted) setState(() => _isGenerating = false);
     }
@@ -957,16 +957,6 @@ class _AiRequestSheetState extends State<_AiRequestSheet> {
                 ),
               ),
               const SizedBox(height: 12),
-              if (_error != null) ...[
-                Text(
-                  _error!,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 10),
-              ],
               if (_draft != null) _AiDraftPreview(draft: _draft!),
               const SizedBox(height: 16),
               Row(
@@ -1035,17 +1025,45 @@ class _AiDraftPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLocal = draft.isLocalFallback;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.primaryLight.withValues(alpha: 0.55),
+        color: isLocal
+            ? AppColors.warningLight
+            : AppColors.primaryLight.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.22)),
+        border: Border.all(
+          color: isLocal
+              ? AppColors.warning.withValues(alpha: 0.35)
+              : AppColors.primary.withValues(alpha: 0.22),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Row(
+            children: [
+              Icon(
+                isLocal
+                    ? Icons.edit_note_rounded
+                    : Icons.auto_awesome_rounded,
+                size: 16,
+                color: isLocal ? AppColors.warning : AppColors.primary,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                isLocal ? 'Rascunho local' : 'Gerado pela IA',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: isLocal ? AppColors.warning : AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Text(
             draft.title,
             maxLines: 1,

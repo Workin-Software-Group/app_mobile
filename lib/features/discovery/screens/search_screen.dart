@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../widgets/provider_list_card.dart';
 import '../models/provider_model.dart';
 import '../services/search_ia_service.dart';
+import '../services/search_ia_session.dart';
 
 // ── Filter state ──────────────────────────────────────────────────────────────
 class _Filters {
@@ -108,8 +110,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   late _Filters _filters;
   late TextEditingController _searchCtrl;
   final _searchIA = const SearchIAService();
-  late final String _aiSessionId;
   List<ProviderModel> _results = [];
+  List<ProviderModel> _aiSuggestedProviders = const [];
   String? _aiResponse;
   String? _aiError;
   bool _loading = false;
@@ -134,7 +136,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       ],
     );
     _searchCtrl = TextEditingController(text: widget.initialQuery ?? '');
-    _aiSessionId = 'mobile-search-${DateTime.now().millisecondsSinceEpoch}';
     _search();
     if (widget.openFiltersOnStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -156,7 +157,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       _loading = true;
       _aiLoading = query.isNotEmpty;
       _aiError = null;
-      if (query.isEmpty) _aiResponse = null;
+      if (query.isEmpty) {
+        _aiResponse = null;
+        _aiSuggestedProviders = const [];
+      }
       _error = null;
     });
     try {
@@ -211,13 +215,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
 
     try {
-      final result = await _searchIA.search(
+      final result = await _searchIA.searchProviders(
         message: query,
-        sessionId: _aiSessionId,
+        sessionId: buildSearchIASessionId(
+          ref.read(currentUserProvider)?.id,
+          scope: 'search',
+        ),
       );
       if (!mounted || serial != _searchSerial) return;
       setState(() {
         _aiResponse = result.response.trim().isEmpty ? null : result.response;
+        _aiSuggestedProviders = mergeAiSuggestedProviders(
+          restResults: _results,
+          aiProviders: result.providers,
+        );
         _aiLoading = false;
       });
     } catch (e) {
@@ -540,47 +551,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         ],
                       ),
                     )
-                  : _results.isEmpty
-                  ? _SearchResultsList(
+                  : _SearchResultsList(
                       aiResponse: _aiResponse,
                       aiLoading: _aiLoading,
                       aiError: _aiError,
                       results: _results,
+                      aiSuggestedProviders: _aiSuggestedProviders,
                       query: _filters.query,
                       onClear: () {
                         _searchCtrl.clear();
                         setState(() => _filters = const _Filters());
                         _search();
-                      },
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                      itemCount:
-                          _results.length +
-                          ((_aiResponse != null ||
-                                  _aiLoading ||
-                                  _aiError != null)
-                              ? 1
-                              : 0),
-                      separatorBuilder: (context, index) =>
-                          const Divider(height: 1, color: Color(0xFFF5F5F5)),
-                      itemBuilder: (_, i) {
-                        final showAi =
-                            _aiResponse != null ||
-                            _aiLoading ||
-                            _aiError != null;
-                        if (showAi && i == 0) {
-                          return _SearchIACard(
-                            response: _aiResponse,
-                            loading: _aiLoading,
-                            error: _aiError,
-                          );
-                        }
-                        final index = showAi ? i - 1 : i;
-                        return ProviderListCard(
-                          provider: _results[index],
-                          isTop: index == 0,
-                        );
                       },
                     ),
             ),
@@ -655,6 +636,7 @@ class _SearchResultsList extends StatelessWidget {
   final bool aiLoading;
   final String? aiError;
   final List<ProviderModel> results;
+  final List<ProviderModel> aiSuggestedProviders;
   final String query;
   final VoidCallback onClear;
 
@@ -663,38 +645,96 @@ class _SearchResultsList extends StatelessWidget {
     required this.aiLoading,
     required this.aiError,
     required this.results,
+    required this.aiSuggestedProviders,
     required this.query,
     required this.onClear,
   });
 
+  int _itemCount(bool showAi, bool showAiSuggested) {
+    var count = results.length;
+    if (showAi) count++;
+    if (showAiSuggested) count += 1 + aiSuggestedProviders.length;
+    if (count == 0) count++;
+    return count;
+  }
+
   @override
   Widget build(BuildContext context) {
     final showAi = aiResponse != null || aiLoading || aiError != null;
-    if (!showAi && results.isEmpty) {
+    final showAiSuggested = aiSuggestedProviders.isNotEmpty;
+    if (!showAi && results.isEmpty && !showAiSuggested) {
       return _EmptySearch(query: query, onClear: onClear);
     }
 
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-      itemCount: results.length + (showAi ? 1 : 0) + (results.isEmpty ? 1 : 0),
+      itemCount: _itemCount(showAi, showAiSuggested),
       separatorBuilder: (context, index) =>
           const Divider(height: 1, color: Color(0xFFF5F5F5)),
       itemBuilder: (_, i) {
-        if (showAi && i == 0) {
-          return _SearchIACard(
-            response: aiResponse,
-            loading: aiLoading,
-            error: aiError,
+        var index = i;
+
+        if (showAi) {
+          if (index == 0) {
+            return _SearchIACard(
+              response: aiResponse,
+              loading: aiLoading,
+              error: aiError,
+            );
+          }
+          index--;
+        }
+
+        if (index < results.length) {
+          return ProviderListCard(
+            provider: results[index],
+            isTop: index == 0,
           );
         }
+        index -= results.length;
 
-        final index = showAi ? i - 1 : i;
-        if (index >= results.length) {
-          return _EmptySearch(query: query, onClear: onClear);
+        if (showAiSuggested) {
+          if (index == 0) return const _AiSuggestedHeader();
+          final aiIndex = index - 1;
+          if (aiIndex < aiSuggestedProviders.length) {
+            return ProviderListCard(
+              provider: aiSuggestedProviders[aiIndex],
+              isAiSuggested: true,
+            );
+          }
         }
 
-        return ProviderListCard(provider: results[index], isTop: index == 0);
+        return _EmptySearch(query: query, onClear: onClear);
       },
+    );
+  }
+}
+
+class _AiSuggestedHeader extends StatelessWidget {
+  const _AiSuggestedHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 8, 0, 4),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.auto_awesome_rounded,
+            size: 16,
+            color: AppColors.primary,
+          ),
+          const SizedBox(width: 6),
+          const Text(
+            'Sugeridos pela IA',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
