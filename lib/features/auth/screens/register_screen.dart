@@ -1,7 +1,9 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_text_field.dart';
@@ -37,6 +39,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   );
   String _tipoUsuario = 'CLIENTE';
   bool _aceitouTermos = false;
+  late final TapGestureRecognizer _reconhecedorTermos;
+  late final TapGestureRecognizer _reconhecedorPrivacidade;
+
+  static const _urlTermosDeUso = 'https://appworkin.com.br/termos-de-uso';
+  static const _urlPoliticaDePrivacidade =
+      'https://appworkin.com.br/politica-de-privacidade';
 
   @override
   void initState() {
@@ -47,6 +55,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (widget.emailPreenchido != null) {
       _controladorEmail.text = widget.emailPreenchido!;
     }
+    _reconhecedorTermos = TapGestureRecognizer()
+      ..onTap = () => _abrirLink(_urlTermosDeUso);
+    _reconhecedorPrivacidade = TapGestureRecognizer()
+      ..onTap = () => _abrirLink(_urlPoliticaDePrivacidade);
+  }
+
+  Future<void> _abrirLink(String url) async {
+    final uri = Uri.parse(url);
+    final aberto = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!aberto && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Não foi possível abrir o link')),
+      );
+    }
   }
 
   @override
@@ -56,6 +78,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _controladorTelefone.dispose();
     _controladorSenha.dispose();
     _controladorConfirmacaoSenha.dispose();
+    _reconhecedorTermos.dispose();
+    _reconhecedorPrivacidade.dispose();
     super.dispose();
   }
 
@@ -307,29 +331,31 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     child: Padding(
                       padding: const EdgeInsets.only(top: 10),
                       child: RichText(
-                        text: const TextSpan(
-                          style: TextStyle(
+                        text: TextSpan(
+                          style: const TextStyle(
                             fontSize: 13,
                             color: AppColors.textSecondary,
                           ),
                           children: [
-                            TextSpan(text: 'Aceito os '),
+                            const TextSpan(text: 'Aceito os '),
                             TextSpan(
                               text: 'Termos de Uso',
-                              style: TextStyle(
+                              style: const TextStyle(
                                 color: AppColors.textPrimary,
                                 fontWeight: FontWeight.w600,
                                 decoration: TextDecoration.underline,
                               ),
+                              recognizer: _reconhecedorTermos,
                             ),
-                            TextSpan(text: ' e a '),
+                            const TextSpan(text: ' e a '),
                             TextSpan(
                               text: 'Política de Privacidade',
-                              style: TextStyle(
+                              style: const TextStyle(
                                 color: AppColors.textPrimary,
                                 fontWeight: FontWeight.w600,
                                 decoration: TextDecoration.underline,
                               ),
+                              recognizer: _reconhecedorPrivacidade,
                             ),
                           ],
                         ),
