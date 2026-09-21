@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/solicitante_info.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../chat/screens/chats_list_screen.dart';
 import '../../orders/models/order_model.dart';
@@ -41,15 +42,13 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
         color: AppColors.primary,
         displacement: 120,
         onRefresh: () => ref.refresh(providerHomeProvider.future),
-        child: SingleChildScrollView(
+        child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // ══════════════════════════════════════════════════════════
-              // DARK HEADER
-              // ══════════════════════════════════════════════════════════
-              Container(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Container(
+                width: double.infinity,
+                padding: EdgeInsets.fromLTRB(20, topPad + 20, 20, 26),
                 decoration: const BoxDecoration(
                   color: Color(0xFF1C0B2E),
                   borderRadius: BorderRadius.only(
@@ -57,13 +56,10 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                     bottomRight: Radius.circular(28),
                   ),
                 ),
-                padding: EdgeInsets.fromLTRB(20, topPad + 20, 20, 26),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // ── Row: avatar + greeting + notif ──────────────
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Tooltip(
                           message: 'Meu perfil',
@@ -77,7 +73,6 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        // Greeting
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -107,7 +102,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                             ],
                           ),
                         ),
-                        // Notification badge
+                        const SizedBox(width: 12),
                         Tooltip(
                           message: 'Notificações',
                           child: GestureDetector(
@@ -132,8 +127,6 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                       ],
                     ),
                     const SizedBox(height: 16),
-
-                    // ── Stats row ───────────────────────────────────
                     homeAsync.when(
                       loading: () => const SizedBox(height: 70),
                       error: (_, _) => const SizedBox(height: 70),
@@ -177,77 +170,56 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                   ],
                 ),
               ),
-
-              const SizedBox(height: 16),
-
-              if (homeAsync.hasError)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: _HomeErrorBanner(
-                    onRetry: () => ref.invalidate(providerHomeProvider),
-                  ),
-                ),
-
-              // ══════════════════════════════════════════════════════════
-              // QUICK ACTIONS
-              // ══════════════════════════════════════════════════════════
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 16,
-                    horizontal: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.06),
-                        blurRadius: 12,
-                        offset: const Offset(0, 2),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (homeAsync.hasError)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: _HomeErrorBanner(
+                          onRetry: () => ref.invalidate(providerHomeProvider),
+                        ),
                       ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      _QuickAction(
-                        icon: Icons.description_outlined,
-                        label: 'Solicitações',
-                        badge:
-                            (homeAsync.valueOrNull?.openRequests.length ?? 0) >
-                                0
-                            ? '${homeAsync.valueOrNull!.openRequests.length}'
-                            : null,
-                        onTap: () => context.go('/provider/requests'),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: Row(
+                        children: [
+                          _QuickAction(
+                            icon: Icons.description_outlined,
+                            label: 'Solicitações',
+                            badge:
+                                (homeAsync.valueOrNull?.openRequests.length ??
+                                        0) >
+                                    0
+                                ? '${homeAsync.valueOrNull!.openRequests.length}'
+                                : null,
+                            onTap: () => context.go('/provider/requests'),
+                          ),
+                          _QuickAction(
+                            icon: Icons.calendar_today_outlined,
+                            label: 'Agenda',
+                            onTap: () => context.push('/provider/schedule'),
+                          ),
+                          _QuickAction(
+                            icon: Icons.account_balance_wallet_outlined,
+                            label: 'Carteira',
+                            onTap: () => context.push('/wallet'),
+                          ),
+                          _QuickAction(
+                            icon: Icons.chat_bubble_outline_rounded,
+                            label: 'Chats',
+                            badge: totalUnread > 0 ? '$totalUnread' : null,
+                            onTap: () => context.push('/provider/messages'),
+                          ),
+                        ],
                       ),
-                      _QuickAction(
-                        icon: Icons.calendar_today_outlined,
-                        label: 'Agenda',
-                        onTap: () => context.push('/provider/schedule'),
-                      ),
-                      _QuickAction(
-                        icon: Icons.account_balance_wallet_outlined,
-                        label: 'Carteira',
-                        onTap: () => context.push('/wallet'),
-                      ),
-                      _QuickAction(
-                        icon: Icons.chat_bubble_outline_rounded,
-                        label: 'Chats',
-                        badge: totalUnread > 0 ? '$totalUnread' : null,
-                        onTap: () => context.push('/provider/messages'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              // ══════════════════════════════════════════════════════════
-              // SOLICITAÇÕES COMPATÍVEIS
-              // ══════════════════════════════════════════════════════════
-              homeAsync.when(
+                    ),
+                    const SizedBox(height: 4),
+                    homeAsync.when(
                 loading: () => const Padding(
                   padding: EdgeInsets.all(32),
                   child: Center(
@@ -271,9 +243,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Section header
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                        padding: const EdgeInsets.only(bottom: 12),
                         child: Row(
                           children: [
                             const Expanded(
@@ -303,7 +274,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                       ),
                       if (reqs.isEmpty)
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                          padding: const EdgeInsets.only(bottom: 20),
                           child: _HomeNotice(
                             icon: Icons.inbox_outlined,
                             label: 'Nenhuma solicitação em aberto no momento',
@@ -312,19 +283,17 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                         )
                       else
                         SizedBox(
-                          height: 210,
-                          child: ListView(
+                          height:
+                              148 + MediaQuery.textScalerOf(context).scale(64),
+                          child: ListView.separated(
                             scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                            children: reqs
-                                .take(6)
-                                .map(
-                                  (r) => Padding(
-                                    padding: const EdgeInsets.only(right: 12),
-                                    child: _RequestCard(request: r),
-                                  ),
-                                )
-                                .toList(),
+                            padding: const EdgeInsets.only(bottom: 4),
+                            itemCount: reqs.take(6).length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: 12),
+                            itemBuilder: (_, index) => _RequestCard(
+                              request: reqs[index],
+                            ),
                           ),
                         ),
                       const SizedBox(height: 20),
@@ -332,11 +301,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                   );
                 },
               ),
-
-              // ══════════════════════════════════════════════════════════
-              // AGENDA DE HOJE
-              // ══════════════════════════════════════════════════════════
-              homeAsync.when(
+                    homeAsync.when(
                 loading: () => const Padding(
                   padding: EdgeInsets.all(32),
                   child: Center(
@@ -351,37 +316,31 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      padding: const EdgeInsets.only(bottom: 12),
                       child: Row(
                         children: [
-                          Expanded(
-                            child: Row(
-                              children: [
-                                const Flexible(
-                                  child: Text(
-                                    'Agenda de hoje',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                if (d.todayOrders.isNotEmpty) ...[
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    '· ${d.todayOrders.length}',
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.primary,
-                                    ),
-                                  ),
-                                ],
-                              ],
+                          const Expanded(
+                            child: Text(
+                              'Agenda de hoje',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
+                          if (d.todayOrders.isNotEmpty) ...[
+                            Text(
+                              '${d.todayOrders.length}',
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
                           TextButton(
                             onPressed: () => context.push('/provider/schedule'),
                             child: const Text('Ver semana'),
@@ -391,7 +350,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                     ),
                     if (d.todayOrders.isEmpty)
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                        padding: const EdgeInsets.only(bottom: 16),
                         child: Container(
                           padding: const EdgeInsets.all(18),
                           decoration: BoxDecoration(
@@ -423,26 +382,26 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                     else
                       ...d.todayOrders.map(
                         (o) => Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                          padding: const EdgeInsets.only(bottom: 10),
                           child: _AgendaCard(order: o),
                         ),
                       ),
                   ],
                 ),
               ),
-
-              // KYC banner
-              homeAsync.when(
-                loading: () => const SizedBox(),
-                error: (_, _) => const SizedBox(),
-                data: (d) => d.kycStatus == 'APROVADO'
-                    ? const SizedBox()
-                    : _KycBanner(status: d.kycStatus),
+                    homeAsync.when(
+                      loading: () => const SizedBox(),
+                      error: (_, _) => const SizedBox(),
+                      data: (d) => d.kycStatus == 'APROVADO'
+                          ? const SizedBox()
+                          : _KycBanner(status: d.kycStatus),
+                    ),
+                    const SizedBox(height: 120),
+                  ],
+                ),
               ),
-
-              const SizedBox(height: 120),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -463,7 +422,7 @@ class _HomeNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
+    margin: const EdgeInsets.only(bottom: 8),
     child: ListTile(
       leading: Icon(icon),
       title: Text(label, style: const TextStyle(fontSize: 13)),
@@ -577,13 +536,17 @@ class _QuickAction extends StatelessWidget {
               clipBehavior: Clip.none,
               children: [
                 Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryLight,
-                    borderRadius: BorderRadius.circular(15),
+                  width: 64,
+                  height: 64,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFF0EAF4),
+                    shape: BoxShape.circle,
                   ),
-                  child: Icon(icon, size: 24, color: AppColors.primary),
+                  child: Icon(
+                    icon,
+                    size: 28,
+                    color: const Color(0xFF593669),
+                  ),
                 ),
                 if (badge != null)
                   Positioned(
@@ -613,10 +576,14 @@ class _QuickAction extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 12,
+                height: 1.3,
                 fontWeight: FontWeight.w600,
-                color: AppColors.textSecondary,
+                color: AppColors.textPrimary,
               ),
             ),
           ],
@@ -637,171 +604,113 @@ class _RequestCard extends StatelessWidget {
     final isUrgente = request.urgencia == 'ALTA';
     final clienteName = request.clienteNome ?? 'Cliente';
     final bairro = request.enderecoBairro;
-    final categoria = request.categoriaNome;
+    final categoria = request.categoriaNome ?? 'Serviço';
+    final titulo = request.titulo.trim().isEmpty
+        ? 'Solicitação sem título'
+        : request.titulo;
 
-    return GestureDetector(
-      onTap: () =>
-          context.push('/provider/requests/${Uri.encodeComponent(request.id)}'),
-      child: Container(
-        width: 220,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: isUrgente
-                ? AppColors.error.withValues(alpha: 0.35)
-                : const Color(0xFFE8E8E6),
-            width: isUrgente ? 1.5 : 1,
+    return SizedBox(
+      width: 132,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => context.push(
+            '/provider/requests/${Uri.encodeComponent(request.id)}',
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // URGENTE badge
-            if (isUrgente) ...[
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.error,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: const Text(
-                  '✦ URGENTE',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    letterSpacing: 0.3,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-            ],
-            // Avatar + name
-            Row(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            child: Column(
               children: [
-                AppAvatar(
-                  name: clienteName,
-                  imageUrl: request.clienteFoto,
-                  radius: 16,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'SOLICITANTE',
-                        style: TextStyle(
-                          fontSize: 8,
-                          letterSpacing: 0.2,
-                          color: AppColors.textTertiary,
-                          fontWeight: FontWeight.w700,
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    SolicitanteAvatar(
+                      name: clienteName,
+                      photoUrl: request.clienteFoto,
+                      radius: 40,
+                    ),
+                    if (isUrgente)
+                      Positioned(
+                        top: 0,
+                        right: 0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.error,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: AppColors.background),
+                          ),
+                          child: const Text(
+                            'URGENTE',
+                            style: TextStyle(
+                              fontSize: 8,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              letterSpacing: 0.2,
+                            ),
+                          ),
                         ),
                       ),
-                      Text(
-                        clienteName,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  titulo,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.2,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  categoria,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      bairro != null
+                          ? Icons.location_on_outlined
+                          : Icons.person_outline_rounded,
+                      size: 15,
+                      color: AppColors.textTertiary,
+                    ),
+                    const SizedBox(width: 3),
+                    Flexible(
+                      child: Text(
+                        bairro ?? clienteName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                if (categoria != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.dark,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      categoria,
-                      style: const TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                      maxLines: 1,
-                    ),
-                  ),
               ],
             ),
-            const SizedBox(height: 10),
-            // Title
-            Text(
-              request.titulo,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                height: 1.2,
-                color: Color(0xFF1A1A1A),
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 6),
-            // Location
-            if (bairro != null)
-              Row(
-                children: [
-                  const Icon(
-                    Icons.location_on_outlined,
-                    size: 12,
-                    color: AppColors.textTertiary,
-                  ),
-                  const SizedBox(width: 2),
-                  Expanded(
-                    child: Text(
-                      bairro,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            const Spacer(),
-            // CTA
-            Align(
-              alignment: Alignment.centerRight,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Text(
-                  'Ver detalhes',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -871,10 +780,9 @@ class _AgendaCard extends StatelessWidget {
               margin: const EdgeInsets.symmetric(horizontal: 12),
               color: const Color(0xFFE8E8E6),
             ),
-            AppAvatar(
+            SolicitanteAvatar(
               name: clienteName,
-              imageUrl: order.clienteFoto,
-              radius: 18,
+              photoUrl: order.clienteFoto,
             ),
             const SizedBox(width: 10),
             // Info
@@ -1039,7 +947,7 @@ class _KycBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final isPendente = status == 'PENDENTE';
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: isPendente ? AppColors.warningLight : AppColors.primaryLight,

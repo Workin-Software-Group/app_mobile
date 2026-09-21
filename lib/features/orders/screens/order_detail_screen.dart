@@ -5,6 +5,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/solicitante_info.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../models/order_model.dart';
 import '../services/order_response_parser.dart';
@@ -267,7 +268,8 @@ class _OrderDetailBody extends StatelessWidget {
                       ? (order.clienteNome ?? 'Cliente')
                       : (order.prestadorNome ?? 'Prestador'),
                   photo: isProvider ? order.clienteFoto : order.prestadorFoto,
-                  subtitle: isProvider ? 'Cliente' : '4.9 · Eletricista',
+                  subtitle: isProvider ? null : '4.9 · Eletricista',
+                  showSolicitanteStyle: isProvider,
                   chatId: order.chatId,
                   otherName: isProvider
                       ? (order.clienteNome ?? 'Cliente')
@@ -308,17 +310,24 @@ class _OrderDetailBody extends StatelessWidget {
 
 // ── Card do prestador ─────────────────────────────────────────────────────
 class _PersonCard extends StatelessWidget {
-  final String name, subtitle;
-  final String? photo, chatId, otherName, otherPhoto, codigoOs;
+  final String name;
+  final String? subtitle;
+  final String? photo;
+  final String? chatId;
+  final String? otherName;
+  final String? otherPhoto;
+  final String? codigoOs;
+  final bool showSolicitanteStyle;
 
   const _PersonCard({
     required this.name,
-    required this.subtitle,
+    this.subtitle,
     this.photo,
     this.chatId,
     this.otherName,
     this.otherPhoto,
     this.codigoOs,
+    this.showSolicitanteStyle = false,
   });
 
   @override
@@ -333,29 +342,45 @@ class _PersonCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          AppAvatar(name: name, imageUrl: photo, radius: 22),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                  ),
+          if (showSolicitanteStyle)
+            Expanded(
+              child: SolicitanteInfo(
+                name: name,
+                photoUrl: photo,
+                radius: SolicitanteAvatarSize.md,
+                nameStyle: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
                 ),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
+              ),
+            )
+          else ...[
+            AppAvatar(name: name, imageUrl: photo, radius: 22),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
                   ),
-                ),
-              ],
+                  if (subtitle != null)
+                    Text(
+                      subtitle!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
+          ],
           // Botão chat
           if (chatIdentifier != null)
             GestureDetector(

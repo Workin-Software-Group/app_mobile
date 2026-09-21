@@ -6,6 +6,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/providers/kyc_status_provider.dart';
 import '../../../core/utils/kyc_guard.dart';
+import '../../../core/widgets/voice_input_button.dart';
 import '../../discovery/services/search_ia_service.dart';
 import 'requests_list_screen.dart';
 import '../services/request_response_parser.dart';
@@ -146,7 +147,11 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       _urgencia = draft.urgency;
       if (draft.categoryId != null) _categoriaId = draft.categoryId;
     });
-    _showSnack('Rascunho preenchido com IA');
+    _showSnack(
+      draft.isLocalFallback
+          ? 'Rascunho local aplicado (IA indisponivel)'
+          : 'Rascunho preenchido com IA',
+    );
   }
 
   _AiRequestDraft _buildAiDraft(
@@ -162,6 +167,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       description: description,
       urgency: _suggestUrgency(cleanPrompt),
       categoryId: _suggestCategoryId(cleanPrompt, categories),
+      isLocalFallback: true,
     );
   }
 
@@ -187,6 +193,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       categoryId:
           _categoryIdFromHint(result.categoryHint, categories) ??
           _suggestCategoryId(prompt, categories),
+      isLocalFallback: false,
     );
   }
 
@@ -806,12 +813,14 @@ class _AiRequestDraft {
   final String description;
   final String urgency;
   final String? categoryId;
+  final bool isLocalFallback;
 
   const _AiRequestDraft({
     required this.title,
     required this.description,
     required this.urgency,
     required this.categoryId,
+    this.isLocalFallback = false,
   });
 }
 
@@ -835,6 +844,7 @@ class _AiRequestSheetState extends State<_AiRequestSheet> {
   final _promptCtrl = TextEditingController();
   _AiRequestDraft? _draft;
   bool _isGenerating = false;
+  bool _dictating = false;
   String? _error;
 
   @override
@@ -845,8 +855,8 @@ class _AiRequestSheetState extends State<_AiRequestSheet> {
 
   Future<void> _generate() async {
     final prompt = _promptCtrl.text.trim();
-    if (prompt.length < 12) return;
-
+    if (_isGenerating || prompt.length < 8) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _isGenerating = true;
       _error = null;
@@ -855,23 +865,43 @@ class _AiRequestSheetState extends State<_AiRequestSheet> {
     try {
       final draft = await widget.generateDraft(prompt, widget.categories);
       if (!mounted) return;
-      setState(() => _draft = draft);
-    } catch (_) {
+      setState(() {
+        _draft = draft;
+        _isGenerating = false;
+      });
+    } catch (error) {
       if (!mounted) return;
       setState(() {
-        _draft = widget.buildDraft(prompt, widget.categories);
-        _error =
-            'Nao foi possivel consultar a IA agora. Geramos um rascunho local.';
+        _isGenerating = false;
+        _error = _mensagemDeFalha(error);
       });
-    } finally {
-      if (mounted) setState(() => _isGenerating = false);
     }
+  }
+
+  String _mensagemDeFalha(Object error) {
+    if (error is DioException) {
+      if (error.type == DioExceptionType.connectionError ||
+          error.type == DioExceptionType.connectionTimeout) {
+        return 'Não foi possível conectar à IA. Confira a conexão e tente novamente.';
+      }
+      return ApiException.fromDio(error).message;
+    }
+    return 'Não foi possível consultar a IA agora. Tente novamente.';
+  }
+
+  void _usarRascunhoLocal() {
+    final prompt = _promptCtrl.text.trim();
+    if (prompt.length < 8) return;
+    setState(() {
+      _error = null;
+      _draft = widget.buildDraft(prompt, widget.categories);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.of(context).viewInsets.bottom;
-    final canGenerate = _promptCtrl.text.trim().length >= 12;
+    final canGenerate = !_isGenerating && _promptCtrl.text.trim().length >= 8;
 
     return AnimatedPadding(
       duration: const Duration(milliseconds: 180),
@@ -881,146 +911,275 @@ class _AiRequestSheetState extends State<_AiRequestSheet> {
           color: AppColors.surface,
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: SafeArea(
           top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 42,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(2),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryLight,
-                      borderRadius: BorderRadius.circular(12),
+                const SizedBox(height: 16),
+                const Row(
+                  children: [
+                    _AiSheetAvatar(),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Preencher com IA',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Fale ou escreva o serviço e envie para a IA.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.auto_awesome_rounded,
-                      color: AppColors.primary,
-                      size: 20,
+                  ],
+                ),
+                const SizedBox(height: 16),
+                if (_isGenerating)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: _AiStatusLine(
+                      text: 'Consultando a IA e montando o rascunho...',
+                      loading: true,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Text(
-                      'Preencher com IA',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
+                if (_error != null) ...[
+                  _LoadInlineError(message: _error!, onRetry: _generate),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _usarRascunhoLocal,
+                      child: const Text('Preencher sem IA'),
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _promptCtrl,
-                minLines: 4,
-                maxLines: 6,
-                maxLength: 420,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  hintText:
-                      'Ex: preciso trocar um chuveiro queimado hoje, talvez precise revisar a fiacao do banheiro.',
-                  counterText: '',
-                  filled: true,
-                  fillColor: AppColors.background,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: AppColors.border),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: AppColors.border),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(
-                      color: AppColors.primary,
-                      width: 2,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              if (_error != null) ...[
-                Text(
-                  _error!,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 10),
-              ],
-              if (_draft != null) _AiDraftPreview(draft: _draft!),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Text('Cancelar'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 2,
-                    child: ElevatedButton.icon(
-                      onPressed: _isGenerating
-                          ? null
-                          : _draft == null
-                          ? canGenerate
-                                ? _generate
-                                : null
-                          : () => Navigator.of(context).pop(_draft),
+                if (_draft != null) ...[
+                  _AiDraftPreview(draft: _draft!),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.of(context).pop(_draft),
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      icon: _isGenerating
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Icon(
-                              _draft == null
-                                  ? Icons.auto_awesome_rounded
-                                  : Icons.check_rounded,
-                              size: 18,
-                            ),
-                      label: Text(_draft == null ? 'Gerar rascunho' : 'Usar'),
+                      child: const Text('Usar rascunho'),
                     ),
                   ),
+                  const SizedBox(height: 12),
                 ],
-              ),
-            ],
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        decoration: BoxDecoration(
+                          color: AppColors.background,
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                            color: _dictating
+                                ? AppColors.primary
+                                : AppColors.border,
+                          ),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _promptCtrl,
+                                enabled: !_isGenerating,
+                                minLines: 1,
+                                maxLines: 5,
+                                maxLength: 420,
+                                textCapitalization:
+                                    TextCapitalization.sentences,
+                                onChanged: (_) => setState(() {}),
+                                decoration: InputDecoration(
+                                  hintText: _dictating
+                                      ? 'Pode falar...'
+                                      : 'Descreva o serviço...',
+                                  hintStyle: const TextStyle(
+                                    fontSize: 14,
+                                    color: AppColors.textTertiary,
+                                  ),
+                                  counterText: '',
+                                  isDense: true,
+                                  filled: false,
+                                  fillColor: Colors.transparent,
+                                  contentPadding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    12,
+                                    8,
+                                    12,
+                                  ),
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  disabledBorder: InputBorder.none,
+                                ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.only(right: 4),
+                              child: VoiceInputButton(
+                                controller: _promptCtrl,
+                                maxLength: 420,
+                                tooltip: 'Ditar pedido',
+                                onText: (_) => setState(() {}),
+                                onListeningChanged: (listening) {
+                                  if (mounted) {
+                                    setState(() => _dictating = listening);
+                                  }
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _SendIaButton(
+                      enabled: canGenerate,
+                      loading: _isGenerating,
+                      onPressed: _generate,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AiSheetAvatar extends StatelessWidget {
+  const _AiSheetAvatar();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 38,
+      height: 38,
+      decoration: BoxDecoration(
+        color: AppColors.primaryLight,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: const Icon(
+        Icons.auto_awesome_rounded,
+        color: AppColors.primary,
+        size: 20,
+      ),
+    );
+  }
+}
+
+class _AiStatusLine extends StatelessWidget {
+  final String text;
+  final bool loading;
+
+  const _AiStatusLine({required this.text, this.loading = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        if (loading) ...[
+          const SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AppColors.primary,
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SendIaButton extends StatelessWidget {
+  final bool enabled;
+  final bool loading;
+  final VoidCallback onPressed;
+
+  const _SendIaButton({
+    required this.enabled,
+    required this.loading,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final active = enabled || loading;
+    return Tooltip(
+      message: 'Enviar para a IA',
+      child: Material(
+        color: active ? AppColors.primary : AppColors.border,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: loading || !enabled ? null : onPressed,
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Center(
+              child: loading
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Icon(
+                      Icons.send_rounded,
+                      color: active ? Colors.white : AppColors.textTertiary,
+                      size: 22,
+                    ),
+            ),
           ),
         ),
       ),
@@ -1035,17 +1194,43 @@ class _AiDraftPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isLocal = draft.isLocalFallback;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.primaryLight.withValues(alpha: 0.55),
+        color: isLocal
+            ? AppColors.warningLight
+            : AppColors.primaryLight.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.22)),
+        border: Border.all(
+          color: isLocal
+              ? AppColors.warning.withValues(alpha: 0.35)
+              : AppColors.primary.withValues(alpha: 0.22),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Row(
+            children: [
+              Icon(
+                isLocal ? Icons.edit_note_rounded : Icons.auto_awesome_rounded,
+                size: 16,
+                color: isLocal ? AppColors.warning : AppColors.primary,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                isLocal ? 'Rascunho local' : 'Gerado pela IA',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: isLocal ? AppColors.warning : AppColors.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Text(
             draft.title,
             maxLines: 1,
