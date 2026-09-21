@@ -22,6 +22,8 @@ class VoiceInputButton extends StatefulWidget {
   final ValueChanged<bool>? onListeningChanged;
   final int maxLength;
   final double iconSize;
+  final String tooltip;
+  final String listeningTooltip;
 
   const VoiceInputButton({
     super.key,
@@ -32,6 +34,8 @@ class VoiceInputButton extends StatefulWidget {
     this.onListeningChanged,
     this.maxLength = 300,
     this.iconSize = 20,
+    this.tooltip = 'Ditar busca',
+    this.listeningTooltip = 'Parar ditado',
   });
 
   @override
@@ -124,7 +128,7 @@ class _VoiceInputButtonState extends State<VoiceInputButton> {
   Widget build(BuildContext context) {
     final color = _listening ? AppColors.error : AppColors.primary;
     return IconButton(
-      tooltip: _listening ? 'Parar ditado' : 'Ditar busca',
+      tooltip: _listening ? widget.listeningTooltip : widget.tooltip,
       onPressed: _toggle,
       style: searchBarIconStyle(color: color),
       icon: Icon(Icons.mic_rounded, size: widget.iconSize, color: color),

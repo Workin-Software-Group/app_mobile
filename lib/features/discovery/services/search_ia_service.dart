@@ -88,7 +88,12 @@ class SearchIAService {
   }
 
   Map<String, dynamic> _decodeResponse(Object? data) {
-    if (data is Map) return Map<String, dynamic>.from(data);
-    throw const FormatException('Resposta inesperada do servico de busca.');
+    if (data is! Map) {
+      throw const FormatException('Resposta inesperada do servico de busca.');
+    }
+    final map = Map<String, dynamic>.from(data);
+    final inner = map['data'];
+    if (inner is Map) return Map<String, dynamic>.from(inner);
+    return map;
   }
 }

@@ -35,6 +35,27 @@ void main() {
     expect(completed, 'Preciso de um eletricista');
   });
 
+  testWidgets('aceita tooltip customizado no ditado da solicitacao', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: VoiceInputButton(
+            controller: controller,
+            dictation: FakeVoiceDictation(completeImmediately: false),
+            tooltip: 'Ditar pedido',
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byTooltip('Ditar pedido'), findsOneWidget);
+  });
+
   testWidgets('mostra erro quando o ditado falha', (tester) async {
     final controller = TextEditingController();
     addTearDown(controller.dispose);

@@ -27,4 +27,20 @@ void main() {
       expect(result.sessionId, 'default');
     });
   });
+
+  group('RequestDraftResult.fromJson', () {
+    test('lê titulo, descricao, urgencia e categoria da IA', () {
+      final result = RequestDraftResult.fromJson({
+        'title': 'Trocar chuveiro',
+        'description': 'Chuveiro queimado no banheiro.',
+        'urgency': 'ALTA',
+        'category_hint': 'Eletricista',
+      });
+
+      expect(result.title, 'Trocar chuveiro');
+      expect(result.description, 'Chuveiro queimado no banheiro.');
+      expect(result.urgency, 'ALTA');
+      expect(result.categoryHint, 'Eletricista');
+    });
+  });
 }
