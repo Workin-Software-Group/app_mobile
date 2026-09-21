@@ -5,6 +5,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/solicitante_info.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -681,37 +682,46 @@ class _OrderCard extends StatelessWidget {
               ),
               Row(
                 children: [
-                  AppAvatar(
-                    name: personName,
-                    imageUrl: personPhoto,
-                    radius: 16,
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isProvider ? 'Cliente' : 'Prestador',
-                          style: const TextStyle(
-                            fontSize: 10,
-                            color: AppColors.textTertiary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Text(
-                          personName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
+                  if (isProvider)
+                    Expanded(
+                      child: SolicitanteInfo(
+                        name: personName,
+                        photoUrl: personPhoto,
+                      ),
+                    )
+                  else ...[
+                    AppAvatar(
+                      name: personName,
+                      imageUrl: personPhoto,
+                      radius: 16,
                     ),
-                  ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Prestador',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: AppColors.textTertiary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            personName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   if (order.dataAgendada != null)
                     _OrderMeta(
                       icon: Icons.schedule_rounded,

@@ -11,6 +11,8 @@ import 'package:workin/features/home/providers/home_provider.dart';
 import 'package:workin/features/home/screens/client_home_screen.dart';
 import 'package:workin/features/profile/screens/addresses_screen.dart';
 
+import '../../../helpers/fake_voice_dictation.dart';
+
 const professional = ProviderModel(
   id: 'provider-1',
   userId: 'user-1',
@@ -27,6 +29,7 @@ void main() {
     WidgetTester tester, {
     Future<List<ProviderModel>> Function()? loadProviders,
     AiProviderSearch? aiProviderSearch,
+    FakeVoiceDictation? voiceDictation,
     bool ordersFail = false,
   }) async {
     final router = GoRouter(
@@ -34,8 +37,10 @@ void main() {
       routes: [
         GoRoute(
           path: '/client',
-          builder: (_, _) =>
-              ClientHomeScreen(aiProviderSearch: aiProviderSearch),
+          builder: (_, _) => ClientHomeScreen(
+            aiProviderSearch: aiProviderSearch,
+            voiceDictation: voiceDictation,
+          ),
         ),
         GoRoute(
           path: '/profile',
@@ -122,7 +127,8 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
     expect(find.text('Workin IA'), findsOneWidget);
-    expect(find.text(query), findsOneWidget);
+    expect(find.widgetWithText(TextField, query), findsOneWidget);
+    expect(find.text(query), findsWidgets);
   });
 
   testWidgets('category opens search with selected category', (tester) async {
@@ -147,6 +153,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Busca com IA'), findsOneWidget);
     expect(find.byTooltip('Buscar com IA'), findsOneWidget);
+    expect(find.byTooltip('Ditar busca'), findsOneWidget);
     expect(find.byTooltip('Meu perfil'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Preciso pintar a sala');
     await tester.tap(find.byTooltip('Filtrar prestadores'));
@@ -197,6 +204,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Profissional distante'), findsOneWidget);
     expect(calls, 2);
+  });
+
+  testWidgets('microphone fills AI search and submits', (tester) async {
+    await mount(
+      tester,
+      voiceDictation: FakeVoiceDictation(
+        finalText: 'Preciso de um eletricista',
+      ),
+      aiProviderSearch: ({required message, required sessionId}) async =>
+          SearchIAResult(
+            response: 'Encontrei eletricistas.',
+            sessionId: sessionId,
+          ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Ditar busca'));
+    await tester.pumpAndSettle();
+    expect(find.text('Qual serviço você precisa?'), findsOneWidget);
+    expect(find.text('Preciso de um eletricista'), findsOneWidget);
+    expect(find.text('Workin IA'), findsOneWidget);
+    expect(find.text('Encontrei eletricistas.'), findsOneWidget);
   });
 
   testWidgets('empty catalog provides a search action', (tester) async {

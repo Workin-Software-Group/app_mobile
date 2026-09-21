@@ -8,10 +8,12 @@ import '../models/provider_model.dart';
 class ProviderListCard extends StatelessWidget {
   final ProviderModel provider;
   final bool isTop;
+  final bool isAiSuggested;
   final bool compact;
   const ProviderListCard({
     required this.provider,
     this.isTop = false,
+    this.isAiSuggested = false,
     this.compact = false,
     super.key,
   });
@@ -77,6 +79,28 @@ class ProviderListCard extends StatelessWidget {
                                 ),
                                 child: const Text(
                                   '★ TOP',
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                    letterSpacing: 0.3,
+                                  ),
+                                ),
+                              ),
+                            ],
+                            if (isAiSuggested) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.primary,
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: const Text(
+                                  'IA',
                                   style: TextStyle(
                                     fontSize: 9,
                                     fontWeight: FontWeight.w800,

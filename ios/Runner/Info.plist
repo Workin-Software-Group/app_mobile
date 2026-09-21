@@ -49,5 +49,9 @@
 	<string>Precisamos da câmera para tirar a foto do documento e a selfie de verificação de identidade.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Precisamos acessar suas fotos para enviar a imagem do documento e a foto de perfil.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Precisamos do microfone para você ditar a busca de serviços.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Usamos o reconhecimento de voz para preencher a busca com o que você falar.</string>
 </dict>
 </plist>

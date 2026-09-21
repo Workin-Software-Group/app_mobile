@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/solicitante_info.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/skeleton.dart';
@@ -449,36 +449,10 @@ class _RequestCard extends StatelessWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  AppAvatar(
-                    name: nomeSolicitante,
-                    imageUrl: request.clienteFoto,
-                    radius: 15,
-                  ),
-                  const SizedBox(width: 8),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'SOLICITANTE',
-                          style: TextStyle(
-                            fontSize: 9,
-                            letterSpacing: 0.2,
-                            color: AppColors.textTertiary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          nomeSolicitante,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
+                    child: SolicitanteInfo(
+                      name: nomeSolicitante,
+                      photoUrl: request.clienteFoto,
                     ),
                   ),
                   if (request.enderecoBairro != null) ...[
@@ -596,22 +570,10 @@ class _MyProposalCard extends StatelessWidget {
               const SizedBox(height: 8),
               Row(
                 children: [
-                  AppAvatar(
-                    name: nomeSolicitante,
-                    imageUrl: proposal.clienteFoto,
-                    radius: 14,
-                  ),
-                  const SizedBox(width: 7),
                   Expanded(
-                    child: Text(
-                      nomeSolicitante,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    child: SolicitanteInfo(
+                      name: nomeSolicitante,
+                      photoUrl: proposal.clienteFoto,
                     ),
                   ),
                   const SizedBox(width: 10),
