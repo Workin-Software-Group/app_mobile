@@ -11,6 +11,7 @@ import '../../../core/storage/secure_storage.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../models/chat_model.dart';
+import 'chats_list_screen.dart';
 
 final chatMessagesProvider = FutureProvider.family<List<MessageModel>, String>((
   ref,
@@ -34,6 +35,19 @@ final chatMessagesProvider = FutureProvider.family<List<MessageModel>, String>((
       )
       .where((mensagem) => mensagem.id.isNotEmpty)
       .toList(growable: false);
+});
+
+final chatDetailsProvider = FutureProvider.family<ChatModel, String>((
+  ref,
+  chatId,
+) async {
+  final resposta = await ApiClient.dio.get<Map<String, dynamic>>(
+    '/chats/${Uri.encodeComponent(chatId)}',
+  );
+  final corpo = resposta.data;
+  final dados = corpo?['data'] ?? corpo;
+  if (dados is! Map) throw const FormatException('Chat inválido');
+  return ChatModel.fromJson(Map<String, dynamic>.from(dados));
 });
 
 class ChatScreen extends ConsumerStatefulWidget {
@@ -79,6 +93,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     try {
       await ApiClient.dio.patch('/chats/${widget.chatId}/read');
+      ref.invalidate(chatsProvider);
     } catch (_) {
       // A falha ao marcar leitura não impede o uso da conversa.
     }
@@ -204,22 +219,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _rolarParaFim();
 
     try {
-      final canal = _canal;
-      if (canal != null) {
-        canal.sink.add(jsonEncode({'mensagem': texto}));
-      } else {
-        final resposta = await ApiClient.dio.post<Map<String, dynamic>>(
-          '/chats/${widget.chatId}/messages',
-          data: {'mensagem': texto},
-        );
-        final corpo = resposta.data;
-        final dados = corpo?['data'] ?? corpo;
-        if (dados is! Map) throw const FormatException();
-        if (!mounted) return;
-        _adicionarOuConfirmarMensagem(
-          MessageModel.fromJson(Map<String, dynamic>.from(dados), _idUsuario),
-        );
-      }
+      final resposta = await ApiClient.dio.post<Map<String, dynamic>>(
+        '/chats/${widget.chatId}/messages',
+        data: {'mensagem': texto},
+      );
+      final corpo = resposta.data;
+      final dados = corpo?['data'] ?? corpo;
+      if (dados is! Map) throw const FormatException();
+      if (!mounted) return;
+      _adicionarOuConfirmarMensagem(
+        MessageModel.fromJson(Map<String, dynamic>.from(dados), _idUsuario),
+      );
+      ref.invalidate(chatsProvider);
+      ref.invalidate(chatDetailsProvider(widget.chatId));
     } catch (_) {
       if (!mounted) return;
       _mensagensLocais.remove(mensagemTemporaria);
@@ -257,18 +269,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final historyAsync = ref.watch(chatMessagesProvider(widget.chatId));
+    final chatDetails = ref.watch(chatDetailsProvider(widget.chatId)).asData?.value;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: _ChatAppBar(
-        nome: widget.otherName,
-        foto: widget.otherPhoto,
+        nome: chatDetails?.outroNome ?? widget.otherName,
+        foto: chatDetails?.outraFoto ?? widget.otherPhoto,
         aoVoltar: context.pop,
       ),
       body: Column(
         children: [
           // ── Banner da OS ──────────────────────────────
-          _OsBanner(codigoOs: widget.codigoOs),
+          _OsBanner(codigoOs: chatDetails?.codigoOs ?? widget.codigoOs),
 
           // ── Mensagens ─────────────────────────────────
           Expanded(

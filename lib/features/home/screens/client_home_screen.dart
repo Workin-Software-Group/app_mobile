@@ -8,6 +8,7 @@ import '../../../core/widgets/voice_input_button.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../discovery/widgets/provider_horizontal_card.dart';
 import '../../discovery/widgets/provider_list_card.dart';
+import '../../discovery/widgets/ai_response_text.dart';
 import '../../discovery/models/provider_model.dart';
 import '../../discovery/services/search_ia_service.dart';
 import '../../discovery/services/search_ia_session.dart';
@@ -744,29 +745,89 @@ class _AiSearchAnswer extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          response ?? 'Encontrei opções para “$query”.',
-          style: const TextStyle(
-            fontSize: 13,
-            height: 1.38,
-            color: AppColors.textSecondary,
+        if (providers.isNotEmpty) ...[
+          Material(
+            color: Colors.white.withValues(alpha: .72),
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: providers.first.id.isEmpty
+                  ? null
+                  : () => context.push(
+                      '/providers/${Uri.encodeComponent(providers.first.id)}',
+                    ),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppAvatar(
+                      name: providers.first.nome,
+                      imageUrl: providers.first.fotoPerfil,
+                      radius: 25,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            providers.first.nome,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          AiResponseText(
+                            text: response ?? 'Encontrei opções para “$query”.',
+                          ),
+                          const SizedBox(height: 8),
+                          const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Ver prestador',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                              SizedBox(width: 2),
+                              Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 15,
+                                color: AppColors.primary,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
+          const SizedBox(height: 12),
+        ],
         if (providers.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 10),
-            child: Text(
-              'Não encontramos prestadores para esse pedido.',
-              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: AiResponseText(
+              text:
+                  response ??
+                  'Não encontramos prestadores para “$query”. Tente descrever o serviço de outra forma.',
             ),
           )
         else ...[
           Text(
             '${providers.length} prestadores recomendados',
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 4),
           ...providers
               .take(3)
               .map(

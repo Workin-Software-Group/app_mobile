@@ -303,13 +303,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/payment-success',
-        builder: (ctx, state) => SuccessScreen(
-          title: 'Pagamento confirmado!',
-          subtitle: 'O prestador foi notificado e o serviço está agendado.',
-          buttonLabel: 'Ver minha OS →',
-          onButton: () => ctx.go('/client/orders'),
-          onBack: () => ctx.pop(),
-        ),
+        builder: (ctx, state) {
+          final orderId = state.uri.queryParameters['orderId'];
+          return SuccessScreen(
+            title: 'Pagamento confirmado!',
+            subtitle:
+                'O prestador foi notificado e agora poderá agendar o serviço.',
+            buttonLabel: 'Ver minha OS →',
+            onButton: () => orderId == null || orderId.isEmpty
+                ? ctx.go('/client/orders')
+                : ctx.go('/client/orders/${Uri.encodeComponent(orderId)}'),
+            onBack: () => ctx.pop(),
+          );
+        },
       ),
     ],
     errorBuilder: (_, state) => Scaffold(

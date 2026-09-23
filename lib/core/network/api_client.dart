@@ -3,10 +3,11 @@ import '../storage/secure_storage.dart';
 
 class ApiClient {
   // 10.0.2.2   -> Android Emulator (aponta para 127.0.0.1 do PC)
-  // 10.0.0.113 -> Celular fisico na mesma rede Wi-Fi desta maquina
+  // Em desenvolvimento, use --dart-define=API_BASE_URL com o IP da maquina.
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://10.0.0.109:8000/api/v1',
+    // defaultValue: 'http://10.0.0.111:8000/api/v1',
+    defaultValue: 'https://api.appworkin.com.br/api/v1',
   );
 
   static Dio? _dio;
@@ -40,33 +41,6 @@ class ApiClient {
     );
 
     return dio;
-  }
-
-  static void reset() => _dio = null;
-}
-
-class SearchIAClient {
-  // searchIA roda em 8001 no docker-compose do projeto.
-  static const String baseUrl = String.fromEnvironment(
-    'SEARCH_IA_BASE_URL',
-    defaultValue: 'https://10.69.115.210:8000/api/v1',
-  );
-
-  static Dio? _dio;
-
-  static Dio get dio {
-    _dio ??= Dio(
-      BaseOptions(
-        baseUrl: baseUrl,
-        connectTimeout: const Duration(seconds: 30),
-        receiveTimeout: const Duration(seconds: 45),
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-      ),
-    );
-    return _dio!;
   }
 
   static void reset() => _dio = null;

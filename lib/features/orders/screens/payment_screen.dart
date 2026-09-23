@@ -46,11 +46,12 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
         ordersProvider((
           isProvider: false,
           status:
-              'AGUARDANDO_PAGAMENTO,AGENDADO,EM_ANDAMENTO,CONCLUIDO,EM_DISPUTA',
+              'AGUARDANDO_PAGAMENTO,PAGAMENTO_CONFIRMADO,AGENDADO,EM_ANDAMENTO,CONCLUIDO,EM_DISPUTA',
         )),
       );
       if (mounted) {
-        context.pushReplacement('/payment-success');
+        final orderId = Uri.encodeQueryComponent(widget.orderId);
+        context.pushReplacement('/payment-success?orderId=$orderId');
       }
     } catch (_) {
       if (mounted) {

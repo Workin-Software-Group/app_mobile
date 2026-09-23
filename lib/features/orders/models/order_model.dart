@@ -92,8 +92,12 @@ class OrderModel {
     return parts.join(', ');
   }
 
-  bool get isActive =>
-      ['AGENDADO', 'EM_ANDAMENTO', 'CONCLUIDO'].contains(status);
+  bool get isActive => [
+    'PAGAMENTO_CONFIRMADO',
+    'AGENDADO',
+    'EM_ANDAMENTO',
+    'CONCLUIDO',
+  ].contains(status);
   bool get isFinalizado => status == 'FINALIZADO';
   bool get isCancelado => status == 'CANCELADO';
 }

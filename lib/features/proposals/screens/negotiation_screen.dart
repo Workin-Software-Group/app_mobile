@@ -86,7 +86,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
         ordersProvider((
           isProvider: !widget.isClient,
           status:
-              'AGUARDANDO_PAGAMENTO,AGENDADO,EM_ANDAMENTO,CONCLUIDO,EM_DISPUTA',
+              'AGUARDANDO_PAGAMENTO,PAGAMENTO_CONFIRMADO,AGENDADO,EM_ANDAMENTO,CONCLUIDO,EM_DISPUTA',
         )),
       );
       if (mounted) {
