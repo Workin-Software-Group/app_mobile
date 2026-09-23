@@ -14,7 +14,8 @@ final clientPayableOrdersProvider = FutureProvider<List<OrderModel>>((
     '/orders',
     queryParameters: {
       'role': 'client',
-      'status': 'AGUARDANDO_PAGAMENTO,CONCLUIDO,FINALIZADO',
+      'status':
+          'AGUARDANDO_PAGAMENTO,PAGAMENTO_CONFIRMADO,CONCLUIDO,FINALIZADO',
       'limit': 20,
     },
   );

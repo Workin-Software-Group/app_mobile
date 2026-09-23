@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 class AppFormatters {
   static const _rotulosStatus = <String, String>{
     'AGUARDANDO_PAGAMENTO': 'Aguardando pagamento',
+    'PAGAMENTO_CONFIRMADO': 'Pagamento confirmado',
     'AGENDADO': 'Agendado',
     'EM_ANDAMENTO': 'Em andamento',
     'CONCLUIDO': 'Concluído',
