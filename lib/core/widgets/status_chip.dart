@@ -47,6 +47,7 @@ class StatusChip extends StatelessWidget {
         AppColors.statusPendente,
         const Color(0xFFF5EEF8),
       ),
+      'PAGAMENTO_CONFIRMADO' => (AppColors.success, AppColors.successLight),
       'PENDENTE' => (AppColors.statusPendente, const Color(0xFFF5EEF8)),
       'APROVADO' => (AppColors.success, AppColors.successLight),
       'RECUSADO' => (AppColors.error, AppColors.errorLight),

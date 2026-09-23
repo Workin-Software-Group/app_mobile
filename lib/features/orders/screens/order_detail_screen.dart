@@ -9,6 +9,7 @@ import '../../../core/widgets/solicitante_info.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../models/order_model.dart';
 import '../services/order_response_parser.dart';
+import 'orders_list_screen.dart';
 
 final orderDetailProvider = FutureProvider.family<OrderModel, String>((
   ref,
@@ -136,6 +137,7 @@ class OrderDetailScreen extends ConsumerWidget {
             data: (order) {
               final canCancel = [
                 'AGUARDANDO_PAGAMENTO',
+                'PAGAMENTO_CONFIRMADO',
                 'AGENDADO',
               ].contains(order.status);
               final items = <PopupMenuEntry<String>>[
@@ -446,7 +448,7 @@ class _MetricsRow extends StatelessWidget {
         _MetricBox(
           label: 'AGENDADO',
           value: order.dataAgendada != null
-              ? 'Hoje · ${AppFormatters.time(order.dataAgendada!)}'
+              ? AppFormatters.dateTime(order.dataAgendada!)
               : '—',
         ),
         const SizedBox(width: 8),
@@ -502,19 +504,40 @@ class _Timeline extends StatelessWidget {
 
   const _Timeline({required this.status, required this.order});
 
-  static const _steps = [
-    ('Pagamento confirmado', 'ontem 15:42'),
-    ('Serviço agendado', 'ontem 15:43 · Pago OS'),
-    ('Prestador chegou ao local', 'agora'),
-    ('Serviço em execução', 'est. mais em 1h'),
-    ('Aprovar conclusão', 'aguardando'),
+  List<(String, String)> get _steps => [
+    status == 'AGUARDANDO_PAGAMENTO'
+        ? ('Aguardando pagamento', 'pendente')
+        : ('Pagamento confirmado', 'confirmado'),
+    (
+      'Serviço agendado',
+      order.dataAgendada == null
+          ? 'aguardando'
+          : AppFormatters.dateTime(order.dataAgendada!),
+    ),
+    (
+      'Prestador chegou ao local',
+      order.dataInicio == null
+          ? 'aguardando'
+          : AppFormatters.dateTime(order.dataInicio!),
+    ),
+    (
+      'Serviço finalizado pelo prestador',
+      order.dataFim == null
+          ? 'aguardando'
+          : AppFormatters.dateTime(order.dataFim!),
+    ),
+    (
+      'Conclusão aprovada pelo cliente',
+      order.clienteAprovou ? 'aprovada' : 'aguardando',
+    ),
   ];
 
   int get _activeIndex => switch (status) {
     'AGUARDANDO_PAGAMENTO' => 0,
-    'AGENDADO' => 1,
-    'EM_ANDAMENTO' => 2,
-    'CONCLUIDO' => 3,
+    'PAGAMENTO_CONFIRMADO' => 1,
+    'AGENDADO' => 2,
+    'EM_ANDAMENTO' => 3,
+    'CONCLUIDO' => 4,
     'FINALIZADO' => 5,
     _ => 0,
   };
@@ -687,31 +710,27 @@ class _AddressCard extends StatelessWidget {
 }
 
 // ── Botão de ação (rodapé) ────────────────────────────────────────────────
-class _ActionButton extends StatefulWidget {
+class _ActionButton extends ConsumerStatefulWidget {
   final OrderModel order;
   final bool isProvider;
 
   const _ActionButton({required this.order, required this.isProvider});
 
   @override
-  State<_ActionButton> createState() => _ActionButtonState();
+  ConsumerState<_ActionButton> createState() => _ActionButtonState();
 }
 
-class _ActionButtonState extends State<_ActionButton> {
+class _ActionButtonState extends ConsumerState<_ActionButton> {
   bool _loading = false;
 
-  Future<void> _act(String endpoint) async {
+  Future<void> _act(String endpoint, {Map<String, dynamic>? data}) async {
     if (_loading) return;
     setState(() => _loading = true);
     try {
       final orderId = Uri.encodeComponent(widget.order.id);
-      await ApiClient.dio.patch('/orders/$orderId/$endpoint');
+      await ApiClient.dio.patch('/orders/$orderId/$endpoint', data: data);
       if (mounted) {
-        if (endpoint == 'complete') {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Serviço marcado como concluído!')),
-          );
-        } else if (endpoint == 'approve') {
+        if (endpoint == 'approve') {
           final providerId = Uri.encodeQueryComponent(
             widget.order.prestadorId ?? '',
           );
@@ -727,7 +746,11 @@ class _ActionButtonState extends State<_ActionButton> {
           );
           return;
         }
-        context.pop();
+        ref.invalidate(orderDetailProvider(widget.order.id));
+        ref.invalidate(ordersProvider);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_successMessage(endpoint))));
       }
     } catch (_) {
       if (mounted) {
@@ -742,6 +765,63 @@ class _ActionButtonState extends State<_ActionButton> {
       if (mounted) setState(() => _loading = false);
     }
   }
+
+  Future<void> _schedule() async {
+    final now = DateTime.now();
+    final date = await showDatePicker(
+      context: context,
+      initialDate: now.add(const Duration(days: 1)),
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: now.add(const Duration(days: 365)),
+    );
+    if (date == null || !mounted) return;
+
+    final time = await showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 9, minute: 0),
+    );
+    if (time == null || !mounted) return;
+
+    final scheduledAt = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
+    if (!scheduledAt.isAfter(now)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Escolha uma data e um horário futuros.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+
+    await _act(
+      'schedule',
+      data: {'data_agendada': scheduledAt.toIso8601String()},
+    );
+  }
+
+  void _openPayment() {
+    final orderId = Uri.encodeComponent(widget.order.id);
+    final query = Uri(
+      queryParameters: {
+        'valor': widget.order.valorFinal.toString(),
+        'titulo': widget.order.servicoTitulo ?? 'Serviço',
+      },
+    ).query;
+    context.push('/payment/$orderId?$query');
+  }
+
+  String _successMessage(String endpoint) => switch (endpoint) {
+    'schedule' => 'Serviço agendado com sucesso.',
+    'start' => 'Chegada ao local confirmada.',
+    'complete' => 'Serviço marcado como concluído.',
+    _ => 'Ordem de serviço atualizada.',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -762,7 +842,17 @@ class _ActionButtonState extends State<_ActionButton> {
       child: SizedBox(
         width: double.infinity,
         child: ElevatedButton(
-          onPressed: _loading ? null : () => _act(endpoint!),
+          onPressed: _loading
+              ? null
+              : () {
+                  if (endpoint == 'schedule') {
+                    _schedule();
+                  } else if (endpoint == 'payment') {
+                    _openPayment();
+                  } else {
+                    _act(endpoint!);
+                  }
+                },
           style: ElevatedButton.styleFrom(
             padding: const EdgeInsets.symmetric(vertical: 16),
             shape: RoundedRectangleBorder(
@@ -793,12 +883,14 @@ class _ActionButtonState extends State<_ActionButton> {
   (String?, String?) _buttonConfig() {
     if (widget.isProvider) {
       return switch (widget.order.status) {
+        'PAGAMENTO_CONFIRMADO' => ('Agendar serviço', 'schedule'),
         'AGENDADO' => ('Marcar chegada ao local ✓', 'start'),
         'EM_ANDAMENTO' => ('Marcar como concluído ✓', 'complete'),
         _ => (null, null),
       };
     } else {
       return switch (widget.order.status) {
+        'AGUARDANDO_PAGAMENTO' => ('Realizar pagamento', 'payment'),
         'CONCLUIDO' => ('Aprovar conclusão ✓', 'approve'),
         _ => (null, null),
       };

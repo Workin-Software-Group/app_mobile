@@ -55,7 +55,7 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> {
   static const _tabs = [
     (
       'Ativos',
-      'AGUARDANDO_PAGAMENTO,AGENDADO,EM_ANDAMENTO,CONCLUIDO,EM_DISPUTA',
+      'AGUARDANDO_PAGAMENTO,PAGAMENTO_CONFIRMADO,AGENDADO,EM_ANDAMENTO,CONCLUIDO,EM_DISPUTA',
     ),
     ('Concluídos', 'FINALIZADO'),
     ('Cancelados', 'CANCELADO'),
@@ -128,6 +128,15 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> {
                       selected: _activeStatusFilter == 'AGUARDANDO_PAGAMENTO',
                       onTap: () => setState(
                         () => _activeStatusFilter = 'AGUARDANDO_PAGAMENTO',
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _OrderStatusFilter(
+                      label: 'Pago',
+                      color: AppColors.success,
+                      selected: _activeStatusFilter == 'PAGAMENTO_CONFIRMADO',
+                      onTap: () => setState(
+                        () => _activeStatusFilter = 'PAGAMENTO_CONFIRMADO',
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -762,6 +771,7 @@ class _OrderCard extends StatelessWidget {
 
   Color _statusColor(String status) => switch (status) {
     'AGUARDANDO_PAGAMENTO' => AppColors.statusPendente,
+    'PAGAMENTO_CONFIRMADO' => AppColors.success,
     'AGENDADO' => AppColors.info,
     'EM_ANDAMENTO' => AppColors.warning,
     'CONCLUIDO' || 'FINALIZADO' => AppColors.success,
@@ -771,6 +781,7 @@ class _OrderCard extends StatelessWidget {
 
   IconData _statusIcon(String status) => switch (status) {
     'AGUARDANDO_PAGAMENTO' => Icons.payments_outlined,
+    'PAGAMENTO_CONFIRMADO' => Icons.verified_outlined,
     'AGENDADO' => Icons.event_available_outlined,
     'EM_ANDAMENTO' => Icons.handyman_outlined,
     'CONCLUIDO' || 'FINALIZADO' => Icons.task_alt_rounded,

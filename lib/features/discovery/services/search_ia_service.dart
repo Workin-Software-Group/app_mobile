@@ -1,3 +1,5 @@
+import 'package:dio/dio.dart';
+
 import '../../../core/network/api_client.dart';
 import '../models/provider_model.dart';
 
@@ -58,9 +60,10 @@ class SearchIAService {
     required String message,
     required String sessionId,
   }) async {
-    final response = await SearchIAClient.dio.post(
-      '/chat/',
+    final response = await ApiClient.dio.post(
+      '/assistant/chat',
       data: {'message': message, 'session_id': sessionId},
+      options: Options(receiveTimeout: const Duration(seconds: 75)),
     );
     return SearchIAResult.fromJson(_decodeResponse(response.data));
   }
@@ -69,9 +72,10 @@ class SearchIAService {
     required String message,
     required String sessionId,
   }) async {
-    final response = await SearchIAClient.dio.post(
-      '/search/providers',
+    final response = await ApiClient.dio.post(
+      '/assistant/search/providers',
       data: {'message': message, 'session_id': sessionId},
+      options: Options(receiveTimeout: const Duration(seconds: 75)),
     );
     return SearchIAResult.fromJson(_decodeResponse(response.data));
   }
@@ -80,9 +84,10 @@ class SearchIAService {
     required String message,
     required List<String> categories,
   }) async {
-    final response = await SearchIAClient.dio.post(
-      '/chat/request-drafts',
+    final response = await ApiClient.dio.post(
+      '/assistant/request-drafts',
       data: {'message': message, 'categories': categories},
+      options: Options(receiveTimeout: const Duration(seconds: 75)),
     );
     return RequestDraftResult.fromJson(_decodeResponse(response.data));
   }
