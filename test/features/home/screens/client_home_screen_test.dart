@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:workin/core/widgets/app_avatar.dart';
 import 'package:workin/features/discovery/models/provider_model.dart';
 import 'package:workin/features/discovery/services/search_ia_service.dart';
 import 'package:workin/features/home/providers/home_provider.dart';
@@ -17,6 +18,7 @@ const professional = ProviderModel(
   id: 'provider-1',
   userId: 'user-1',
   nome: 'Profissional distante',
+  fotoPerfil: 'https://example.com/prestador.jpg',
   distanciaKm: 18,
   cidade: 'São Paulo',
   categorias: ['Eletricista'],
@@ -59,6 +61,12 @@ void main() {
                 ),
               ],
             ),
+          ),
+        ),
+        GoRoute(
+          path: '/providers/:id',
+          builder: (_, state) => Scaffold(
+            body: Text('Perfil aberto: ${state.pathParameters['id']}'),
           ),
         ),
       ],
@@ -129,6 +137,47 @@ void main() {
     expect(find.text('Workin IA'), findsOneWidget);
     expect(find.widgetWithText(TextField, query), findsOneWidget);
     expect(find.text(query), findsWidgets);
+  });
+
+  testWidgets('prestador recomendado pela IA abre o perfil ao toque', (
+    tester,
+  ) async {
+    final router = await mount(
+      tester,
+      aiProviderSearch: ({required message, required sessionId}) async =>
+          SearchIAResult(
+            response:
+                'Encontrei uma opção adequada.\n- Profissional distante — atende eletricidade.',
+            sessionId: sessionId,
+            providers: const [professional],
+          ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Trocar chuveiro');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Encontrei uma opção adequada.'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is AppAvatar &&
+            widget.imageUrl == 'https://example.com/prestador.jpg',
+      ),
+      findsWidgets,
+    );
+    expect(find.text('Ver prestador'), findsWidgets);
+    await tester.tap(find.text('Encontrei uma opção adequada.'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Perfil aberto: provider-1'), findsOneWidget);
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('Ver perfil'), findsOneWidget);
+    await tester.tap(find.text('Ver perfil'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Perfil aberto: provider-1'), findsOneWidget);
   });
 
   testWidgets('category opens search with selected category', (tester) async {

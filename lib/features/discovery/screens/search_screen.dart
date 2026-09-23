@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/voice_input_button.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../widgets/provider_list_card.dart';
+import '../widgets/ai_response_text.dart';
 import '../models/provider_model.dart';
 import '../services/search_ia_service.dart';
 import '../services/search_ia_session.dart';
@@ -112,7 +114,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   late TextEditingController _searchCtrl;
   final _searchIA = const SearchIAService();
   List<ProviderModel> _results = [];
-  List<ProviderModel> _aiSuggestedProviders = const [];
+  List<ProviderModel> _aiRecommendedProviders = const [];
   String? _aiResponse;
   String? _aiError;
   bool _loading = false;
@@ -160,7 +162,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       _aiError = null;
       if (query.isEmpty) {
         _aiResponse = null;
-        _aiSuggestedProviders = const [];
+        _aiRecommendedProviders = const [];
       }
       _error = null;
     });
@@ -226,10 +228,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       if (!mounted || serial != _searchSerial) return;
       setState(() {
         _aiResponse = result.response.trim().isEmpty ? null : result.response;
-        _aiSuggestedProviders = mergeAiSuggestedProviders(
-          restResults: _results,
-          aiProviders: result.providers,
-        );
+        _aiRecommendedProviders = result.providers;
         _aiLoading = false;
       });
     } catch (e) {
@@ -570,7 +569,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       aiLoading: _aiLoading,
                       aiError: _aiError,
                       results: _results,
-                      aiSuggestedProviders: _aiSuggestedProviders,
+                      aiRecommendedProviders: _aiRecommendedProviders,
                       query: _filters.query,
                       onClear: () {
                         _searchCtrl.clear();
@@ -650,7 +649,7 @@ class _SearchResultsList extends StatelessWidget {
   final bool aiLoading;
   final String? aiError;
   final List<ProviderModel> results;
-  final List<ProviderModel> aiSuggestedProviders;
+  final List<ProviderModel> aiRecommendedProviders;
   final String query;
   final VoidCallback onClear;
 
@@ -659,30 +658,42 @@ class _SearchResultsList extends StatelessWidget {
     required this.aiLoading,
     required this.aiError,
     required this.results,
-    required this.aiSuggestedProviders,
+    required this.aiRecommendedProviders,
     required this.query,
     required this.onClear,
   });
 
-  int _itemCount(bool showAi, bool showAiSuggested) {
-    var count = results.length;
+  int _itemCount(
+    bool showAi,
+    bool showAiRecommended,
+    List<ProviderModel> otherResults,
+  ) {
+    var count = otherResults.length;
     if (showAi) count++;
-    if (showAiSuggested) count += 1 + aiSuggestedProviders.length;
+    if (showAiRecommended) count += 1 + aiRecommendedProviders.length;
+    if (showAiRecommended && otherResults.isNotEmpty) count++;
     if (count == 0) count++;
     return count;
   }
 
   @override
   Widget build(BuildContext context) {
-    final showAi = aiResponse != null || aiLoading || aiError != null;
-    final showAiSuggested = aiSuggestedProviders.isNotEmpty;
-    if (!showAi && results.isEmpty && !showAiSuggested) {
+    final showAiRecommended = aiRecommendedProviders.isNotEmpty;
+    final showAi = aiLoading || aiError != null || aiResponse != null;
+    final recommendedIds = aiRecommendedProviders
+        .map((provider) => provider.id)
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    final otherResults = results
+        .where((provider) => !recommendedIds.contains(provider.id))
+        .toList(growable: false);
+    if (!showAi && results.isEmpty && !showAiRecommended) {
       return _EmptySearch(query: query, onClear: onClear);
     }
 
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-      itemCount: _itemCount(showAi, showAiSuggested),
+      itemCount: _itemCount(showAi, showAiRecommended, otherResults),
       separatorBuilder: (context, index) =>
           const Divider(height: 1, color: Color(0xFFF5F5F5)),
       itemBuilder: (_, i) {
@@ -694,25 +705,35 @@ class _SearchResultsList extends StatelessWidget {
               response: aiResponse,
               loading: aiLoading,
               error: aiError,
+              provider: showAiRecommended ? aiRecommendedProviders.first : null,
             );
           }
           index--;
         }
 
-        if (index < results.length) {
-          return ProviderListCard(provider: results[index], isTop: index == 0);
-        }
-        index -= results.length;
-
-        if (showAiSuggested) {
+        if (showAiRecommended) {
           if (index == 0) return const _AiSuggestedHeader();
           final aiIndex = index - 1;
-          if (aiIndex < aiSuggestedProviders.length) {
+          if (aiIndex < aiRecommendedProviders.length) {
             return ProviderListCard(
-              provider: aiSuggestedProviders[aiIndex],
+              provider: aiRecommendedProviders[aiIndex],
               isAiSuggested: true,
+              compact: true,
             );
           }
+          index -= 1 + aiRecommendedProviders.length;
+
+          if (otherResults.isNotEmpty) {
+            if (index == 0) return const _OtherResultsHeader();
+            index--;
+          }
+        }
+
+        if (index < otherResults.length) {
+          return ProviderListCard(
+            provider: otherResults[index],
+            isTop: !showAiRecommended && index == 0,
+          );
         }
 
         return _EmptySearch(query: query, onClear: onClear);
@@ -729,6 +750,7 @@ class _AiSuggestedHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 8, 0, 4),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Icon(
             Icons.auto_awesome_rounded,
@@ -736,12 +758,19 @@ class _AiSuggestedHeader extends StatelessWidget {
             color: AppColors.primary,
           ),
           const SizedBox(width: 6),
-          const Text(
-            'Sugeridos pela IA',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textSecondary,
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Prestadores recomendados',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -750,88 +779,148 @@ class _AiSuggestedHeader extends StatelessWidget {
   }
 }
 
+class _OtherResultsHeader extends StatelessWidget {
+  const _OtherResultsHeader();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.fromLTRB(0, 14, 0, 4),
+    child: Text(
+      'Outros resultados',
+      style: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w800,
+        color: AppColors.textPrimary,
+      ),
+    ),
+  );
+}
+
 class _SearchIACard extends StatelessWidget {
   final String? response;
   final bool loading;
   final String? error;
+  final ProviderModel? provider;
 
   const _SearchIACard({
     required this.response,
     required this.loading,
     required this.error,
+    required this.provider,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 4),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
+    final canOpenProvider =
+        provider != null && provider!.id.trim().isNotEmpty && !loading;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Material(
         color: const Color(0xFFF8FBF8),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFDCECDC)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.auto_awesome_rounded,
-              color: Colors.white,
-              size: 16,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: Color(0xFFDCECDC)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: canOpenProvider
+              ? () => context.push(
+                  '/providers/${Uri.encodeComponent(provider!.id)}',
+                )
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Busca inteligente',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                if (loading)
-                  const Text(
-                    'Entendendo o que voce precisa...',
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.35,
-                      color: AppColors.textSecondary,
-                    ),
-                  )
-                else if (error != null)
-                  Text(
-                    error!,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      height: 1.35,
-                      color: AppColors.textSecondary,
-                    ),
+                if (provider != null)
+                  AppAvatar(
+                    name: provider!.nome,
+                    imageUrl: provider!.fotoPerfil,
+                    radius: 24,
                   )
                 else
-                  Text(
-                    response ?? '',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      height: 1.35,
-                      color: AppColors.textSecondary,
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: const BoxDecoration(
+                      color: AppColors.primary,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.auto_awesome_rounded,
+                      color: Colors.white,
+                      size: 16,
                     ),
                   ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Busca inteligente',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      if (loading)
+                        const Text(
+                          'Entendendo o que voce precisa...',
+                          style: TextStyle(
+                            fontSize: 13,
+                            height: 1.35,
+                            color: AppColors.textSecondary,
+                          ),
+                        )
+                      else if (error != null)
+                        Text(
+                          error!,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            height: 1.35,
+                            color: AppColors.textSecondary,
+                          ),
+                        )
+                      else
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AiResponseText(text: response ?? ''),
+                            if (canOpenProvider) ...[
+                              const SizedBox(height: 10),
+                              const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Ver prestador',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                  SizedBox(width: 2),
+                                  Icon(
+                                    Icons.arrow_forward_rounded,
+                                    size: 15,
+                                    color: AppColors.primary,
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
