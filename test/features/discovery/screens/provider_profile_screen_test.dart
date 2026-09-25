@@ -79,8 +79,12 @@ void main() {
           builder: (_, _) => const ProviderProfileScreen(providerId: 'teste'),
         ),
         GoRoute(
-          path: '/client/requests/new',
-          builder: (_, _) => const CreateRequestScreen(),
+          path: '/create-request',
+          builder: (_, state) => CreateRequestScreen(
+            prestadorId: state.uri.queryParameters['prestadorId'],
+            prestadorNome: state.uri.queryParameters['prestadorNome'],
+            servicoTitulo: state.uri.queryParameters['servicoTitulo'],
+          ),
         ),
       ],
     );
@@ -141,6 +145,9 @@ void main() {
     await tester.tap(find.text(priceRange));
     await tester.pumpAndSettle();
     expect(find.text('Nova solicitação'), findsOneWidget);
+    expect(find.text('Prestador selecionado'), findsOneWidget);
+    expect(find.text('Prestador de teste'), findsWidgets);
+    expect(find.text('Visita técnica'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.drag(find.byType(ListView).last, const Offset(0, -700));
     await tester.pumpAndSettle();

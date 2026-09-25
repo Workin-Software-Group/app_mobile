@@ -6,6 +6,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/providers/kyc_status_provider.dart';
 import '../../../core/utils/kyc_guard.dart';
+import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/voice_input_button.dart';
 import '../../discovery/services/search_ia_service.dart';
 import 'requests_list_screen.dart';
@@ -26,7 +27,16 @@ final addressesProvider = FutureProvider<List<Map<String, dynamic>>>((
 });
 
 class CreateRequestScreen extends ConsumerStatefulWidget {
-  const CreateRequestScreen({super.key});
+  final String? prestadorId;
+  final String? prestadorNome;
+  final String? servicoTitulo;
+
+  const CreateRequestScreen({
+    super.key,
+    this.prestadorId,
+    this.prestadorNome,
+    this.servicoTitulo,
+  });
 
   @override
   ConsumerState<CreateRequestScreen> createState() =>
@@ -47,6 +57,10 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
   @override
   void initState() {
     super.initState();
+    final tituloInicial = widget.servicoTitulo?.trim();
+    if (tituloInicial != null && tituloInicial.isNotEmpty) {
+      _tituloCtrl.text = tituloInicial;
+    }
     _descCtrl.addListener(
       () => setState(() => _descLen = _descCtrl.text.length),
     );
@@ -72,6 +86,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     }
     setState(() => _isLoading = true);
     try {
+      final prestadorId = widget.prestadorId?.trim();
       await ApiClient.dio.post(
         '/requests',
         data: {
@@ -80,6 +95,8 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
           'categoria_id': _categoriaId,
           'endereco_id': _enderecoId,
           'urgencia': _urgencia,
+          if (prestadorId != null && prestadorId.isNotEmpty)
+            'prestador_id': prestadorId,
         },
       );
       if (mounted) {
@@ -395,6 +412,14 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
               ),
             ),
             const SizedBox(height: 16),
+            if (widget.prestadorNome != null &&
+                widget.prestadorNome!.trim().isNotEmpty) ...[
+              _PrestadorSelecionadoCard(
+                key: ValueKey(widget.prestadorId ?? widget.prestadorNome),
+                nome: widget.prestadorNome!.trim(),
+              ),
+              const SizedBox(height: 16),
+            ],
             if (!kycAprovado) ...[
               Container(
                 padding: const EdgeInsets.all(14),
@@ -474,10 +499,10 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: cats.map((c) {
-                  final sel = _categoriaId == c['id'];
+                  final sel = _categoriaId == c['id']?.toString();
                   return GestureDetector(
                     onTap: () => setState(() {
-                      _categoriaId = c['id'] as String;
+                      _categoriaId = c['id']?.toString();
                     }),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
@@ -619,7 +644,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                 return Column(
                   children: [
                     ...addrs.map((a) {
-                      final sel = _enderecoId == a['id'];
+                      final sel = _enderecoId == a['id']?.toString();
                       // A API pode retornar o logradouro como `rua` ou
                       // `logradouro`; o apelido é o nome informado no cadastro.
                       final apelido = (a['apelido'] ?? a['label'])
@@ -636,7 +661,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                           : '';
                       return GestureDetector(
                         onTap: () => setState(() {
-                          _enderecoId = a['id'] as String;
+                          _enderecoId = a['id']?.toString();
                         }),
                         child: Container(
                           margin: const EdgeInsets.only(bottom: 8),
@@ -800,11 +825,53 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
   }
 
   void _goBack() {
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go('/client/requests');
-    }
+    voltar(context, fallback: '/client/requests');
+  }
+}
+
+class _PrestadorSelecionadoCard extends StatelessWidget {
+  final String nome;
+
+  const _PrestadorSelecionadoCard({super.key, required this.nome});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.primaryLight,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.person_rounded, color: AppColors.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Prestador selecionado',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                Text(
+                  nome,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
