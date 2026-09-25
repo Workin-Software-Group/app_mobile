@@ -8,6 +8,7 @@ import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../home/providers/home_provider.dart';
 import '../../wallet/screens/client_payments_screen.dart';
+import '../providers/ordens_pagas.dart';
 import 'order_detail_screen.dart';
 import 'orders_list_screen.dart';
 
@@ -46,9 +47,15 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           'payment_method': _method,
         },
       );
-      ref.read(ordensPagasLocalmenteProvider.notifier).update(
-        (pagas) => {...pagas, widget.orderId},
-      );
+      await ref
+          .read(ordensPagasLocalmenteProvider.notifier)
+          .marcar(widget.orderId);
+      try {
+        await ApiClient.dio.patch(
+          '/orders/${Uri.encodeComponent(widget.orderId)}',
+          data: {'status': 'PAGAMENTO_CONFIRMADO'},
+        );
+      } catch (_) {}
       ref.invalidate(orderDetailProvider(widget.orderId));
       ref.invalidate(ordersProvider);
       ref.invalidate(homeOrdersProvider);

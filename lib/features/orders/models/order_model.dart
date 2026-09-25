@@ -57,7 +57,7 @@ class OrderModel {
     final prestador = _asStringMap(json['prestador']);
     final proposta = _asStringMap(json['proposta']);
     return OrderModel(
-      id: _asString(json['id']),
+      id: _asString(json['id'] ?? json['ordem_servico_id'] ?? json['ordem_id']),
       codigoOs: _asString(json['codigo_os']),
       status: _asString(json['status']),
       valorFinal: _asDouble(json['valor_final']),

@@ -9,17 +9,9 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/solicitante_info.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../models/order_model.dart';
+import '../providers/ordens_pagas.dart';
 import '../services/order_response_parser.dart';
 import 'orders_list_screen.dart';
-
-final ordensPagasLocalmenteProvider = StateProvider<Set<String>>((ref) => {});
-
-OrderModel _statusAposPagamento(OrderModel order, Set<String> pagas) {
-  if (pagas.contains(order.id) && order.status == 'AGUARDANDO_PAGAMENTO') {
-    return order.comStatus('PAGAMENTO_CONFIRMADO');
-  }
-  return order;
-}
 
 final orderDetailProvider = FutureProvider.family<OrderModel, String>((
   ref,
@@ -151,7 +143,11 @@ class OrderDetailScreen extends ConsumerWidget {
             loading: () => const SizedBox(),
             error: (_, _) => const SizedBox(),
             data: (order) {
-              order = _statusAposPagamento(order, pagasLocalmente);
+              order = statusAposPagamentoLocal(
+                order,
+                pagasLocalmente,
+                routeId: orderId,
+              );
               final canCancel = [
                 'AGUARDANDO_PAGAMENTO',
                 'PAGAMENTO_CONFIRMADO',
@@ -231,7 +227,11 @@ class OrderDetailScreen extends ConsumerWidget {
           child: Text('Nao foi possivel carregar os detalhes da OS.'),
         ),
         data: (order) => _OrderDetailBody(
-          order: _statusAposPagamento(order, pagasLocalmente),
+          order: statusAposPagamentoLocal(
+            order,
+            pagasLocalmente,
+            routeId: orderId,
+          ),
           isProvider: isProvider,
         ),
       ),

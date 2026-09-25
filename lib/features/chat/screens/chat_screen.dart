@@ -9,8 +9,10 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/storage/secure_storage.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/midia_url.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../models/chat_model.dart';
+import '../providers/chat_contato_provider.dart';
 import 'chats_list_screen.dart';
 
 final chatMessagesProvider = FutureProvider.family<List<MessageModel>, String>((
@@ -18,36 +20,59 @@ final chatMessagesProvider = FutureProvider.family<List<MessageModel>, String>((
   chatId,
 ) async {
   final idUsuario = await SecureStorage.getUserId() ?? '';
-  final resposta = await ApiClient.dio.get<Map<String, dynamic>>(
+  final resposta = await ApiClient.dio.get(
     '/chats/$chatId/messages',
     queryParameters: {'limit': 50},
   );
-  final corpo = resposta.data;
-  final dados = corpo?['data'] ?? corpo;
-  final itens = dados is Map ? dados['messages'] ?? dados['data'] : dados;
-
-  if (itens is! List) return const [];
-  return itens
-      .whereType<Map>()
-      .map(
-        (item) =>
-            MessageModel.fromJson(Map<String, dynamic>.from(item), idUsuario),
-      )
-      .where((mensagem) => mensagem.id.isNotEmpty)
-      .toList(growable: false);
+  return mensagensDaResposta(resposta.data, idUsuario);
 });
 
 final chatDetailsProvider = FutureProvider.family<ChatModel, String>((
   ref,
   chatId,
 ) async {
-  final resposta = await ApiClient.dio.get<Map<String, dynamic>>(
-    '/chats/${Uri.encodeComponent(chatId)}',
+  try {
+    final resposta = await ApiClient.dio.get<Map<String, dynamic>>(
+      '/chats/${Uri.encodeComponent(chatId)}',
+    );
+    final corpo = resposta.data;
+    final dados = corpo?['data'] ?? corpo;
+    if (dados is Map) {
+      final chat = ChatModel.fromJson(Map<String, dynamic>.from(dados));
+      if (chat.id.isNotEmpty) return chat;
+    }
+  } catch (_) {
+    // Sem o endpoint de detalhe, a conversa é localizada na listagem.
+  }
+
+  final chats = await ref.read(chatsProvider.future);
+  return chats.firstWhere(
+    (chat) => chat.id == chatId,
+    orElse: () => throw const FormatException('Chat inválido'),
   );
-  final corpo = resposta.data;
-  final dados = corpo?['data'] ?? corpo;
-  if (dados is! Map) throw const FormatException('Chat inválido');
-  return ChatModel.fromJson(Map<String, dynamic>.from(dados));
+});
+
+/// Dados do outro participante, completados pela ordem de serviço quando o
+/// chat não traz nome, foto ou o identificador do prestador.
+final chatContatoProvider = FutureProvider.family<ChatContato, String>((
+  ref,
+  chatId,
+) async {
+  final chat = await ref.watch(chatDetailsProvider(chatId).future);
+  final contatoDoChat = ChatContato(
+    nome: chat.outroNome,
+    foto: chat.outraFoto,
+    prestadorId: chat.prestadorId,
+  );
+
+  try {
+    final daOrdem = await ref.watch(
+      contatoDaOrdemProvider(chat.ordemServicoId).future,
+    );
+    return daOrdem.completarCom(contatoDoChat);
+  } catch (_) {
+    return contatoDoChat;
+  }
 });
 
 class ChatScreen extends ConsumerStatefulWidget {
@@ -75,6 +100,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   StreamSubscription<dynamic>? _assinaturaCanal;
   final List<MessageModel> _mensagensLocais = [];
   String _idUsuario = '';
+  int _ultimaContagemRolada = -1;
 
   @override
   void initState() {
@@ -219,19 +245,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _rolarParaFim();
 
     try {
-      final resposta = await ApiClient.dio.post<Map<String, dynamic>>(
+      final resposta = await ApiClient.dio.post(
         '/chats/${widget.chatId}/messages',
-        data: {'mensagem': texto},
+        data: {'mensagem': texto, 'texto': texto},
       );
-      final corpo = resposta.data;
-      final dados = corpo?['data'] ?? corpo;
-      if (dados is! Map) throw const FormatException();
       if (!mounted) return;
-      _adicionarOuConfirmarMensagem(
-        MessageModel.fromJson(Map<String, dynamic>.from(dados), _idUsuario),
-      );
+      final confirmada = mensagemDaResposta(resposta.data, _idUsuario);
+      if (confirmada != null) {
+        _adicionarOuConfirmarMensagem(confirmada);
+      }
       ref.invalidate(chatsProvider);
-      ref.invalidate(chatDetailsProvider(widget.chatId));
     } catch (_) {
       if (!mounted) return;
       _mensagensLocais.remove(mensagemTemporaria);
@@ -239,6 +262,27 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       _controladorMensagem.text = texto;
       _mostrarErro('Não foi possível enviar a mensagem. Tente novamente.');
     }
+  }
+
+  Future<void> _abrirPerfil(ChatContato? contato) async {
+    var prestadorId = contato?.prestadorId;
+    if (prestadorId == null || prestadorId.isEmpty) {
+      try {
+        final resolvido = await ref.read(
+          chatContatoProvider(widget.chatId).future,
+        );
+        prestadorId = resolvido.prestadorId;
+      } catch (_) {
+        prestadorId = null;
+      }
+    }
+
+    if (!mounted) return;
+    if (prestadorId == null || prestadorId.isEmpty) {
+      _mostrarErro('Não foi possível abrir o perfil deste profissional.');
+      return;
+    }
+    context.push('/providers/${Uri.encodeComponent(prestadorId)}');
   }
 
   void _mostrarErro(String mensagem) {
@@ -252,9 +296,25 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     for (final mensagem in [...historico, ..._mensagensLocais]) {
       mensagensPorId[mensagem.id] = mensagem;
     }
-    final mensagens = mensagensPorId.values.toList(growable: false);
+    final mensagens = mensagensPorId.values.toList(growable: true);
     mensagens.sort((a, b) => a.criadoEm.compareTo(b.criadoEm));
+    mensagens.removeWhere(
+      (mensagem) =>
+          mensagem.id.startsWith('local-') &&
+          mensagens.any(
+            (outra) =>
+                !outra.id.startsWith('local-') &&
+                outra.isMe &&
+                outra.mensagem == mensagem.mensagem,
+          ),
+    );
     return mensagens;
+  }
+
+  bool _mesmoGrupo(MessageModel atual, MessageModel vizinha) {
+    return atual.isMe == vizinha.isMe &&
+        atual.criadoEm.difference(vizinha.criadoEm).inMinutes.abs() < 8 &&
+        _mesmoDia(atual.criadoEm, vizinha.criadoEm);
   }
 
   @override
@@ -269,61 +329,74 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final historyAsync = ref.watch(chatMessagesProvider(widget.chatId));
-    final chatDetails = ref.watch(chatDetailsProvider(widget.chatId)).asData?.value;
+    final contato = ref.watch(chatContatoProvider(widget.chatId)).valueOrNull;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: _ChatAppBar(
-        nome: chatDetails?.outroNome ?? widget.otherName,
-        foto: chatDetails?.outraFoto ?? widget.otherPhoto,
+        nome: contato?.nome ?? widget.otherName,
+        foto: contato?.foto ?? resolverUrlMidia(widget.otherPhoto),
         aoVoltar: context.pop,
+        aoAbrirPerfil: () => _abrirPerfil(contato),
       ),
       body: Column(
         children: [
-          // ── Banner da OS ──────────────────────────────
-          _OsBanner(codigoOs: chatDetails?.codigoOs ?? widget.codigoOs),
-
-          // ── Mensagens ─────────────────────────────────
-          Expanded(
-            child: historyAsync.when(
-              loading: () => const Center(
-                child: CircularProgressIndicator(color: AppColors.primary),
-              ),
-              error: (_, _) => _ErroMensagens(
-                aoTentarNovamente: () =>
-                    ref.invalidate(chatMessagesProvider(widget.chatId)),
-              ),
-              data: (historico) {
-                final mensagens = _combinarMensagens(historico);
-                _rolarParaFim();
-                return ListView.builder(
-                  controller: _controladorRolagem,
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  itemCount: mensagens.length,
-                  itemBuilder: (_, indice) {
-                    final mostrarData =
-                        indice == 0 ||
-                        !_mesmoDia(
-                          mensagens[indice].criadoEm,
-                          mensagens[indice - 1].criadoEm,
-                        );
-                    return Column(
-                      children: [
-                        if (mostrarData)
-                          _DateDivider(dataHora: mensagens[indice].criadoEm),
-                        _MessageBubble(mensagem: mensagens[indice]),
-                      ],
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-
-          // ── Input ─────────────────────────────────────
+          Expanded(child: _corpo(historyAsync)),
           _InputBar(controlador: _controladorMensagem, aoEnviar: _enviar),
         ],
       ),
+    );
+  }
+
+  Widget _corpo(AsyncValue<List<MessageModel>> historyAsync) {
+    final mensagens = _combinarMensagens(historyAsync.valueOrNull ?? const []);
+
+    if (mensagens.isEmpty) {
+      if (historyAsync.isLoading) return const _CarregandoConversa();
+      if (historyAsync.hasError) {
+        return _ErroMensagens(
+          aoTentarNovamente: () =>
+              ref.invalidate(chatMessagesProvider(widget.chatId)),
+        );
+      }
+      return const _ConversaVazia();
+    }
+
+    if (mensagens.length != _ultimaContagemRolada) {
+      _ultimaContagemRolada = mensagens.length;
+      _rolarParaFim();
+    }
+
+    return ListView.builder(
+      controller: _controladorRolagem,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      itemCount: mensagens.length,
+      itemBuilder: (_, indice) {
+        final mensagem = mensagens[indice];
+        final anterior = indice > 0 ? mensagens[indice - 1] : null;
+        final proxima = indice < mensagens.length - 1
+            ? mensagens[indice + 1]
+            : null;
+        final mostrarData =
+            anterior == null ||
+            !_mesmoDia(mensagem.criadoEm, anterior.criadoEm);
+        final inicioGrupo =
+            anterior == null || mostrarData || !_mesmoGrupo(mensagem, anterior);
+        final fimGrupo =
+            proxima == null ||
+            !_mesmoDia(mensagem.criadoEm, proxima.criadoEm) ||
+            !_mesmoGrupo(mensagem, proxima);
+        return Column(
+          children: [
+            if (mostrarData) _DateDivider(dataHora: mensagem.criadoEm),
+            _MessageBubble(
+              mensagem: mensagem,
+              inicioGrupo: inicioGrupo,
+              fimGrupo: fimGrupo,
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -361,91 +434,63 @@ class _ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
   final String nome;
   final String? foto;
   final VoidCallback aoVoltar;
+  final VoidCallback aoAbrirPerfil;
 
-  const _ChatAppBar({required this.nome, this.foto, required this.aoVoltar});
+  const _ChatAppBar({
+    required this.nome,
+    this.foto,
+    required this.aoVoltar,
+    required this.aoAbrirPerfil,
+  });
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 
   @override
   Widget build(BuildContext context) {
-    return AppBar(
-      backgroundColor: AppColors.surface,
-      leading: BackButton(onPressed: aoVoltar),
-      titleSpacing: 0,
-      title: Row(
-        children: [
-          AppAvatar(name: nome, imageUrl: foto, radius: 18),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return Material(
+      color: AppColors.surface,
+      child: SafeArea(
+        bottom: false,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: AppColors.border)),
+          ),
+          child: SizedBox(
+            height: kToolbarHeight,
+            child: Row(
               children: [
-                Text(
-                  nome,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
+                IconButton(
+                  tooltip: 'Voltar para mensagens',
+                  onPressed: aoVoltar,
+                  icon: const Icon(Icons.chevron_left_rounded, size: 30),
+                  color: AppColors.primary,
+                ),
+                AppAvatar(name: nome, imageUrl: foto, radius: 17),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    nome,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ),
+                IconButton(
+                  tooltip: 'Ver perfil do profissional',
+                  onPressed: aoAbrirPerfil,
+                  icon: const Icon(Icons.account_circle_outlined, size: 26),
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 4),
               ],
             ),
           ),
-        ],
-      ),
-      bottom: const PreferredSize(
-        preferredSize: Size.fromHeight(1),
-        child: Divider(height: 1),
-      ),
-    );
-  }
-}
-
-// ── Banner da OS ──────────────────────────────────────────────────────────
-class _OsBanner extends StatelessWidget {
-  final String codigoOs;
-
-  const _OsBanner({required this.codigoOs});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.dark,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.receipt_long_outlined, color: AppColors.primary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Ordem de serviço',
-                  style: TextStyle(color: Colors.white60, fontSize: 10),
-                ),
-                Text(
-                  codigoOs.isEmpty ? 'Detalhes indisponíveis' : codigoOs,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const Icon(
-            Icons.expand_more_rounded,
-            color: Colors.white38,
-            size: 18,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -467,28 +512,28 @@ class _DateDivider extends StatelessWidget {
     } else if (data == hoje.subtract(const Duration(days: 1))) {
       rotulo = 'Ontem';
     } else {
-      rotulo = AppFormatters.date(dataHora).toUpperCase();
+      rotulo = AppFormatters.date(dataHora);
     }
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 14),
-      child: Row(
-        children: [
-          const Expanded(child: Divider()),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Text(
-              rotulo,
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppColors.textTertiary,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.5,
-              ),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Text(
+            rotulo,
+            style: const TextStyle(
+              fontSize: 11,
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w600,
             ),
           ),
-          const Expanded(child: Divider()),
-        ],
+        ),
       ),
     );
   }
@@ -497,82 +542,133 @@ class _DateDivider extends StatelessWidget {
 // ── Bolha de mensagem ─────────────────────────────────────────────────────
 class _MessageBubble extends StatelessWidget {
   final MessageModel mensagem;
+  final bool inicioGrupo;
+  final bool fimGrupo;
 
-  const _MessageBubble({required this.mensagem});
+  const _MessageBubble({
+    required this.mensagem,
+    required this.inicioGrupo,
+    required this.fimGrupo,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final enviando = mensagem.id.startsWith('local-');
+    final minha = mensagem.isMe;
+    final raioCheio = const Radius.circular(20);
+    final raioCauda = const Radius.circular(6);
+
     return Align(
-      alignment: mensagem.isMe ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: EdgeInsets.only(
-          bottom: 6,
-          left: mensagem.isMe ? 60 : 0,
-          right: mensagem.isMe ? 0 : 60,
+      alignment: minha ? Alignment.centerRight : Alignment.centerLeft,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.78,
         ),
-        child: Column(
-          crossAxisAlignment: mensagem.isMe
-              ? CrossAxisAlignment.end
-              : CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: mensagem.isMe ? AppColors.primary : AppColors.surface,
-                borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(18),
-                  topRight: const Radius.circular(18),
-                  bottomLeft: mensagem.isMe
-                      ? const Radius.circular(18)
-                      : const Radius.circular(4),
-                  bottomRight: mensagem.isMe
-                      ? const Radius.circular(4)
-                      : const Radius.circular(18),
-                ),
-                border: mensagem.isMe
-                    ? null
-                    : Border.all(color: AppColors.border),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
+        child: Padding(
+          padding: EdgeInsets.only(
+            top: inicioGrupo ? 8 : 2,
+            bottom: fimGrupo ? 2 : 0,
+          ),
+          child: Column(
+            crossAxisAlignment: minha
+                ? CrossAxisAlignment.end
+                : CrossAxisAlignment.start,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: minha ? AppColors.primary : const Color(0xFFECECEA),
+                  borderRadius: BorderRadius.only(
+                    topLeft: raioCheio,
+                    topRight: raioCheio,
+                    bottomLeft: minha
+                        ? raioCheio
+                        : (fimGrupo ? raioCauda : raioCheio),
+                    bottomRight: minha
+                        ? (fimGrupo ? raioCauda : raioCheio)
+                        : raioCheio,
                   ),
-                ],
-              ),
-              child: Text(
-                mensagem.mensagem,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.4,
-                  color: mensagem.isMe ? AppColors.dark : AppColors.textPrimary,
                 ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 9,
+                  ),
+                  child: Text(
+                    mensagem.mensagem,
+                    style: TextStyle(
+                      fontSize: 15,
+                      height: 1.35,
+                      color: minha ? Colors.white : AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
+              if (fimGrupo) ...[
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      AppFormatters.time(mensagem.criadoEm),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
+                    if (minha) ...[
+                      const SizedBox(width: 4),
+                      Icon(
+                        enviando
+                            ? Icons.schedule_rounded
+                            : mensagem.visualizada
+                            ? Icons.done_all_rounded
+                            : Icons.done_rounded,
+                        size: 13,
+                        color: mensagem.visualizada && !enviando
+                            ? AppColors.primary
+                            : AppColors.textTertiary,
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ConversaVazia extends StatelessWidget {
+  const _ConversaVazia();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Center(
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.chat_bubble_outline_rounded,
+              size: 42,
+              color: AppColors.textTertiary,
+            ),
+            SizedBox(height: 12),
+            Text(
+              'Nenhuma mensagem ainda',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
               ),
             ),
-            const SizedBox(height: 3),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  AppFormatters.time(mensagem.criadoEm),
-                  style: const TextStyle(
-                    fontSize: 10,
-                    color: AppColors.textTertiary,
-                  ),
-                ),
-                if (mensagem.isMe) ...[
-                  const SizedBox(width: 4),
-                  Icon(
-                    mensagem.visualizada
-                        ? Icons.done_all_rounded
-                        : Icons.done_rounded,
-                    size: 12,
-                    color: mensagem.visualizada
-                        ? AppColors.info
-                        : AppColors.textTertiary,
-                  ),
-                ],
-              ],
+            SizedBox(height: 4),
+            Text(
+              'Escreva abaixo para começar a conversa sobre este serviço.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
           ],
         ),
@@ -581,70 +677,144 @@ class _MessageBubble extends StatelessWidget {
   }
 }
 
+class _CarregandoConversa extends StatelessWidget {
+  const _CarregandoConversa();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+      physics: const NeverScrollableScrollPhysics(),
+      children: const [
+        _EsqueletoBolha(largura: 180, alinhadoADireita: false),
+        _EsqueletoBolha(largura: 230, alinhadoADireita: true),
+        _EsqueletoBolha(largura: 150, alinhadoADireita: true),
+        _EsqueletoBolha(largura: 210, alinhadoADireita: false),
+      ],
+    );
+  }
+}
+
+class _EsqueletoBolha extends StatelessWidget {
+  const _EsqueletoBolha({
+    required this.largura,
+    required this.alinhadoADireita,
+  });
+
+  final double largura;
+  final bool alinhadoADireita;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: alinhadoADireita
+          ? Alignment.centerRight
+          : Alignment.centerLeft,
+      child: Container(
+        width: largura,
+        height: 42,
+        margin: const EdgeInsets.only(bottom: 10),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceVariant,
+          borderRadius: BorderRadius.circular(18),
+        ),
+      ),
+    );
+  }
+}
+
 // ── Barra de input ────────────────────────────────────────────────────────
-class _InputBar extends StatelessWidget {
+class _InputBar extends StatefulWidget {
   final TextEditingController controlador;
   final VoidCallback aoEnviar;
 
   const _InputBar({required this.controlador, required this.aoEnviar});
 
   @override
+  State<_InputBar> createState() => _InputBarState();
+}
+
+class _InputBarState extends State<_InputBar> {
+  @override
+  void initState() {
+    super.initState();
+    widget.controlador.addListener(_atualizar);
+  }
+
+  @override
+  void didUpdateWidget(covariant _InputBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controlador != widget.controlador) {
+      oldWidget.controlador.removeListener(_atualizar);
+      widget.controlador.addListener(_atualizar);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controlador.removeListener(_atualizar);
+    super.dispose();
+  }
+
+  void _atualizar() => setState(() {});
+
+  @override
   Widget build(BuildContext context) {
-    return Container(
+    final podeEnviar = widget.controlador.text.trim().isNotEmpty;
+
+    return Padding(
       padding: EdgeInsets.fromLTRB(
-        16,
         10,
-        16,
-        MediaQuery.of(context).padding.bottom + 10,
-      ),
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.border)),
+        6,
+        10,
+        MediaQuery.paddingOf(context).bottom + 8,
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
             child: TextField(
-              controller: controlador,
-              maxLines: null,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => aoEnviar(),
+              controller: widget.controlador,
+              minLines: 1,
+              maxLines: 4,
+              style: const TextStyle(fontSize: 15, height: 1.2),
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.newline,
               decoration: InputDecoration(
-                hintText: 'Digite uma mensagem...',
+                hintText: 'Mensagem',
                 hintStyle: const TextStyle(
-                  fontSize: 14,
+                  fontSize: 15,
                   color: AppColors.textTertiary,
                 ),
                 filled: true,
-                fillColor: AppColors.background,
+                fillColor: AppColors.surface,
+                isDense: true,
                 contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 10,
+                  horizontal: 14,
+                  vertical: 8,
                 ),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide.none,
+                  borderRadius: BorderRadius.circular(20),
+                  borderSide: const BorderSide(color: AppColors.border),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide.none,
+                  borderRadius: BorderRadius.circular(20),
+                  borderSide: const BorderSide(color: AppColors.border),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide.none,
+                  borderRadius: BorderRadius.circular(20),
+                  borderSide: const BorderSide(color: AppColors.primary),
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 10),
-          IconButton.filled(
+          const SizedBox(width: 4),
+          IconButton(
             tooltip: 'Enviar mensagem',
-            onPressed: aoEnviar,
-            style: IconButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-            ),
-            icon: const Icon(Icons.send_rounded, size: 20),
+            onPressed: podeEnviar ? widget.aoEnviar : null,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.send_rounded, size: 22),
+            color: podeEnviar ? AppColors.primary : AppColors.textTertiary,
           ),
         ],
       ),

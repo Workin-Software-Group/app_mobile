@@ -12,20 +12,24 @@ import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
 import '../../requests/models/request_model.dart';
 import '../models/order_model.dart';
+import '../providers/ordens_pagas.dart';
 import '../services/order_response_parser.dart';
 
 final ordersProvider =
     FutureProvider.family<List<OrderModel>, ({bool isProvider, String status})>(
       (ref, filter) async {
+        final pagas = ref.watch(ordensPagasLocalmenteProvider);
         final params = <String, dynamic>{
           'role': filter.isProvider ? 'provider' : 'client',
           if (filter.status.isNotEmpty) 'status': filter.status,
         };
         final res = await ApiClient.dio.get('/orders', queryParameters: params);
-        return parseOrderList(
-          res.data,
-          'orders',
-        ).map(OrderModel.fromJson).toList(growable: false);
+        return parseOrderList(res.data, 'orders').map((json) {
+          return statusAposPagamentoLocal(
+            OrderModel.fromJson(json),
+            pagas,
+          );
+        }).toList(growable: false);
       },
     );
 
