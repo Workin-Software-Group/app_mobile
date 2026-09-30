@@ -1,7 +1,9 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/network/api_client.dart';
 import '../../../core/speech/voice_dictation.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/voice_input_button.dart';
@@ -111,11 +113,18 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
         _aiResponse = result.response.trim().isEmpty ? null : result.response;
         _aiProviders = result.providers;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted || searchId != _aiSearchId) return;
+      final detail = e is DioException
+          ? ApiException.fromDio(e)
+          : null;
+      debugPrint('Falha na busca com IA: $e');
       setState(() {
         _aiLoading = false;
-        _aiError = 'Não foi possível consultar a IA agora. Tente novamente.';
+        _aiError = detail == null
+            ? 'Não foi possível consultar a IA agora. Tente novamente.'
+            : 'Não foi possível consultar a IA agora'
+                  ' (${detail.statusCode ?? 'sem resposta'}: ${detail.message}).';
       });
     }
   }
