@@ -26,6 +26,7 @@ class _ClientBasicProfileScreenState
   final _cepCtrl = TextEditingController();
   final _ruaCtrl = TextEditingController();
   final _numeroCtrl = TextEditingController();
+  final _complementoCtrl = TextEditingController();
   final _bairroCtrl = TextEditingController();
   final _cidadeCtrl = TextEditingController();
   final _estadoCtrl = TextEditingController();
@@ -91,6 +92,7 @@ class _ClientBasicProfileScreenState
       _cepCtrl,
       _ruaCtrl,
       _numeroCtrl,
+      _complementoCtrl,
       _bairroCtrl,
       _cidadeCtrl,
       _estadoCtrl,
@@ -174,6 +176,7 @@ class _ClientBasicProfileScreenState
           'apelido': 'Principal',
           'rua': _ruaCtrl.text.trim(),
           'numero': _numeroCtrl.text.trim(),
+          if (_complementoCtrl.text.trim().isNotEmpty) 'complemento': _complementoCtrl.text.trim(),
           'bairro': _bairroCtrl.text.trim(),
           'cidade': _cidadeCtrl.text.trim(),
           'estado': _estadoCtrl.text.trim().toUpperCase(),
@@ -361,6 +364,21 @@ class _ClientBasicProfileScreenState
                               color: AppColors.textTertiary,
                             ),
                             validator: (v) => _required(v, 'o número', 20),
+                          ),
+                          const SizedBox(height: 16),
+                          AppTextField(
+                            onboarding: true,
+                            label: 'COMPLEMENTO (OPCIONAL)',
+                            hint: 'Apto, Bloco, Sala...',
+                            controller: _complementoCtrl,
+                            prefixIcon: const Icon(
+                              Icons.domain_outlined,
+                              size: 18,
+                              color: AppColors.textTertiary,
+                            ),
+                            validator: (v) => (v ?? '').trim().length > 100
+                                ? 'Use no máximo 100 caracteres'
+                                : null,
                           ),
                           const SizedBox(height: 16),
                           AppTextField(
