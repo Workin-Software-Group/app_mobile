@@ -3,7 +3,7 @@ import 'package:intl/intl.dart';
 class AppFormatters {
   static const _rotulosStatus = <String, String>{
     'AGUARDANDO_PAGAMENTO': 'Aguardando pagamento',
-    'PAGAMENTO_CONFIRMADO': 'Pagamento confirmado',
+    'PAGAMENTO_CONFIRMADO': 'Pago',
     'AGENDADO': 'Agendado',
     'EM_ANDAMENTO': 'Em andamento',
     'CONCLUIDO': 'Concluído',
@@ -35,14 +35,18 @@ class AppFormatters {
   );
   static final _formatoData = DateFormat('dd/MM/yyyy', 'pt_BR');
   static final _formatoDataHora = DateFormat('dd/MM/yyyy HH:mm', 'pt_BR');
+  static final _formatoDataHoraCompacta = DateFormat('dd/MM HH:mm', 'pt_BR');
   static final _formatoHora = DateFormat('HH:mm', 'pt_BR');
   static final _formatoMesAno = DateFormat('MMMM yyyy', 'pt_BR');
 
   static String currency(double valor) => _formatoMoeda.format(valor);
   static String date(DateTime dataHora) => _formatoData.format(dataHora);
   static String dateTime(DateTime dataHora) =>
-      _formatoDataHora.format(dataHora);
-  static String time(DateTime dataHora) => _formatoHora.format(dataHora);
+      _formatoDataHora.format(dataHora.toLocal());
+  static String dateTimeCompact(DateTime dataHora) =>
+      _formatoDataHoraCompacta.format(dataHora.toLocal());
+  static String time(DateTime dataHora) =>
+      _formatoHora.format(dataHora.toLocal());
   static String monthYear(DateTime dataHora) => _formatoMesAno.format(dataHora);
 
   static String timeAgo(DateTime dataHora) {

@@ -22,6 +22,7 @@ class OrderModel {
   final String? servicoTitulo;
   final String? propostaId;
   final bool clienteAprovou;
+  final int? duracaoMinutos;
 
   const OrderModel({
     required this.id,
@@ -47,6 +48,7 @@ class OrderModel {
     this.servicoTitulo,
     this.propostaId,
     this.clienteAprovou = false,
+    this.duracaoMinutos,
   });
 
   factory OrderModel.fromJson(Map<String, dynamic> json) {
@@ -55,13 +57,18 @@ class OrderModel {
     final prestador = _asStringMap(json['prestador']);
     final proposta = _asStringMap(json['proposta']);
     return OrderModel(
-      id: _asString(json['id']),
+      id: _asString(json['id'] ?? json['ordem_servico_id'] ?? json['ordem_id']),
       codigoOs: _asString(json['codigo_os']),
       status: _asString(json['status']),
       valorFinal: _asDouble(json['valor_final']),
-      dataAgendada: _asDateTime(json['data_agendada']),
+      dataAgendada: _asDateTime(
+        json['data_agendada'] ??
+            json['data_agendamento'] ??
+            json['agendado_em'],
+      ),
       dataInicio: _asDateTime(json['data_inicio']),
       dataFim: _asDateTime(json['data_fim']),
+      duracaoMinutos: _asDuracaoMinutos(json),
       clienteNome: _asNullableString(cliente?['nome']),
       clienteFoto: _asNullableString(cliente?['foto_perfil']),
       prestadorNome: _asNullableString(prestador?['nome']),
@@ -92,6 +99,33 @@ class OrderModel {
     return parts.join(', ');
   }
 
+  OrderModel comStatus(String novoStatus) => OrderModel(
+    id: id,
+    codigoOs: codigoOs,
+    status: novoStatus,
+    valorFinal: valorFinal,
+    dataAgendada: dataAgendada,
+    dataInicio: dataInicio,
+    dataFim: dataFim,
+    clienteNome: clienteNome,
+    clienteFoto: clienteFoto,
+    prestadorNome: prestadorNome,
+    prestadorFoto: prestadorFoto,
+    prestadorId: prestadorId,
+    chatId: chatId,
+    enderecoRua: enderecoRua,
+    enderecoNumero: enderecoNumero,
+    enderecoBairro: enderecoBairro,
+    enderecoCidade: enderecoCidade,
+    enderecoEstado: enderecoEstado,
+    enderecoLat: enderecoLat,
+    enderecoLng: enderecoLng,
+    servicoTitulo: servicoTitulo,
+    propostaId: propostaId,
+    clienteAprovou: clienteAprovou,
+    duracaoMinutos: duracaoMinutos,
+  );
+
   bool get isActive => [
     'PAGAMENTO_CONFIRMADO',
     'AGENDADO',
@@ -100,6 +134,26 @@ class OrderModel {
   ].contains(status);
   bool get isFinalizado => status == 'FINALIZADO';
   bool get isCancelado => status == 'CANCELADO';
+
+  int? get minutosDuracaoEfetivos {
+    if (duracaoMinutos != null && duracaoMinutos! > 0) return duracaoMinutos;
+    final inicio = dataInicio ?? (dataFim != null ? dataAgendada : null);
+    if (inicio == null) return null;
+    final fim = dataFim ?? (dataInicio != null ? DateTime.now() : null);
+    if (fim == null) return null;
+    final minutos = fim.difference(inicio).inMinutes;
+    return minutos > 0 ? minutos : null;
+  }
+
+  String get duracaoLabel {
+    final minutos = minutosDuracaoEfetivos;
+    if (minutos == null) return '—';
+    if (minutos < 60) return '${minutos}min';
+    final horas = minutos ~/ 60;
+    final resto = minutos % 60;
+    if (resto == 0) return '${horas}h';
+    return '${horas}h ${resto}min';
+  }
 }
 
 Map<String, dynamic>? _asStringMap(Object? value) => value is Map
@@ -121,11 +175,33 @@ double? _asNullableDouble(Object? value) => switch (value) {
   _ => null,
 };
 
-DateTime? _asDateTime(Object? value) => value is DateTime
-    ? value
-    : value is String
-    ? DateTime.tryParse(value)
-    : null;
+DateTime? _asDateTime(Object? value) {
+  if (value is DateTime) return value;
+  if (value is String) {
+    final texto = value.trim();
+    return texto.isEmpty ? null : DateTime.tryParse(texto);
+  }
+  if (value is num) {
+    final epoch = value.toInt();
+    if (epoch >= 1000000000000) {
+      return DateTime.fromMillisecondsSinceEpoch(epoch, isUtc: true);
+    }
+    if (epoch >= 1000000000) {
+      return DateTime.fromMillisecondsSinceEpoch(epoch * 1000, isUtc: true);
+    }
+  }
+  return null;
+}
+
+int? _asDuracaoMinutos(Map<String, dynamic> json) {
+  final bruto = json['duracao_minutos'] ?? json['duracao'];
+  final minutos = switch (bruto) {
+    num numero => numero.round(),
+    String texto => int.tryParse(texto.trim()),
+    _ => null,
+  };
+  return minutos != null && minutos > 0 ? minutos : null;
+}
 
 bool _asBool(Object? value) => switch (value) {
   bool boolean => boolean,

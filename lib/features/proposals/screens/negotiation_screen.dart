@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/navegacao.dart';
 import '../../../core/utils/kyc_guard.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../orders/screens/orders_list_screen.dart';
@@ -238,7 +239,14 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
-        leading: BackButton(onPressed: () => context.pop()),
+        leading: BackButton(
+          onPressed: () => voltar(
+            context,
+            fallback: widget.isClient
+                ? '/client/requests'
+                : '/provider/requests',
+          ),
+        ),
         title: Column(
           children: [
             const Text(

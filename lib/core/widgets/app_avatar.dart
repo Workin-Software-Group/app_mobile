@@ -91,7 +91,9 @@ class AppAvatar extends StatelessWidget {
 
   bool _ehUrlHttps(String valor) {
     final uri = Uri.tryParse(valor);
-    return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
+    return uri != null &&
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.host.isNotEmpty;
   }
 
   bool _ehCaminhoLocal(String valor) {

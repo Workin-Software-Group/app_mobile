@@ -7,6 +7,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../models/chat_model.dart';
+import '../providers/chat_contato_provider.dart';
 
 final chatsProvider = FutureProvider<List<ChatModel>>((ref) async {
   final resposta = await ApiClient.dio.get<Map<String, dynamic>>('/chats');
@@ -106,17 +107,23 @@ class _ErroAoCarregar extends StatelessWidget {
   }
 }
 
-class _ChatTile extends StatelessWidget {
+class _ChatTile extends ConsumerWidget {
   final ChatModel chat;
 
   const _ChatTile({required this.chat});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final contato = ref
+        .watch(contatoDaOrdemProvider(chat.ordemServicoId))
+        .valueOrNull;
+    final nome = contato?.nome ?? chat.outroNome ?? 'Usuário';
+    final foto = contato?.foto ?? chat.outraFoto;
+
     return ListTile(
       leading: AppAvatar(
-        name: chat.outroNome ?? 'U',
-        imageUrl: chat.outraFoto,
+        name: nome,
+        imageUrl: foto,
         radius: 24,
         showBadge: true,
         isOnline: true,
@@ -125,7 +132,7 @@ class _ChatTile extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              chat.outroNome ?? 'Usuário',
+              nome,
               style: TextStyle(
                 fontWeight: chat.unreadCount > 0
                     ? FontWeight.w700
@@ -182,8 +189,8 @@ class _ChatTile extends StatelessWidget {
       onTap: () => context.push(
         '/chat/${chat.id}',
         extra: {
-          'otherName': chat.outroNome ?? 'Usuário',
-          'otherPhoto': chat.outraFoto,
+          'otherName': nome,
+          'otherPhoto': foto,
           'codigoOs': chat.codigoOs,
         },
       ),

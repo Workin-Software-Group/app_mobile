@@ -39,6 +39,7 @@ import '../../features/reviews/screens/sent_reviews_screen.dart';
 import '../../features/disputes/screens/dispute_detail_screen.dart';
 import '../../features/disputes/screens/open_dispute_screen.dart';
 import '../../features/disputes/screens/disputes_list_screen.dart';
+import '../utils/navegacao.dart';
 import '../widgets/success_animation.dart';
 import '../widgets/app_shell.dart';
 import '../../features/discovery/screens/search_screen.dart';
@@ -98,7 +99,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: 'new',
-                builder: (_, _) => const CreateRequestScreen(),
+                builder: (_, state) => CreateRequestScreen(
+                  prestadorId: state.uri.queryParameters['prestadorId'],
+                  prestadorNome: state.uri.queryParameters['prestadorNome'],
+                  servicoTitulo: state.uri.queryParameters['servicoTitulo'],
+                ),
               ),
               GoRoute(
                 path: ':id',
@@ -164,6 +169,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
 
       // Shared routes (no shell)
+      GoRoute(
+        path: '/create-request',
+        builder: (_, state) => CreateRequestScreen(
+          prestadorId: state.uri.queryParameters['prestadorId'],
+          prestadorNome: state.uri.queryParameters['prestadorNome'],
+          servicoTitulo: state.uri.queryParameters['servicoTitulo'],
+        ),
+      ),
       GoRoute(
         path: '/providers/:id',
         builder: (_, state) =>
@@ -313,7 +326,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             onButton: () => orderId == null || orderId.isEmpty
                 ? ctx.go('/client/orders')
                 : ctx.go('/client/orders/${Uri.encodeComponent(orderId)}'),
-            onBack: () => ctx.pop(),
+            onBack: () => voltar(ctx, fallback: '/client/orders'),
           );
         },
       ),

@@ -7,7 +7,10 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/midia_url.dart';
+import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/imagem_rede.dart';
 import '../../../core/widgets/onboarding_progress.dart';
 import '../../../core/widgets/star_rating.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -163,7 +166,9 @@ class _ProfessionalProfileScreenState
           ? null
           : AppBar(
               backgroundColor: AppColors.surface,
-              leading: BackButton(onPressed: () => context.pop()),
+              leading: BackButton(
+                onPressed: () => voltar(context, fallback: '/provider/profile'),
+              ),
               title: const Column(
                 children: [
                   Text(
@@ -1715,9 +1720,7 @@ class _PortfolioManager extends ConsumerWidget {
               itemCount: items.length,
               itemBuilder: (context, index) {
                 final item = items[index];
-                final url =
-                    (item['url'] ?? item['imagem_url'] ?? item['imagem'])
-                        ?.toString();
+                final url = urlMidiaPortfolio(item);
                 return Stack(
                   fit: StackFit.expand,
                   children: [
@@ -1732,18 +1735,16 @@ class _PortfolioManager extends ConsumerWidget {
                                 context: context,
                                 builder: (_) => Dialog(
                                   child: InteractiveViewer(
-                                    child: Image.network(url),
+                                    child: ImagemRede(
+                                      url: url,
+                                      expandir: false,
+                                    ),
                                   ),
                                 ),
                               ),
                         child: url == null || url.isEmpty
                             ? const Icon(Icons.image_outlined)
-                            : Image.network(
-                                url,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) =>
-                                    const Icon(Icons.broken_image_outlined),
-                              ),
+                            : ImagemRede(url: url),
                       ),
                     ),
                     Positioned(

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/navegacao.dart';
 import '../../../core/utils/kyc_guard.dart';
 import '../../../core/widgets/solicitante_info.dart';
 import '../../../core/widgets/status_chip.dart';
@@ -34,7 +35,9 @@ class ProviderRequestDetailScreen extends ConsumerWidget {
       backgroundColor: AppColors.surface,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
-        leading: BackButton(onPressed: () => context.pop()),
+        leading: BackButton(
+          onPressed: () => voltar(context, fallback: '/provider/requests'),
+        ),
         title: const Text(
           'Detalhes da solicitação',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
