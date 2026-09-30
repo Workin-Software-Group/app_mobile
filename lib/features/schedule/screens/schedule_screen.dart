@@ -132,7 +132,7 @@ final scheduleMonthProvider =
       final monthEndExclusive = DateTime(monthStart.year, monthStart.month + 1);
       final res = await ApiClient.dio.get(
         '/orders',
-        queryParameters: {'status': 'AGENDADO,EM_ANDAMENTO', 'limit': 200},
+        queryParameters: {'status': 'AGENDADO,EM_ANDAMENTO', 'limit': 100},
       );
       final data = res.data['data'] ?? res.data;
       final list = data is Map ? data['orders'] ?? data['data'] ?? [] : data;
@@ -196,6 +196,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tab;
   late DateTime _weekStart;
+  late DateTime _month;
   int _selectedDay = 0; // índice no da semana
   static const _providerTabs = ['Dia', 'Semana', 'Mês', 'Bloqueios'];
   static const _clientTabs = ['Dia', 'Semana', 'Mês'];
@@ -204,9 +205,11 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
   void initState() {
     super.initState();
     final tabs = widget.isProvider ? _providerTabs : _clientTabs;
-    _tab = TabController(length: tabs.length, vsync: this, initialIndex: 1);
+    _tab = TabController(length: tabs.length, vsync: this, initialIndex: 1)
+      ..addListener(() => setState(() {}));
     final now = DateTime.now();
-    _weekStart = now.subtract(Duration(days: now.weekday - 1)); // segunda
+    _weekStart = _weekStartFor(now); // segunda 00:00
+    _month = _monthStartFor(now);
     _selectedDay = now.weekday - 1; // 0=seg
   }
 
@@ -219,7 +222,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
   @override
   Widget build(BuildContext context) {
     final weekOrdersAsync = ref.watch(scheduleWeekProvider(_weekStart));
-    final monthStart = _monthStartFor(_weekStart);
+    final monthStart = _month;
     final monthOrdersAsync = ref.watch(scheduleMonthProvider(monthStart));
     final blocksAsync = widget.isProvider
         ? ref.watch(blocksProvider)
@@ -259,20 +262,21 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'Semana anterior',
-            icon: const Icon(Icons.chevron_left_rounded),
-            onPressed: () => setState(
-              () => _weekStart = _weekStart.subtract(const Duration(days: 7)),
+          if (_tab.index != 0 && _tab.index != 2) ...[
+            IconButton(
+              tooltip: 'Semana anterior',
+              icon: const Icon(Icons.chevron_left_rounded),
+              onPressed: () => _goToWeek(
+                _weekStart.subtract(const Duration(days: 7)),
+              ),
             ),
-          ),
-          IconButton(
-            tooltip: 'Proxima semana',
-            icon: const Icon(Icons.chevron_right_rounded),
-            onPressed: () => setState(
-              () => _weekStart = _weekStart.add(const Duration(days: 7)),
+            IconButton(
+              tooltip: 'Proxima semana',
+              icon: const Icon(Icons.chevron_right_rounded),
+              onPressed: () =>
+                  _goToWeek(_weekStart.add(const Duration(days: 7))),
             ),
-          ),
+          ],
           if (widget.isProvider)
             Padding(
               padding: const EdgeInsets.only(right: 12),
@@ -332,22 +336,17 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
           _MonthView(
             month: monthStart,
             eventsAsync: monthAsync,
-            onPreviousMonth: () => setState(() {
-              _weekStart = _weekStartFor(
-                DateTime(monthStart.year, monthStart.month - 1),
-              );
-              _selectedDay = 0;
-            }),
-            onNextMonth: () => setState(() {
-              _weekStart = _weekStartFor(
-                DateTime(monthStart.year, monthStart.month + 1),
-              );
-              _selectedDay = 0;
-            }),
+            onPreviousMonth: () => _goToMonth(
+              DateTime(monthStart.year, monthStart.month - 1),
+            ),
+            onNextMonth: () => _goToMonth(
+              DateTime(monthStart.year, monthStart.month + 1),
+            ),
             onDayTap: (day) {
               setState(() {
                 _weekStart = _weekStartFor(day);
                 _selectedDay = day.weekday - 1;
+                _month = _monthStartFor(day);
               });
               _tab.animateTo(0);
             },
@@ -357,6 +356,17 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
       ),
     );
   }
+
+  void _goToWeek(DateTime weekStart) => setState(() {
+    _weekStart = weekStart;
+    _month = _monthStartFor(weekStart.add(Duration(days: _selectedDay)));
+  });
+
+  void _goToMonth(DateTime month) => setState(() {
+    _month = month;
+    _weekStart = _weekStartFor(month);
+    _selectedDay = month.weekday - 1; // dia 1 do mês
+  });
 
   void _showAddBlock() async {
     final created = await showModalBottomSheet<bool>(

@@ -98,10 +98,11 @@ class _KycPlaceholderScreenState extends ConsumerState<KycPlaceholderScreen> {
       'file': await MultipartFile.fromFile(
         arquivo.path,
         filename: 'foto_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        contentType: DioMediaType('image', 'jpeg'),
       ),
     });
     final resposta = await ApiClient.dio.post<Map<String, dynamic>>(
-      '/upload',
+      '/kyc/upload',
       data: formData,
     );
     final corpo = resposta.data?['data'] ?? resposta.data;
