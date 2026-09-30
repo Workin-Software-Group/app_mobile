@@ -35,6 +35,45 @@ void main() {
       expect(order.clienteAprovou, isTrue);
     });
 
+    test('calcula duracao a partir das datas da OS', () {
+      final order = OrderModel.fromJson({
+        'id': '1',
+        'codigo_os': 'OS-1',
+        'status': 'CONCLUIDO',
+        'valor_final': 100,
+        'data_inicio': '2026-07-29T10:00:00Z',
+        'data_fim': '2026-07-29T11:30:00Z',
+      });
+
+      expect(order.minutosDuracaoEfetivos, 90);
+      expect(order.duracaoLabel, '1h 30min');
+    });
+
+    test('usa duracao_minutos quando a API envia o campo', () {
+      final order = OrderModel.fromJson({
+        'id': '1',
+        'codigo_os': 'OS-1',
+        'status': 'AGENDADO',
+        'valor_final': 100,
+        'duracao_minutos': 45,
+      });
+
+      expect(order.duracaoLabel, '45min');
+    });
+
+    test('interpreta timestamp unix de data_agendada', () {
+      final esperado = DateTime.utc(2026, 7, 29, 10);
+      final order = OrderModel.fromJson({
+        'id': '1',
+        'codigo_os': 'OS-1',
+        'status': 'AGENDADO',
+        'valor_final': 100,
+        'data_agendada': esperado.millisecondsSinceEpoch ~/ 1000,
+      });
+
+      expect(order.dataAgendada, esperado);
+    });
+
     test('usa valores seguros para payload incompleto ou invalido', () {
       final order = OrderModel.fromJson({
         'valor_final': 'invalido',

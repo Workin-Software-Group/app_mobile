@@ -4,7 +4,11 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/midia_url.dart';
+import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/imagem_rede.dart';
+import '../../providers/services/provider_response_parser.dart';
 import '../../../core/widgets/star_rating.dart';
 import '../models/provider_model.dart';
 
@@ -40,13 +44,11 @@ final _providerServicesProvider =
 final _providerPortfolioProvider =
     FutureProvider.family<List<Map<String, dynamic>>, String>((ref, id) async {
       final res = await ApiClient.dio.get('/portfolio/$id');
-      final data = _unwrapData(res.data);
-      final list = data is Map ? data['portfolio'] ?? data['data'] ?? [] : data;
-      if (list is! List) return const [];
-      return list
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList(growable: false);
+      try {
+        return parseProviderList(res.data, 'portfolio');
+      } on FormatException {
+        return const [];
+      }
     });
 
 final providerReviewsProvider =
@@ -165,7 +167,10 @@ class _ProfileBody extends StatelessWidget {
             body: TabBarView(
               controller: tabController,
               children: [
-                _ServicesTab(providerId: providerId),
+                _ServicesTab(
+                  providerId: providerId,
+                  prestadorNome: provider.nome,
+                ),
                 _PortfolioTab(providerId: providerId),
                 _ReviewsTab(providerId: providerId, rating: provider.avaliacao),
               ],
@@ -182,7 +187,12 @@ class _ProfileBody extends StatelessWidget {
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: provider.isAtivo
-                  ? () => context.push('/client/requests/new')
+                  ? () => context.push(
+                      rotaNovaSolicitacao(
+                        prestadorId: provider.id,
+                        prestadorNome: provider.nome,
+                      ),
+                    )
                   : null,
               icon: const Icon(Icons.arrow_forward_rounded, size: 18),
               label: Text(
@@ -227,7 +237,7 @@ class _Header extends StatelessWidget {
             children: [
               _HeaderButton(
                 icon: Icons.arrow_back_ios_new_rounded,
-                onTap: () => context.pop(),
+                onTap: () => voltar(context),
               ),
               const Expanded(
                 child: Text(
@@ -471,8 +481,9 @@ class _TabHeaderDelegate extends SliverPersistentHeaderDelegate {
 
 class _ServicesTab extends ConsumerWidget {
   final String providerId;
+  final String prestadorNome;
 
-  const _ServicesTab({required this.providerId});
+  const _ServicesTab({required this.providerId, required this.prestadorNome});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -499,8 +510,11 @@ class _ServicesTab extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
               itemCount: services.length,
               separatorBuilder: (context, index) => const SizedBox(height: 10),
-              itemBuilder: (context, index) =>
-                  _ServiceCard(service: services[index]),
+              itemBuilder: (context, index) => _ServiceCard(
+                service: services[index],
+                prestadorId: providerId,
+                prestadorNome: prestadorNome,
+              ),
             ),
     );
   }
@@ -508,8 +522,14 @@ class _ServicesTab extends ConsumerWidget {
 
 class _ServiceCard extends StatelessWidget {
   final Map<String, dynamic> service;
+  final String prestadorId;
+  final String prestadorNome;
 
-  const _ServiceCard({required this.service});
+  const _ServiceCard({
+    required this.service,
+    required this.prestadorId,
+    required this.prestadorNome,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -530,7 +550,13 @@ class _ServiceCard extends StatelessWidget {
       color: Colors.white,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        onTap: () => context.push('/client/requests/new'),
+        onTap: () => context.push(
+          rotaNovaSolicitacao(
+            prestadorId: prestadorId,
+            prestadorNome: prestadorNome,
+            servicoTitulo: service['titulo']?.toString(),
+          ),
+        ),
         borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.all(14),
@@ -649,8 +675,7 @@ class _PortfolioItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final url = (item['url'] ?? item['imagem_url'] ?? item['imagem'])
-        ?.toString();
+    final url = urlMidiaPortfolio(item);
     final canOpen = url != null && url.isNotEmpty;
     return Semantics(
       button: canOpen,
@@ -668,14 +693,7 @@ class _PortfolioItem extends StatelessWidget {
                 )
               : null,
           child: canOpen
-              ? Image.network(
-                  url,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => const Icon(
-                    Icons.broken_image_outlined,
-                    color: AppColors.textSecondary,
-                  ),
-                )
+              ? ImagemRede(url: url)
               : const Icon(
                   Icons.image_outlined,
                   color: AppColors.textSecondary,
@@ -703,10 +721,14 @@ class _PortfolioPhotoViewer extends StatelessWidget {
             minScale: 1,
             maxScale: 4,
             child: Center(
-              child: Image.network(
-                url,
+              child: ImagemRede(
+                url: url,
                 fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) => const Column(
+                expandir: false,
+                placeholder: const Center(
+                  child: Icon(Icons.image_outlined, color: Colors.white70),
+                ),
+                erro: const Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(

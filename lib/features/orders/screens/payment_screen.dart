@@ -4,7 +4,12 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../home/providers/home_provider.dart';
+import '../../wallet/screens/client_payments_screen.dart';
+import '../providers/ordens_pagas.dart';
+import 'order_detail_screen.dart';
 import 'orders_list_screen.dart';
 
 class PaymentScreen extends ConsumerStatefulWidget {
@@ -42,13 +47,19 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           'payment_method': _method,
         },
       );
-      ref.invalidate(
-        ordersProvider((
-          isProvider: false,
-          status:
-              'AGUARDANDO_PAGAMENTO,PAGAMENTO_CONFIRMADO,AGENDADO,EM_ANDAMENTO,CONCLUIDO,EM_DISPUTA',
-        )),
-      );
+      await ref
+          .read(ordensPagasLocalmenteProvider.notifier)
+          .marcar(widget.orderId);
+      try {
+        await ApiClient.dio.patch(
+          '/orders/${Uri.encodeComponent(widget.orderId)}',
+          data: {'status': 'PAGAMENTO_CONFIRMADO'},
+        );
+      } catch (_) {}
+      ref.invalidate(orderDetailProvider(widget.orderId));
+      ref.invalidate(ordersProvider);
+      ref.invalidate(homeOrdersProvider);
+      ref.invalidate(clientPayableOrdersProvider);
       if (mounted) {
         final orderId = Uri.encodeQueryComponent(widget.orderId);
         context.pushReplacement('/payment-success?orderId=$orderId');
@@ -73,7 +84,12 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
-        leading: BackButton(onPressed: () => context.pop()),
+        leading: BackButton(
+          onPressed: () => voltar(
+            context,
+            fallback: '/client/orders/${Uri.encodeComponent(widget.orderId)}',
+          ),
+        ),
         title: Column(
           children: [
             const Text(

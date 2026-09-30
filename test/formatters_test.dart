@@ -11,6 +11,7 @@ void main() {
 
       expect(AppFormatters.date(dataHora), '28/07/2026');
       expect(AppFormatters.dateTime(dataHora), '28/07/2026 14:05');
+      expect(AppFormatters.dateTimeCompact(dataHora), '28/07 14:05');
       expect(AppFormatters.time(dataHora), '14:05');
       expect(AppFormatters.monthYear(dataHora), 'julho 2026');
     });

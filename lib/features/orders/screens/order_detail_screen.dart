@@ -4,10 +4,12 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/solicitante_info.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../models/order_model.dart';
+import '../providers/ordens_pagas.dart';
 import '../services/order_response_parser.dart';
 import 'orders_list_screen.dart';
 
@@ -120,12 +122,18 @@ class OrderDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final orderAsync = ref.watch(orderDetailProvider(orderId));
+    final pagasLocalmente = ref.watch(ordensPagasLocalmenteProvider);
 
     return Scaffold(
       backgroundColor: AppColors.surface,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
-        leading: BackButton(onPressed: () => context.pop()),
+        leading: BackButton(
+          onPressed: () => voltar(
+            context,
+            fallback: isProvider ? '/provider/orders' : '/client/orders',
+          ),
+        ),
         title: const Text(
           'Detalhes da OS',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
@@ -135,6 +143,11 @@ class OrderDetailScreen extends ConsumerWidget {
             loading: () => const SizedBox(),
             error: (_, _) => const SizedBox(),
             data: (order) {
+              order = statusAposPagamentoLocal(
+                order,
+                pagasLocalmente,
+                routeId: orderId,
+              );
               final canCancel = [
                 'AGUARDANDO_PAGAMENTO',
                 'PAGAMENTO_CONFIRMADO',
@@ -213,7 +226,14 @@ class OrderDetailScreen extends ConsumerWidget {
         error: (_, _) => const Center(
           child: Text('Nao foi possivel carregar os detalhes da OS.'),
         ),
-        data: (order) => _OrderDetailBody(order: order, isProvider: isProvider),
+        data: (order) => _OrderDetailBody(
+          order: statusAposPagamentoLocal(
+            order,
+            pagasLocalmente,
+            routeId: orderId,
+          ),
+          isProvider: isProvider,
+        ),
       ),
     );
   }
@@ -448,11 +468,11 @@ class _MetricsRow extends StatelessWidget {
         _MetricBox(
           label: 'AGENDADO',
           value: order.dataAgendada != null
-              ? AppFormatters.dateTime(order.dataAgendada!)
+              ? AppFormatters.dateTimeCompact(order.dataAgendada!)
               : '—',
         ),
         const SizedBox(width: 8),
-        _MetricBox(label: 'DURAÇÃO', value: '~1h'),
+        _MetricBox(label: 'DURAÇÃO', value: order.duracaoLabel),
       ],
     );
   }
@@ -488,6 +508,8 @@ class _MetricBox extends StatelessWidget {
             const SizedBox(height: 3),
             Text(
               value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
             ),
           ],

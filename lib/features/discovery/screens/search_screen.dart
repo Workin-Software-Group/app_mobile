@@ -18,9 +18,6 @@ class _Filters {
   final List<String> categorias;
   final double minAvaliacao; // 0=todos, 3, 4, 4.5, 5
   final RangeValues precoRange;
-  final bool apenasVerificados;
-  final bool disponivelHoje;
-  final bool aceitaPix;
   final String? bairro;
   final String orderBy;
 
@@ -29,9 +26,6 @@ class _Filters {
     this.categorias = const [],
     this.minAvaliacao = 0,
     this.precoRange = const RangeValues(0, 1000),
-    this.apenasVerificados = false,
-    this.disponivelHoje = false,
-    this.aceitaPix = false,
     this.bairro,
     this.orderBy = 'relevancia',
   });
@@ -41,15 +35,15 @@ class _Filters {
     if (categorias.isNotEmpty) c++;
     if (minAvaliacao > 0) c++;
     if (precoRange.start > 0 || precoRange.end < 1000) c++;
-    if (apenasVerificados) c++;
-    if (disponivelHoje) c++;
-    if (aceitaPix) c++;
     if (bairro != null) c++;
     return c;
   }
 
   List<({String label, String key})> get activeChips {
     final chips = <({String label, String key})>[];
+    for (final categoria in categorias) {
+      chips.add((label: categoria, key: 'cat:$categoria'));
+    }
     if (bairro != null) chips.add((label: bairro!, key: 'bairro'));
     if (minAvaliacao > 0) {
       chips.add((
@@ -57,11 +51,13 @@ class _Filters {
         key: 'rating',
       ));
     }
-    if (disponivelHoje) chips.add((label: 'Hoje', key: 'hoje'));
-    if (apenasVerificados) {
-      chips.add((label: 'Verificados', key: 'verificados'));
+    if (precoRange.start > 0 || precoRange.end < 1000) {
+      chips.add((
+        label:
+            'R\$ ${precoRange.start.toInt()}–${precoRange.end.toInt()}',
+        key: 'preco',
+      ));
     }
-    if (aceitaPix) chips.add((label: 'PIX', key: 'pix'));
     return chips;
   }
 
@@ -70,9 +66,6 @@ class _Filters {
     List<String>? categorias,
     double? minAvaliacao,
     RangeValues? precoRange,
-    bool? apenasVerificados,
-    bool? disponivelHoje,
-    bool? aceitaPix,
     String? bairro,
     bool clearBairro = false,
     String? orderBy,
@@ -81,9 +74,6 @@ class _Filters {
     categorias: categorias ?? this.categorias,
     minAvaliacao: minAvaliacao ?? this.minAvaliacao,
     precoRange: precoRange ?? this.precoRange,
-    apenasVerificados: apenasVerificados ?? this.apenasVerificados,
-    disponivelHoje: disponivelHoje ?? this.disponivelHoje,
-    aceitaPix: aceitaPix ?? this.aceitaPix,
     bairro: clearBairro ? null : (bairro ?? this.bairro),
     orderBy: orderBy ?? this.orderBy,
   );
@@ -177,9 +167,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           'preco_min': _filters.precoRange.start,
         if (_filters.precoRange.end < 1000)
           'preco_max': _filters.precoRange.end,
-        if (_filters.apenasVerificados) 'verificado': true,
-        if (_filters.disponivelHoje) 'disponivel': true,
-        if (_filters.aceitaPix) 'pix': true,
         'order_by': _filters.orderBy,
       };
       final res = await ApiClient.dio.get(
@@ -200,7 +187,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           : const <ProviderModel>[];
       if (!mounted || serial != _searchSerial) return;
       setState(() {
-        _results = providers;
+        _results = _aplicarFiltrosLocais(providers);
         _loading = false;
       });
     } catch (_) {
@@ -251,7 +238,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) =>
-          _FiltersSheet(filters: _filters, resultCount: _results.length),
+          _FiltersSheet(filters: _filters),
     );
     if (updated != null) {
       setState(() => _filters = updated);
@@ -259,13 +246,77 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
   }
 
+  List<ProviderModel> _aplicarFiltrosLocais(List<ProviderModel> providers) {
+    final categorias = _filters.categorias
+        .map((c) => c.trim().toLowerCase())
+        .where((c) => c.isNotEmpty)
+        .toList();
+    final precoMin = _filters.precoRange.start;
+    final precoMax = _filters.precoRange.end;
+    final filtraPreco = precoMin > 0 || precoMax < 1000;
+
+    final filtrados = providers.where((provider) {
+      if (categorias.isNotEmpty && provider.categorias.isNotEmpty) {
+        final doPrestador = provider.categorias
+            .map((c) => c.trim().toLowerCase())
+            .toList();
+        final texto =
+            '${provider.nome} ${provider.descricao ?? ''}'.toLowerCase();
+        final combina = categorias.any(
+          (categoria) =>
+              doPrestador.any(
+                (item) => item.contains(categoria) || categoria.contains(item),
+              ) ||
+              texto.contains(categoria),
+        );
+        if (!combina) return false;
+      }
+      if (_filters.minAvaliacao > 0 &&
+          provider.avaliacao < _filters.minAvaliacao) {
+        return false;
+      }
+      if (filtraPreco) {
+        final preco = provider.precoFrom;
+        if (preco != null && (preco < precoMin || preco > precoMax)) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
+
+    switch (_filters.orderBy) {
+      case 'avaliacao':
+        filtrados.sort((a, b) => b.avaliacao.compareTo(a.avaliacao));
+      case 'preco_asc':
+        filtrados.sort((a, b) {
+          final pa = a.precoFrom ?? double.infinity;
+          final pb = b.precoFrom ?? double.infinity;
+          return pa.compareTo(pb);
+        });
+      case 'distancia':
+        filtrados.sort((a, b) {
+          final da = a.distanciaKm ?? double.infinity;
+          final db = b.distanciaKm ?? double.infinity;
+          return da.compareTo(db);
+        });
+    }
+    return filtrados;
+  }
+
   void _removeChip(String key) {
     setState(() {
+      if (key.startsWith('cat:')) {
+        final categoria = key.substring(4);
+        _filters = _filters.copyWith(
+          categorias: _filters.categorias
+              .where((item) => item != categoria)
+              .toList(),
+        );
+        return;
+      }
       _filters = switch (key) {
         'rating' => _filters.copyWith(minAvaliacao: 0),
-        'hoje' => _filters.copyWith(disponivelHoje: false),
-        'verificados' => _filters.copyWith(apenasVerificados: false),
-        'pix' => _filters.copyWith(aceitaPix: false),
+        'preco' => _filters.copyWith(precoRange: const RangeValues(0, 1000)),
         'bairro' => _filters.copyWith(clearBairro: true),
         _ => _filters,
       };
@@ -1000,8 +1051,7 @@ class _EmptySearch extends StatelessWidget {
 // ══════════════════════════════════════════════════════════════════════════════
 class _FiltersSheet extends StatefulWidget {
   final _Filters filters;
-  final int resultCount;
-  const _FiltersSheet({required this.filters, required this.resultCount});
+  const _FiltersSheet({required this.filters});
 
   @override
   State<_FiltersSheet> createState() => _FiltersSheetState();
@@ -1218,50 +1268,6 @@ class _FiltersSheetState extends State<_FiltersSheet> {
                       );
                     }).toList(),
                   ),
-                  const SizedBox(height: 24),
-
-                  // ── OUTROS ──────────────────────────────────────────
-                  const _FilterLabel('OUTROS'),
-                  const SizedBox(height: 10),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.background,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppColors.border),
-                    ),
-                    child: Column(
-                      children: [
-                        _ToggleRow(
-                          title: 'Apenas verificados (KYC)',
-                          subtitle: 'Documento e identidade conferidos',
-                          value: _f.apenasVerificados,
-                          onChanged: (v) => setState(
-                            () => _f = _f.copyWith(apenasVerificados: v),
-                          ),
-                          isLast: false,
-                        ),
-                        const Divider(height: 1, indent: 16),
-                        _ToggleRow(
-                          title: 'Disponível hoje',
-                          subtitle: 'Slot livre nas próximas 6h',
-                          value: _f.disponivelHoje,
-                          onChanged: (v) => setState(
-                            () => _f = _f.copyWith(disponivelHoje: v),
-                          ),
-                          isLast: false,
-                        ),
-                        const Divider(height: 1, indent: 16),
-                        _ToggleRow(
-                          title: 'Aceita PIX',
-                          subtitle: 'Pagamento instantâneo',
-                          value: _f.aceitaPix,
-                          onChanged: (v) =>
-                              setState(() => _f = _f.copyWith(aceitaPix: v)),
-                          isLast: true,
-                        ),
-                      ],
-                    ),
-                  ),
                   const SizedBox(height: 80),
                 ],
               ),
@@ -1291,8 +1297,8 @@ class _FiltersSheetState extends State<_FiltersSheet> {
                     ),
                     elevation: 0,
                   ),
-                  child: Text(
-                    'Mostrar ${widget.resultCount} prestadores',
+                  child: const Text(
+                    'Aplicar filtros',
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -1326,54 +1332,3 @@ class _FilterLabel extends StatelessWidget {
   }
 }
 
-class _ToggleRow extends StatelessWidget {
-  final String title, subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-  final bool isLast;
-  const _ToggleRow({
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-    required this.isLast,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeTrackColor: AppColors.primary,
-            activeThumbColor: Colors.white,
-          ),
-        ],
-      ),
-    );
-  }
-}

@@ -35,5 +35,24 @@ void main() {
       expect(mensagem.isMe, isTrue);
       expect(mensagem.visualizada, isTrue);
     });
+
+    test('lê mensagem aninhada e lista em mensagens', () {
+      final lista = mensagensDaResposta({
+        'data': {
+          'mensagens': [
+            {
+              'uuid': 'abc',
+              'usuario_id': 7,
+              'texto': 'Oi',
+              'created_at': '2026-07-28T14:05:00Z',
+            },
+          ],
+        },
+      }, '7');
+
+      expect(lista, hasLength(1));
+      expect(lista.single.mensagem, 'Oi');
+      expect(lista.single.isMe, isTrue);
+    });
   });
 }

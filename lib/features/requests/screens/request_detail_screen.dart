@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../proposals/models/proposal_model.dart';
 import '../models/request_model.dart';
@@ -42,7 +43,9 @@ class RequestDetailScreen extends ConsumerWidget {
       backgroundColor: AppColors.surface,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
-        leading: BackButton(onPressed: () => context.pop()),
+        leading: BackButton(
+          onPressed: () => voltar(context, fallback: '/client/requests'),
+        ),
         title: const Text(
           'Solicitacao criada',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
