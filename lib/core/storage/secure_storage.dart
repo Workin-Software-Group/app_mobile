@@ -20,10 +20,15 @@ class SecureStorage {
     ]);
   }
 
-  static Future<String?> getAccessToken() => _storage.read(key: _keyAccessToken);
-  static Future<String?> getRefreshToken() => _storage.read(key: _keyRefreshToken);
+  static Future<String?> getAccessToken() =>
+      _storage.read(key: _keyAccessToken);
+  static Future<String?> getRefreshToken() =>
+      _storage.read(key: _keyRefreshToken);
 
-  static Future<void> saveUserInfo({required String id, required String type}) async {
+  static Future<void> saveUserInfo({
+    required String id,
+    required String type,
+  }) async {
     await Future.wait([
       _storage.write(key: _keyUserId, value: id),
       _storage.write(key: _keyUserType, value: type),

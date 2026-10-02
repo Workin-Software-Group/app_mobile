@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/home_notice.dart';
 import '../../../core/widgets/solicitante_info.dart';
 import '../../auth/providers/auth_provider.dart';
-import '../../chat/screens/chats_list_screen.dart';
-import '../../orders/models/order_model.dart';
 import '../../requests/models/request_model.dart';
+import '../../schedule/providers/schedule_provider.dart';
+import '../../schedule/widgets/agenda_home_card.dart';
 import '../providers/home_provider.dart';
 
 class ProviderHomeScreen extends ConsumerStatefulWidget {
@@ -31,9 +31,6 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
     final user = ref.watch(currentUserProvider);
     final nome = (user?.nome ?? '').trim();
     final homeAsync = ref.watch(providerHomeProvider);
-    final chatsAsync = ref.watch(chatsProvider);
-    final totalUnread =
-        chatsAsync.valueOrNull?.fold(0, (sum, c) => sum + c.unreadCount) ?? 0;
     final topPad = MediaQuery.of(context).padding.top;
 
     return Scaffold(
@@ -41,7 +38,11 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
       body: RefreshIndicator(
         color: AppColors.primary,
         displacement: 120,
-        onRefresh: () => ref.refresh(providerHomeProvider.future),
+        onRefresh: () async {
+          invalidateSchedule(ref);
+          ref.invalidate(providerHomeProvider);
+          await ref.read(providerHomeProvider.future);
+        },
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
@@ -184,211 +185,93 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                           onRetry: () => ref.invalidate(providerHomeProvider),
                         ),
                       ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: Row(
-                        children: [
-                          _QuickAction(
-                            icon: Icons.description_outlined,
-                            label: 'Solicitações',
-                            badge:
-                                (homeAsync.valueOrNull?.openRequests.length ??
-                                        0) >
-                                    0
-                                ? '${homeAsync.valueOrNull!.openRequests.length}'
-                                : null,
-                            onTap: () => context.go('/provider/requests'),
-                          ),
-                          _QuickAction(
-                            icon: Icons.calendar_today_outlined,
-                            label: 'Agenda',
-                            onTap: () => context.push('/provider/schedule'),
-                          ),
-                          _QuickAction(
-                            icon: Icons.account_balance_wallet_outlined,
-                            label: 'Carteira',
-                            onTap: () => context.push('/wallet'),
-                          ),
-                          _QuickAction(
-                            icon: Icons.chat_bubble_outline_rounded,
-                            label: 'Chats',
-                            badge: totalUnread > 0 ? '$totalUnread' : null,
-                            onTap: () => context.push('/provider/messages'),
-                          ),
-                        ],
-                      ),
-                    ),
                     const SizedBox(height: 4),
                     homeAsync.when(
-                loading: () => const Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Center(
-                    child: CircularProgressIndicator(
-                      color: AppColors.primary,
-                      strokeWidth: 2,
-                    ),
-                  ),
-                ),
-                error: (_, _) => Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                  child: _HomeNotice(
-                    icon: Icons.refresh_rounded,
-                    label:
-                        'Não foi possível carregar as solicitações. Tentar novamente',
-                    onTap: () => ref.invalidate(providerHomeProvider),
-                  ),
-                ),
-                data: (d) {
-                  final reqs = d.openRequests;
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Row(
+                      loading: () => const Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: AppColors.primary,
+                            strokeWidth: 2,
+                          ),
+                        ),
+                      ),
+                      error: (_, _) => Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                        child: HomeNotice(
+                          icon: Icons.refresh_rounded,
+                          label:
+                              'Não foi possível carregar as solicitações. Tentar novamente',
+                          onTap: () => ref.invalidate(providerHomeProvider),
+                        ),
+                      ),
+                      data: (d) {
+                        final reqs = d.openRequests;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Expanded(
-                              child: Text(
-                                'Solicitações em aberto',
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${reqs.length}',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () => context.go('/provider/requests'),
-                              child: const Text('Ver todas'),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (reqs.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 20),
-                          child: _HomeNotice(
-                            icon: Icons.inbox_outlined,
-                            label: 'Nenhuma solicitação em aberto no momento',
-                            onTap: () => context.go('/provider/requests'),
-                          ),
-                        )
-                      else
-                        SizedBox(
-                          height:
-                              148 + MediaQuery.textScalerOf(context).scale(64),
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.only(bottom: 4),
-                            itemCount: reqs.take(6).length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(width: 12),
-                            itemBuilder: (_, index) => _RequestCard(
-                              request: reqs[index],
-                            ),
-                          ),
-                        ),
-                      const SizedBox(height: 20),
-                    ],
-                  );
-                },
-              ),
-                    homeAsync.when(
-                loading: () => const Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Center(
-                    child: CircularProgressIndicator(
-                      color: AppColors.primary,
-                      strokeWidth: 2,
-                    ),
-                  ),
-                ),
-                error: (_, _) => const SizedBox(),
-                data: (d) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'Agenda de hoje',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                          if (d.todayOrders.isNotEmpty) ...[
-                            Text(
-                              '${d.todayOrders.length}',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                          ],
-                          TextButton(
-                            onPressed: () => context.push('/provider/schedule'),
-                            child: const Text('Ver semana'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (d.todayOrders.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: Container(
-                          padding: const EdgeInsets.all(18),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFFE8E8E6)),
-                          ),
-                          child: const Row(
-                            children: [
-                              Icon(
-                                Icons.calendar_today_outlined,
-                                color: AppColors.textTertiary,
-                                size: 20,
-                              ),
-                              SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  'Nenhum serviço agendado para hoje',
-                                  style: TextStyle(
-                                    color: AppColors.textSecondary,
-                                    fontSize: 13,
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Row(
+                                children: [
+                                  const Expanded(
+                                    child: Text(
+                                      'Solicitações em aberto',
+                                      style: TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
                                   ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '${reqs.length}',
+                                    style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: () =>
+                                        context.go('/provider/requests'),
+                                    child: const Text('Ver todas'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (reqs.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 20),
+                                child: HomeNotice(
+                                  icon: Icons.inbox_outlined,
+                                  label:
+                                      'Nenhuma solicitação em aberto no momento',
+                                  onTap: () => context.go('/provider/requests'),
+                                ),
+                              )
+                            else
+                              SizedBox(
+                                height:
+                                    148 +
+                                    MediaQuery.textScalerOf(context).scale(64),
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  itemCount: reqs.take(6).length,
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(width: 12),
+                                  itemBuilder: (_, index) =>
+                                      _RequestCard(request: reqs[index]),
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
-                      )
-                    else
-                      ...d.todayOrders.map(
-                        (o) => Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: _AgendaCard(order: o),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+                            const SizedBox(height: 20),
+                          ],
+                        );
+                      },
+                    ),
+                    const AgendaHomeCard(),
+                    const SizedBox(height: 16),
                     homeAsync.when(
                       loading: () => const SizedBox(),
                       error: (_, _) => const SizedBox(),
@@ -406,30 +289,6 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
       ),
     );
   }
-}
-
-// ── Stat box ──────────────────────────────────────────────────────────────────
-class _HomeNotice extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-
-  const _HomeNotice({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) => Card(
-    margin: const EdgeInsets.only(bottom: 8),
-    child: ListTile(
-      leading: Icon(icon),
-      title: Text(label, style: const TextStyle(fontSize: 13)),
-      trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: onTap,
-    ),
-  );
 }
 
 // ── Indicadores ───────────────────────────────────────────────────────────
@@ -502,89 +361,6 @@ class _StatBox extends StatelessWidget {
                 height: 1.3,
               ),
               maxLines: 2,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Quick action ──────────────────────────────────────────────────────────────
-class _QuickAction extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String? badge;
-  final VoidCallback onTap;
-
-  const _QuickAction({
-    required this.icon,
-    required this.label,
-    this.badge,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFF0EAF4),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    icon,
-                    size: 28,
-                    color: const Color(0xFF593669),
-                  ),
-                ),
-                if (badge != null)
-                  Positioned(
-                    top: -6,
-                    right: -6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        badge!,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12,
-                height: 1.3,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
-              ),
             ),
           ],
         ),
@@ -711,155 +487,6 @@ class _RequestCard extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Agenda card ───────────────────────────────────────────────────────────────
-class _AgendaCard extends StatelessWidget {
-  final OrderModel order;
-  const _AgendaCard({required this.order});
-
-  @override
-  Widget build(BuildContext context) {
-    final isEmAndamento = order.status == 'EM_ANDAMENTO';
-    final clienteName = order.clienteNome ?? 'Cliente';
-
-    return GestureDetector(
-      onTap: () =>
-          context.push('/provider/orders/${Uri.encodeComponent(order.id)}'),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE8E8E6)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 6,
-              offset: const Offset(0, 1),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            // Time
-            SizedBox(
-              width: 52,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    order.dataAgendada != null
-                        ? AppFormatters.time(order.dataAgendada!)
-                        : '--:--',
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF1A1A1A),
-                    ),
-                  ),
-                  const Text(
-                    '30 min',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: AppColors.textTertiary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            // Divider
-            Container(
-              width: 1,
-              height: 44,
-              margin: const EdgeInsets.symmetric(horizontal: 12),
-              color: const Color(0xFFE8E8E6),
-            ),
-            SolicitanteAvatar(
-              name: clienteName,
-              photoUrl: order.clienteFoto,
-            ),
-            const SizedBox(width: 10),
-            // Info
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Status pills
-                  Row(
-                    children: [
-                      _Pill(
-                        label: isEmAndamento ? 'EM ANDAMENTO' : 'AGENDADO',
-                        color: isEmAndamento
-                            ? AppColors.primary
-                            : AppColors.info,
-                      ),
-                      if (!isEmAndamento) ...[
-                        const SizedBox(width: 6),
-                        _Pill(label: 'PRÓXIMO', color: AppColors.warning),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    order.servicoTitulo ?? 'Serviço',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF1A1A1A),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    '$clienteName${order.enderecoRua != null ? ' · ${order.enderecoRua}' : ''}',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AppColors.textSecondary,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: AppColors.textTertiary,
-              size: 20,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Pill extends StatelessWidget {
-  final String label;
-  final Color color;
-  const _Pill({required this.label, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(5),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 9,
-          fontWeight: FontWeight.w800,
-          color: color,
-          letterSpacing: 0.3,
         ),
       ),
     );

@@ -32,6 +32,18 @@ void main() {
       },
     );
 
+    test('envia data da agenda em UTC e volta ao mesmo horário local', () {
+      final local = DateTime(2026, 9, 30, 9, 0);
+      final enviado = AppFormatters.toApiDateTime(local);
+
+      expect(enviado, local.toUtc().toIso8601String());
+      expect(enviado.endsWith('Z'), isTrue);
+
+      final recebido = DateTime.parse(enviado).toLocal();
+      expect(recebido, local);
+      expect(AppFormatters.time(recebido), '09:00');
+    });
+
     test('não descreve datas futuras como ocorridas agora', () {
       final dataFutura = DateTime.now().add(const Duration(days: 2));
 

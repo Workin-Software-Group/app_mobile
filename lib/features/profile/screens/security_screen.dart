@@ -397,9 +397,7 @@ class _ScoreCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 // Mini progress bars
-                ...[
-                  ('Senha forte', score >= 7),
-                ].map(
+                ...[('Senha forte', score >= 7)].map(
                   (item) => Padding(
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Row(
@@ -749,7 +747,8 @@ class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
     } on DioException catch (e) {
       final resposta = e.response?.data;
       final mensagem = (resposta is Map && resposta['error'] is Map)
-          ? (resposta['error']['message'] ?? 'Nao foi possivel alterar a senha.')
+          ? (resposta['error']['message'] ??
+                'Nao foi possivel alterar a senha.')
           : 'Nao foi possivel alterar a senha.';
       if (mounted) setState(() => _erro = mensagem.toString());
     } catch (_) {

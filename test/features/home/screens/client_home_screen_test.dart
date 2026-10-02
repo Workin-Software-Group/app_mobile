@@ -69,6 +69,15 @@ void main() {
             body: Text('Perfil aberto: ${state.pathParameters['id']}'),
           ),
         ),
+        GoRoute(
+          path: '/ai-recommendations',
+          builder: (_, state) => Scaffold(
+            body: Text(
+              'Indicações: ${(state.extra as List<ProviderModel>).length} '
+              'para ${state.uri.queryParameters['q']}',
+            ),
+          ),
+        ),
       ],
     );
     addTearDown(router.dispose);
@@ -173,11 +182,93 @@ void main() {
     expect(find.text('Perfil aberto: provider-1'), findsOneWidget);
     router.pop();
     await tester.pumpAndSettle();
-    expect(find.text('Ver perfil'), findsOneWidget);
-    await tester.tap(find.text('Ver perfil'));
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('ai-provider-results')),
+        matching: find.byType(AppAvatar),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Perfil aberto: provider-1'), findsOneWidget);
+  });
+
+  testWidgets('IA mostra até 4 indicações e "Ver mais" abre a lista', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final many = List<ProviderModel>.generate(
+      12,
+      (index) => ProviderModel(
+        id: 'provider-$index',
+        userId: 'user-$index',
+        nome: 'Prestador ${index + 1}',
+        fotoPerfil: 'https://example.com/p$index.jpg',
+        distanciaKm: index.toDouble(),
+        cidade: 'São Paulo',
+        categorias: const ['Eletricista'],
+      ),
+    );
+
+    await mount(
+      tester,
+      aiProviderSearch: ({required message, required sessionId}) async =>
+          SearchIAResult(
+            response: 'Encontrei várias opções.',
+            sessionId: sessionId,
+            providers: many,
+          ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Eletricista');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    expect(find.text('12 prestadores recomendados'), findsOneWidget);
+    final resultados = find.byKey(const ValueKey('ai-provider-results'));
+    expect(
+      find.descendant(of: resultados, matching: find.byType(AppAvatar)),
+      findsNWidgets(4),
+    );
+    expect(
+      find.descendant(of: resultados, matching: find.text('Prestador 4')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: resultados, matching: find.text('Prestador 5')),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+
+    final verMais = find.text('Ver mais (8)');
+    await tester.ensureVisible(verMais);
+    await tester.pumpAndSettle();
+    await tester.tap(verMais);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Indicações: 12 para Eletricista'), findsOneWidget);
+  });
+
+  testWidgets('IA com até 4 indicações não mostra "Ver mais"', (tester) async {
+    await mount(
+      tester,
+      aiProviderSearch: ({required message, required sessionId}) async =>
+          SearchIAResult(
+            response: 'Encontrei uma opção.',
+            sessionId: sessionId,
+            providers: const [professional],
+          ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Chuveiro');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Ver mais'), findsNothing);
   });
 
   testWidgets('category opens search with selected category', (tester) async {

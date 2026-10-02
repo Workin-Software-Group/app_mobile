@@ -6,11 +6,12 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:workin/core/widgets/app_avatar.dart';
 import 'package:workin/features/auth/models/user_model.dart';
 import 'package:workin/features/auth/providers/auth_provider.dart';
-import 'package:workin/features/chat/screens/chats_list_screen.dart';
 import 'package:workin/features/home/providers/home_provider.dart';
 import 'package:workin/features/home/screens/provider_home_screen.dart';
 import 'package:workin/features/orders/models/order_model.dart';
 import 'package:workin/features/requests/models/request_model.dart';
+import 'package:workin/features/schedule/models/schedule_event.dart';
+import 'package:workin/features/schedule/providers/schedule_provider.dart';
 
 const _usuarioDeTeste = UserModel(
   id: 'prestador-1',
@@ -20,20 +21,17 @@ const _usuarioDeTeste = UserModel(
   fotoPerfil: 'https://example.com/paula.jpg',
 );
 
-ProviderHomeData _dadosHome({
-  List<RequestModel> solicitacoes = const [],
-  List<OrderModel> ordens = const [],
-}) => ProviderHomeData(
-  todayOrders: ordens,
-  availableRequests: solicitacoes,
-  avaliacao: 4.9,
-  totalAvaliacoes: 12,
-  totalServicos: 18,
-  taxaCancelamento: 2,
-  tempoRespostaMinutos: 8,
-  isAtivo: true,
-  kycStatus: 'APROVADO',
-);
+ProviderHomeData _dadosHome({List<RequestModel> solicitacoes = const []}) =>
+    ProviderHomeData(
+      availableRequests: solicitacoes,
+      avaliacao: 4.9,
+      totalAvaliacoes: 12,
+      totalServicos: 18,
+      taxaCancelamento: 2,
+      tempoRespostaMinutos: 8,
+      isAtivo: true,
+      kycStatus: 'APROVADO',
+    );
 
 void main() {
   setUpAll(() => initializeDateFormatting('pt_BR'));
@@ -41,6 +39,7 @@ void main() {
   Future<GoRouter> montar(
     WidgetTester tester, {
     required ProviderHomeData dados,
+    List<ScheduleEvent> agenda = const [],
   }) async {
     final router = GoRouter(
       initialLocation: '/provider',
@@ -61,8 +60,9 @@ void main() {
       ProviderScope(
         overrides: [
           currentUserProvider.overrideWithValue(_usuarioDeTeste),
-          chatsProvider.overrideWith((_) async => []),
           providerHomeProvider.overrideWith((_) async => dados),
+          scheduleOrdersProvider.overrideWith((_, _) async => agenda),
+          blocksProvider.overrideWith((_) async => const []),
         ],
         child: MaterialApp.router(routerConfig: router),
       ),
@@ -88,6 +88,9 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Instalação de chuveiro elétrico'), findsNothing);
+    expect(find.text('Carteira'), findsNothing);
+    expect(find.text('Chats'), findsNothing);
+    expect(find.text('Solicitações'), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.byTooltip('Meu perfil'));
@@ -98,7 +101,7 @@ void main() {
   testWidgets('usa fotos do perfil e dos solicitantes nos cards', (
     tester,
   ) async {
-    final agora = DateTime.now();
+    final hoje = DateTime.now();
     await montar(
       tester,
       dados: _dadosHome(
@@ -128,19 +131,21 @@ void main() {
             clienteId: 'cliente-2',
           ),
         ],
-        ordens: [
+      ),
+      agenda: [
+        ScheduleEvent.fromOrder(
           OrderModel(
             id: 'ordem-1',
             codigoOs: 'OS-1',
             status: 'AGENDADO',
             valorFinal: 150,
-            dataAgendada: agora,
+            dataAgendada: DateTime(hoje.year, hoje.month, hoje.day, 12),
             clienteNome: 'Bruno Cliente',
             clienteFoto: 'https://example.com/bruno.jpg',
             servicoTitulo: 'Reparo elétrico',
           ),
-        ],
-      ),
+        ),
+      ],
     );
 
     final fotos = tester
@@ -153,10 +158,10 @@ void main() {
       containsAll(<String?>{
         'https://example.com/paula.jpg',
         'https://example.com/ana.jpg',
-        'https://example.com/bruno.jpg',
       }),
     );
     expect(find.text('Instalação de luminária'), findsOneWidget);
+    expect(find.text('Reparo elétrico'), findsOneWidget);
     expect(find.text('SOLICITANTE'), findsNothing);
     expect(find.text('Solicitação encerrada'), findsNothing);
     expect(tester.takeException(), isNull);

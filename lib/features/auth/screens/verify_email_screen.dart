@@ -131,7 +131,9 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
       }
       _digitFocus[0].requestFocus();
     } else {
-      _showError(ref.read(authProvider).error ?? 'Não foi possível reenviar o código');
+      _showError(
+        ref.read(authProvider).error ?? 'Não foi possível reenviar o código',
+      );
     }
   }
 
@@ -184,7 +186,10 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                     const SizedBox(height: 28),
                     const Text(
                       'Confirme seu e-mail',
-                      style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                      ),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 10),
@@ -197,7 +202,9 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                           height: 1.5,
                         ),
                         children: [
-                          const TextSpan(text: 'Enviamos um código de 6 dígitos para '),
+                          const TextSpan(
+                            text: 'Enviamos um código de 6 dígitos para ',
+                          ),
                           TextSpan(
                             text: _maskEmail(widget.email),
                             style: const TextStyle(
@@ -237,7 +244,10 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                     const SizedBox(height: 8),
                     const Text(
                       'Cheque também a pasta de spam.',
-                      style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textTertiary,
+                      ),
                     ),
                   ],
                 ),

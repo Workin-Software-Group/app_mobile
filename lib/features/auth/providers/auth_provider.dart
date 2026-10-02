@@ -199,9 +199,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
         email: email,
         codigo: codigo,
       );
-      state = _estadoAutenticado(usuario).copyWith(
-        clearPendingVerificationEmail: true,
-      );
+      state = _estadoAutenticado(
+        usuario,
+      ).copyWith(clearPendingVerificationEmail: true);
       return true;
     } catch (e) {
       state = state.copyWith(

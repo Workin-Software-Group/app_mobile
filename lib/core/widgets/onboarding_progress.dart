@@ -4,7 +4,11 @@ import '../constants/app_colors.dart';
 class OnboardingProgress extends StatelessWidget {
   final int step;
   final int total;
-  const OnboardingProgress({super.key, required this.step, required this.total});
+  const OnboardingProgress({
+    super.key,
+    required this.step,
+    required this.total,
+  });
 
   @override
   Widget build(BuildContext context) {

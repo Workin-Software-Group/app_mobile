@@ -124,7 +124,9 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
     final digitosDoc = _somenteDigitos(_docCtrl.text);
     if (!DocumentValidators.isValid(digitosDoc, _tipoDocumento)) {
       setState(
-        () => _docErro = _tipoDocumento == 'CPF' ? 'CPF inválido' : 'CNPJ inválido',
+        () => _docErro = _tipoDocumento == 'CPF'
+            ? 'CPF inválido'
+            : 'CNPJ inválido',
       );
       return;
     }
@@ -199,7 +201,10 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
                     const SizedBox(height: 24),
                     const Text(
                       'Documento e localização',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     const Text(
@@ -602,9 +607,7 @@ class _TipoDocumentoButton extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Icon(
-            selecionado
-                ? Icons.check_circle_rounded
-                : Icons.circle_outlined,
+            selecionado ? Icons.check_circle_rounded : Icons.circle_outlined,
             size: 14,
             color: selecionado ? AppColors.primary : AppColors.textTertiary,
           ),

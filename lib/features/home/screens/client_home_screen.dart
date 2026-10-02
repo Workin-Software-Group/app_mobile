@@ -4,10 +4,10 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/speech/voice_dictation.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/home_notice.dart';
 import '../../../core/widgets/voice_input_button.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../discovery/widgets/provider_horizontal_card.dart';
-import '../../discovery/widgets/provider_list_card.dart';
 import '../../discovery/widgets/ai_response_text.dart';
 import '../../discovery/models/provider_model.dart';
 import '../../discovery/services/search_ia_service.dart';
@@ -447,7 +447,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                     ),
                     const SizedBox(height: 12),
                     if (orders.asData?.value.isNotEmpty == true)
-                      _HomeNotice(
+                      HomeNotice(
                         label:
                             orders.asData!.value.first.servicoTitulo ??
                             'Serviço em andamento',
@@ -457,14 +457,14 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                         ),
                       ),
                     if (proposals.asData?.value.isNotEmpty == true)
-                      _HomeNotice(
+                      HomeNotice(
                         label:
                             '${proposals.asData!.value.length} proposta(s) aguardando resposta',
                         icon: Icons.mark_email_unread_outlined,
                         onTap: () => context.push('/client/requests'),
                       ),
                     if (orders.hasError || proposals.hasError)
-                      _HomeNotice(
+                      HomeNotice(
                         label:
                             'Não foi possível atualizar seus pedidos. Tentar novamente',
                         icon: Icons.refresh,
@@ -504,7 +504,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
               error: (_, _) => SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: _HomeNotice(
+                  child: HomeNotice(
                     label:
                         'Não foi possível carregar os prestadores. Tentar novamente',
                     icon: Icons.refresh,
@@ -516,7 +516,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                   ? SliverToBoxAdapter(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
-                        child: _HomeNotice(
+                        child: HomeNotice(
                           label:
                               'Nenhum prestador disponível no momento. Buscar serviços',
                           icon: Icons.search,
@@ -785,14 +785,16 @@ class _AiSearchAnswer extends StatelessWidget {
                           ),
                           const SizedBox(height: 8),
                           const Row(
-                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                'Ver prestador',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.primary,
+                              Flexible(
+                                child: Text(
+                                  'Ver prestador',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.primary,
+                                  ),
                                 ),
                               ),
                               SizedBox(width: 2),
@@ -828,37 +830,118 @@ class _AiSearchAnswer extends StatelessWidget {
             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
-          ...providers
-              .take(3)
-              .map(
-                (provider) =>
-                    ProviderListCard(provider: provider, compact: true),
-              ),
+          const SizedBox(height: 8),
+          _AiProviderSuggestions(providers: providers, query: query),
         ],
       ],
     ),
   );
 }
 
-class _HomeNotice extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-  const _HomeNotice({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-  });
+class _AiProviderSuggestions extends StatelessWidget {
+  static const _limite = 4;
+
+  final List<ProviderModel> providers;
+  final String query;
+
+  const _AiProviderSuggestions({required this.providers, required this.query});
+
   @override
-  Widget build(BuildContext context) => Card(
-    margin: const EdgeInsets.only(bottom: 8),
-    child: ListTile(
-      leading: Icon(icon),
-      title: Text(label, style: const TextStyle(fontSize: 13)),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: onTap,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final sugestoes = providers.take(_limite).toList(growable: false);
+    final restantes = providers.length - sugestoes.length;
+
+    return Column(
+      key: const ValueKey('ai-provider-results'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < _limite; i++)
+              Expanded(
+                child: i < sugestoes.length
+                    ? _AiProviderSuggestion(provider: sugestoes[i])
+                    : const SizedBox.shrink(),
+              ),
+          ],
+        ),
+        if (restantes > 0)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => context.push(
+                Uri(
+                  path: '/ai-recommendations',
+                  queryParameters: {'q': query},
+                ).toString(),
+                extra: providers,
+              ),
+              icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+              label: Text('Ver mais ($restantes)'),
+            ),
+          ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+}
+
+class _AiProviderSuggestion extends StatelessWidget {
+  final ProviderModel provider;
+
+  const _AiProviderSuggestion({required this.provider});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Abrir perfil de ${provider.nome}',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: provider.id.isEmpty
+            ? null
+            : () => context.push(
+                '/providers/${Uri.encodeComponent(provider.id)}',
+              ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          child: Column(
+            children: [
+              AppAvatar(
+                name: provider.nome,
+                imageUrl: provider.fotoPerfil,
+                radius: 28,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                provider.nome,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              if (provider.categorias.isNotEmpty)
+                Text(
+                  provider.categorias.first,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _HomeCategory {
