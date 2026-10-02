@@ -24,12 +24,15 @@ final ordersProvider =
           if (filter.status.isNotEmpty) 'status': filter.status,
         };
         final res = await ApiClient.dio.get('/orders', queryParameters: params);
-        return parseOrderList(res.data, 'orders').map((json) {
-          return statusAposPagamentoLocal(
-            OrderModel.fromJson(json),
-            pagas,
-          );
-        }).toList(growable: false);
+        return parseOrderList(res.data, 'orders')
+            .map((json) {
+              return statusAposPagamentoLocal(
+                OrderModel.fromJson(json),
+                pagas,
+                isProvider: filter.isProvider,
+              );
+            })
+            .toList(growable: false);
       },
     );
 

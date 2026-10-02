@@ -37,7 +37,9 @@ OrderModel statusAposPagamentoLocal(
   OrderModel order,
   Set<String> pagas, {
   String routeId = '',
+  bool isProvider = false,
 }) {
+  if (isProvider) return order;
   final paga =
       pagas.contains(order.id) ||
       (routeId.isNotEmpty && pagas.contains(routeId));

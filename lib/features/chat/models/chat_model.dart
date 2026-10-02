@@ -40,8 +40,13 @@ class ChatModel {
     return ChatModel(
       id: json['id']?.toString() ?? '',
       ordemServicoId:
-          json['ordem_servico_id']?.toString() ?? ordem?['id']?.toString() ?? '',
-      codigoOs: json['codigo_os']?.toString() ?? ordem?['codigo_os']?.toString() ?? '',
+          json['ordem_servico_id']?.toString() ??
+          ordem?['id']?.toString() ??
+          '',
+      codigoOs:
+          json['codigo_os']?.toString() ??
+          ordem?['codigo_os']?.toString() ??
+          '',
       ultimaMensagem: json['ultima_mensagem']?.toString(),
       unreadCount: _lerContagem(json['unread_count']),
       ultimaMensagemEm: _lerData(json['ultima_mensagem_em']),
@@ -101,11 +106,10 @@ class MessageModel {
     Map<String, dynamic> json,
     String currentUserId,
   ) {
-    final aninhada = _mapa(
-      json['mensagem'] ?? json['message'] ?? json['data'],
-    );
+    final aninhada = _mapa(json['mensagem'] ?? json['message'] ?? json['data']);
     final origem = aninhada ?? json;
-    final remetente = origem['remetente'] ?? origem['sender'] ?? origem['usuario'];
+    final remetente =
+        origem['remetente'] ?? origem['sender'] ?? origem['usuario'];
     final remetenteId =
         _texto(
           origem['remetente_id'] ??
@@ -115,7 +119,8 @@ class MessageModel {
               (remetente is Map ? remetente['id'] : remetente),
         ) ??
         '';
-    final id = _texto(origem['id'] ?? origem['uuid'] ?? origem['mensagem_id']) ?? '';
+    final id =
+        _texto(origem['id'] ?? origem['uuid'] ?? origem['mensagem_id']) ?? '';
     final texto =
         _texto(
           origem['mensagem'] ??
@@ -161,7 +166,9 @@ List<MessageModel> mensagensDaResposta(Object? corpo, String idUsuario) {
   final lista = _listaMensagens(corpo);
   return lista
       .map((item) => MessageModel.fromJson(item, idUsuario))
-      .where((mensagem) => mensagem.id.isNotEmpty && mensagem.mensagem.isNotEmpty)
+      .where(
+        (mensagem) => mensagem.id.isNotEmpty && mensagem.mensagem.isNotEmpty,
+      )
       .toList(growable: false);
 }
 

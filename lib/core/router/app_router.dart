@@ -10,6 +10,8 @@ import '../../features/auth/screens/verify_email_screen.dart';
 import '../../features/auth/screens/role_selection_screen.dart';
 import '../../features/home/screens/client_home_screen.dart';
 import '../../features/home/screens/provider_home_screen.dart';
+import '../../features/discovery/models/provider_model.dart';
+import '../../features/discovery/screens/ai_recommendations_screen.dart';
 import '../../features/discovery/screens/provider_profile_screen.dart';
 import '../../features/orders/screens/orders_list_screen.dart';
 import '../../features/orders/screens/order_detail_screen.dart';
@@ -175,6 +177,15 @@ final routerProvider = Provider<GoRouter>((ref) {
           prestadorId: state.uri.queryParameters['prestadorId'],
           prestadorNome: state.uri.queryParameters['prestadorNome'],
           servicoTitulo: state.uri.queryParameters['servicoTitulo'],
+        ),
+      ),
+      GoRoute(
+        path: '/ai-recommendations',
+        builder: (_, state) => AiRecommendationsScreen(
+          providers: state.extra is List<ProviderModel>
+              ? state.extra! as List<ProviderModel>
+              : const [],
+          query: state.uri.queryParameters['q'],
         ),
       ),
       GoRoute(

@@ -1,15 +1,14 @@
 import 'package:dio/dio.dart';
 import '../../auth/providers/auth_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../orders/models/order_model.dart';
 import '../../proposals/models/proposal_model.dart';
 import '../../discovery/models/provider_model.dart';
+import '../../orders/models/order_model.dart';
 import '../../requests/models/request_model.dart';
 import '../../../core/network/api_client.dart';
 import '../services/home_response_parser.dart';
 
 class ProviderHomeData {
-  final List<OrderModel> todayOrders;
   final List<RequestModel> availableRequests;
   final double avaliacao;
   final int totalAvaliacoes;
@@ -20,7 +19,6 @@ class ProviderHomeData {
   final String kycStatus;
 
   const ProviderHomeData({
-    required this.todayOrders,
     required this.availableRequests,
     required this.avaliacao,
     required this.totalAvaliacoes,
@@ -90,39 +88,21 @@ final homeProposalsProvider = FutureProvider.autoDispose<List<ProposalModel>>((
 
 final providerHomeProvider = FutureProvider<ProviderHomeData>((ref) async {
   final dio = ApiClient.dio;
-  final futures = await Future.wait([
-    dio.get(
-      '/orders',
-      queryParameters: {'role': 'provider', 'status': 'AGENDADO', 'limit': 20},
-    ),
+  final (requestsRes, providerRes, kycRes) = await (
     dio.get(
       '/requests/available',
       queryParameters: {'status': 'ABERTA', 'limit': 6},
     ),
     dio.get('/providers/me'),
     dio.get('/kyc/status'),
-  ]);
+  ).wait;
 
-  final providerData = homeMapFromPayload(futures[2].data);
-  final kycData = homeMapFromPayload(futures[3].data);
-
-  final today = DateTime.now();
-  final allOrders = homeListFromPayload(
-    futures[0].data,
-    'orders',
-  ).map(OrderModel.fromJson).toList(growable: false);
-  final todayOrders = allOrders.where((o) {
-    final d = o.dataAgendada;
-    return d != null &&
-        d.year == today.year &&
-        d.month == today.month &&
-        d.day == today.day;
-  }).toList();
+  final providerData = homeMapFromPayload(providerRes.data);
+  final kycData = homeMapFromPayload(kycRes.data);
 
   return ProviderHomeData(
-    todayOrders: todayOrders,
     availableRequests: homeListFromPayload(
-      futures[1].data,
+      requestsRes.data,
       'requests',
     ).map(RequestModel.fromJson).toList(growable: false),
     avaliacao: homeDoubleFromValue(providerData['avaliacao']),

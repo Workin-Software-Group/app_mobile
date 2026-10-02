@@ -817,7 +817,9 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                       ],
                     ),
                   ),
-                  SizedBox(height: 80 + MediaQuery.of(context).viewInsets.bottom),
+                  SizedBox(
+                    height: 80 + MediaQuery.of(context).viewInsets.bottom,
+                  ),
                 ],
               ),
             ),

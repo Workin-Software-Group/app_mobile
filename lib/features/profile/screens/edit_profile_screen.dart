@@ -583,9 +583,7 @@ class _DocumentoSheetState extends State<_DocumentoSheet> {
   Future<void> _salvar() async {
     final digitos = _docCtrl.text.replaceAll(RegExp(r'\D'), '');
     if (!DocumentValidators.isValid(digitos, _tipo)) {
-      setState(
-        () => _erro = _tipo == 'CPF' ? 'CPF inválido' : 'CNPJ inválido',
-      );
+      setState(() => _erro = _tipo == 'CPF' ? 'CPF inválido' : 'CNPJ inválido');
       return;
     }
     setState(() {
@@ -672,7 +670,9 @@ class _DocumentoSheetState extends State<_DocumentoSheet> {
               keyboardType: TextInputType.number,
               inputFormatters: [_mascara],
               decoration: InputDecoration(
-                hintText: _tipo == 'CPF' ? '000.000.000-00' : '00.000.000/0000-00',
+                hintText: _tipo == 'CPF'
+                    ? '000.000.000-00'
+                    : '00.000.000/0000-00',
                 errorText: _erro,
                 prefixIcon: const Icon(
                   Icons.badge_outlined,

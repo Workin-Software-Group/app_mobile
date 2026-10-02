@@ -53,8 +53,7 @@ class _Filters {
     }
     if (precoRange.start > 0 || precoRange.end < 1000) {
       chips.add((
-        label:
-            'R\$ ${precoRange.start.toInt()}–${precoRange.end.toInt()}',
+        label: 'R\$ ${precoRange.start.toInt()}–${precoRange.end.toInt()}',
         key: 'preco',
       ));
     }
@@ -237,8 +236,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) =>
-          _FiltersSheet(filters: _filters),
+      builder: (_) => _FiltersSheet(filters: _filters),
     );
     if (updated != null) {
       setState(() => _filters = updated);
@@ -260,8 +258,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         final doPrestador = provider.categorias
             .map((c) => c.trim().toLowerCase())
             .toList();
-        final texto =
-            '${provider.nome} ${provider.descricao ?? ''}'.toLowerCase();
+        final texto = '${provider.nome} ${provider.descricao ?? ''}'
+            .toLowerCase();
         final combina = categorias.any(
           (categoria) =>
               doPrestador.any(
@@ -1331,4 +1329,3 @@ class _FilterLabel extends StatelessWidget {
     );
   }
 }
-

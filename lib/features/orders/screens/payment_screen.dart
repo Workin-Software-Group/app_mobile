@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:dio/dio.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
@@ -8,8 +9,9 @@ import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../home/providers/home_provider.dart';
 import '../../wallet/screens/client_payments_screen.dart';
+import '../providers/order_detail_provider.dart';
 import '../providers/ordens_pagas.dart';
-import 'order_detail_screen.dart';
+import '../services/order_schedule_service.dart';
 import 'orders_list_screen.dart';
 
 class PaymentScreen extends ConsumerStatefulWidget {
@@ -38,6 +40,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
   Future<void> _pay() async {
     if (_isLoading) return;
     setState(() => _isLoading = true);
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await ApiClient.dio.post(
         '/transactions/pay',
@@ -47,26 +50,44 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
           'payment_method': _method,
         },
       );
+      final order = await fetchOrderAfterPayment(widget.orderId);
+      if (!mounted) return;
+
+      if (order.status != 'PAGAMENTO_CONFIRMADO') {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Pagamento registrado, mas ainda não confirmado no servidor. '
+              'Aguarde a confirmação para o prestador agendar o serviço.',
+            ),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+
       await ref
           .read(ordensPagasLocalmenteProvider.notifier)
           .marcar(widget.orderId);
-      try {
-        await ApiClient.dio.patch(
-          '/orders/${Uri.encodeComponent(widget.orderId)}',
-          data: {'status': 'PAGAMENTO_CONFIRMADO'},
-        );
-      } catch (_) {}
       ref.invalidate(orderDetailProvider(widget.orderId));
       ref.invalidate(ordersProvider);
       ref.invalidate(homeOrdersProvider);
       ref.invalidate(clientPayableOrdersProvider);
+      if (!mounted) return;
+      final orderId = Uri.encodeQueryComponent(widget.orderId);
+      context.pushReplacement('/payment-success?orderId=$orderId');
+    } on DioException catch (e) {
       if (mounted) {
-        final orderId = Uri.encodeQueryComponent(widget.orderId);
-        context.pushReplacement('/payment-success?orderId=$orderId');
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(ApiException.fromDio(e).message),
+            backgroundColor: AppColors.error,
+          ),
+        );
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           const SnackBar(
             content: Text('Nao foi possivel processar o pagamento.'),
             backgroundColor: AppColors.error,

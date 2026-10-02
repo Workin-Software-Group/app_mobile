@@ -20,10 +20,7 @@ Future<void> showKycRequiredDialog(BuildContext context) async {
         'Envie uma foto do seu documento e uma selfie para liberar essa ação.',
       ),
       actions: [
-        TextButton(
-          onPressed: () => ctx.pop(),
-          child: const Text('Agora não'),
-        ),
+        TextButton(onPressed: () => ctx.pop(), child: const Text('Agora não')),
         ElevatedButton(
           onPressed: () {
             ctx.pop();

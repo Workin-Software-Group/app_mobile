@@ -21,20 +21,54 @@ class AppTheme {
       ),
       scaffoldBackgroundColor: AppColors.background,
       textTheme: inter.copyWith(
-        displayLarge: inter.displayLarge?.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w700),
-        displayMedium: inter.displayMedium?.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w700),
-        headlineLarge: inter.headlineLarge?.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w700),
-        headlineMedium: inter.headlineMedium?.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w600),
-        headlineSmall: inter.headlineSmall?.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w600),
-        titleLarge: inter.titleLarge?.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w600, fontSize: 17),
-        titleMedium: inter.titleMedium?.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w500),
-        titleSmall: inter.titleSmall?.copyWith(color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+        displayLarge: inter.displayLarge?.copyWith(
+          color: AppColors.textPrimary,
+          fontWeight: FontWeight.w700,
+        ),
+        displayMedium: inter.displayMedium?.copyWith(
+          color: AppColors.textPrimary,
+          fontWeight: FontWeight.w700,
+        ),
+        headlineLarge: inter.headlineLarge?.copyWith(
+          color: AppColors.textPrimary,
+          fontWeight: FontWeight.w700,
+        ),
+        headlineMedium: inter.headlineMedium?.copyWith(
+          color: AppColors.textPrimary,
+          fontWeight: FontWeight.w600,
+        ),
+        headlineSmall: inter.headlineSmall?.copyWith(
+          color: AppColors.textPrimary,
+          fontWeight: FontWeight.w600,
+        ),
+        titleLarge: inter.titleLarge?.copyWith(
+          color: AppColors.textPrimary,
+          fontWeight: FontWeight.w600,
+          fontSize: 17,
+        ),
+        titleMedium: inter.titleMedium?.copyWith(
+          color: AppColors.textPrimary,
+          fontWeight: FontWeight.w500,
+        ),
+        titleSmall: inter.titleSmall?.copyWith(
+          color: AppColors.textSecondary,
+          fontWeight: FontWeight.w500,
+        ),
         bodyLarge: inter.bodyLarge?.copyWith(color: AppColors.textPrimary),
         bodyMedium: inter.bodyMedium?.copyWith(color: AppColors.textPrimary),
         bodySmall: inter.bodySmall?.copyWith(color: AppColors.textSecondary),
-        labelLarge: inter.labelLarge?.copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w600),
-        labelMedium: inter.labelMedium?.copyWith(color: AppColors.textSecondary, fontWeight: FontWeight.w500),
-        labelSmall: inter.labelSmall?.copyWith(color: AppColors.textTertiary, fontWeight: FontWeight.w500),
+        labelLarge: inter.labelLarge?.copyWith(
+          color: AppColors.textPrimary,
+          fontWeight: FontWeight.w600,
+        ),
+        labelMedium: inter.labelMedium?.copyWith(
+          color: AppColors.textSecondary,
+          fontWeight: FontWeight.w500,
+        ),
+        labelSmall: inter.labelSmall?.copyWith(
+          color: AppColors.textTertiary,
+          fontWeight: FontWeight.w500,
+        ),
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.surface,
@@ -55,8 +89,13 @@ class AppTheme {
           foregroundColor: Colors.white,
           elevation: 0,
           minimumSize: const Size(double.infinity, 52),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          textStyle: GoogleFonts.inter(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -64,14 +103,22 @@ class AppTheme {
           foregroundColor: AppColors.textPrimary,
           side: const BorderSide(color: AppColors.border, width: 1.5),
           minimumSize: const Size(double.infinity, 52),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          textStyle: GoogleFonts.inter(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: AppColors.border),
@@ -110,7 +157,10 @@ class AppTheme {
         unselectedItemColor: AppColors.textTertiary,
         type: BottomNavigationBarType.fixed,
         elevation: 0,
-        selectedLabelStyle: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600),
+        selectedLabelStyle: GoogleFonts.inter(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+        ),
         unselectedLabelStyle: GoogleFonts.inter(fontSize: 11),
       ),
       navigationBarTheme: NavigationBarThemeData(
@@ -118,7 +168,11 @@ class AppTheme {
         indicatorColor: AppColors.primary.withValues(alpha: 0.15),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textPrimary);
+            return GoogleFonts.inter(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textPrimary,
+            );
           }
           return GoogleFonts.inter(fontSize: 11, color: AppColors.textTertiary);
         }),
@@ -135,7 +189,10 @@ class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.surfaceVariant,
         selectedColor: AppColors.primary,
-        labelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
+        labelStyle: GoogleFonts.inter(
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       ),

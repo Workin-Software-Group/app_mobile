@@ -137,7 +137,9 @@ class _KycPlaceholderScreenState extends ConsumerState<KycPlaceholderScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Não foi possível enviar seus documentos. Tente novamente.'),
+          content: Text(
+            'Não foi possível enviar seus documentos. Tente novamente.',
+          ),
           backgroundColor: AppColors.error,
         ),
       );
@@ -389,7 +391,12 @@ class _Etapa extends StatelessWidget {
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: selecionada
-                  ? Image.file(imagem!, width: 44, height: 44, fit: BoxFit.cover)
+                  ? Image.file(
+                      imagem!,
+                      width: 44,
+                      height: 44,
+                      fit: BoxFit.cover,
+                    )
                   : Container(
                       width: 44,
                       height: 44,
@@ -410,11 +417,17 @@ class _Etapa extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    selecionada ? 'Foto selecionada · toque para trocar' : subtitulo,
+                    selecionada
+                        ? 'Foto selecionada · toque para trocar'
+                        : subtitulo,
                     style: TextStyle(
                       fontSize: 12,
-                      color: selecionada ? AppColors.success : AppColors.textSecondary,
-                      fontWeight: selecionada ? FontWeight.w600 : FontWeight.w400,
+                      color: selecionada
+                          ? AppColors.success
+                          : AppColors.textSecondary,
+                      fontWeight: selecionada
+                          ? FontWeight.w600
+                          : FontWeight.w400,
                     ),
                   ),
                 ],
