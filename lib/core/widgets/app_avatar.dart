@@ -27,6 +27,8 @@ class AppAvatar extends StatelessWidget {
     final isNetworkImage = hasImage && _ehUrlHttps(resolvedImageUrl);
     final isLocalImage = hasImage && _ehCaminhoLocal(resolvedImageUrl);
 
+    final ladoEmPixels =
+        (radius * 2 * MediaQuery.devicePixelRatioOf(context)).round();
     final widget = CircleAvatar(
       radius: radius,
       backgroundColor: _corParaNome(name),
@@ -37,6 +39,8 @@ class AppAvatar extends StatelessWidget {
                       imageUrl: resolvedImageUrl,
                       width: radius * 2,
                       height: radius * 2,
+                      memCacheWidth: ladoEmPixels,
+                      memCacheHeight: ladoEmPixels,
                       fit: BoxFit.cover,
                       errorWidget: (context, error, stackTrace) => _iniciais,
                     )
@@ -44,6 +48,8 @@ class AppAvatar extends StatelessWidget {
                       File(resolvedImageUrl),
                       width: radius * 2,
                       height: radius * 2,
+                      cacheWidth: ladoEmPixels,
+                      cacheHeight: ladoEmPixels,
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) => _iniciais,
                     ),
