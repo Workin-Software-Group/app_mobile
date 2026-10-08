@@ -10,6 +10,7 @@ import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
+import '../../../core/widgets/option_filter_sheet.dart';
 import '../../requests/models/request_model.dart';
 import '../models/order_model.dart';
 import '../providers/ordens_pagas.dart';
@@ -49,6 +50,50 @@ final clientOpenRequestsProvider = FutureProvider<List<RequestModel>>((
   ).map(RequestModel.fromJson).toList(growable: false);
 });
 
+class _OrdersByStatus {
+  const _OrdersByStatus(this.all, this.byStatus);
+
+  final List<OrderModel> all;
+  final Map<String, List<OrderModel>> byStatus;
+
+  List<OrderModel> forStatus(String status) {
+    if (status.isEmpty) return all;
+    return byStatus[status] ?? const [];
+  }
+}
+
+_OrdersByStatus _groupOrders(List<OrderModel> orders) {
+  final byStatus = <String, List<OrderModel>>{};
+  for (final order in orders) {
+    (byStatus[order.status] ??= <OrderModel>[]).add(order);
+  }
+  return _OrdersByStatus(
+    List<OrderModel>.unmodifiable(orders),
+    Map<String, List<OrderModel>>.unmodifiable({
+      for (final entry in byStatus.entries)
+        entry.key: List<OrderModel>.unmodifiable(entry.value),
+    }),
+  );
+}
+
+final _ordersViewProvider = Provider.autoDispose
+    .family<AsyncValue<_OrdersByStatus>, ({bool isProvider, String status})>((
+      ref,
+      filter,
+    ) {
+      return ref.watch(ordersProvider(filter)).whenData(_groupOrders);
+    });
+
+String _ordersErrorCode(Object error) {
+  final text = error.toString().toUpperCase();
+  if (text.contains('TIMEOUT')) return 'NETWORK_TIMEOUT_408';
+  if (text.contains('401')) return 'UNAUTHORIZED_401';
+  if (text.contains('403')) return 'FORBIDDEN_403';
+  if (text.contains('404')) return 'NOT_FOUND_404';
+  if (text.contains('CONNECTION')) return 'CONNECTION_REFUSED_503';
+  return 'ORDERS_LOAD_ERROR';
+}
+
 class OrdersListScreen extends ConsumerStatefulWidget {
   final bool isProvider;
 
@@ -67,15 +112,62 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> {
     ('Concluídos', 'FINALIZADO'),
     ('Cancelados', 'CANCELADO'),
   ];
-  int _selectedTab = 0;
-  String _activeStatusFilter = '';
+  static const _statusOptions = <(String, String)>[
+    ('', 'Todos'),
+    ('AGUARDANDO_PAGAMENTO', 'Pagamento'),
+    ('PAGAMENTO_CONFIRMADO', 'Pago'),
+    ('AGENDADO', 'Agendados'),
+    ('EM_ANDAMENTO', 'Em andamento'),
+    ('CONCLUIDO', 'Concluídos'),
+    ('EM_DISPUTA', 'Em disputa'),
+  ];
+  late final ValueNotifier<int> _selectedTab;
+  late final ValueNotifier<String> _activeStatusFilter;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedTab = ValueNotifier(0);
+    _activeStatusFilter = ValueNotifier('');
+  }
+
+  @override
+  void dispose() {
+    _selectedTab.dispose();
+    _activeStatusFilter.dispose();
+    super.dispose();
+  }
+
+  void _selectTab(int index) {
+    if (_selectedTab.value == index) return;
+    _selectedTab.value = index;
+    if (_activeStatusFilter.value.isNotEmpty) {
+      _activeStatusFilter.value = '';
+    }
+  }
+
+  void _selectStatus(String status) {
+    if (_activeStatusFilter.value != status) {
+      _activeStatusFilter.value = status;
+    }
+  }
+
+  Future<void> _openStatusFilters() async {
+    final selected = await showOptionFilterSheet(
+      context: context,
+      sectionLabel: 'STATUS',
+      selected: _activeStatusFilter.value,
+      options: _statusOptions,
+    );
+    if (!mounted || selected == null) return;
+    if (selected.isNotEmpty && _selectedTab.value != 0) {
+      _selectedTab.value = 0;
+    }
+    _selectStatus(selected);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final selected = _tabs[_selectedTab];
-    final filter = (isProvider: widget.isProvider, status: selected.$2);
-    final asyncOrders = ref.watch(ordersProvider(filter));
-
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
@@ -92,136 +184,165 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> {
       ),
       body: Column(
         children: [
-          Container(
+          ColoredBox(
             color: AppColors.surface,
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            child: Row(
-              children: List.generate(_tabs.length, (index) {
-                return Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      right: index == _tabs.length - 1 ? 0 : 8,
-                    ),
-                    child: _OrderSectionTab(
-                      label: _tabs[index].$1,
-                      selected: _selectedTab == index,
-                      onTap: () => setState(() {
-                        _selectedTab = index;
-                        _activeStatusFilter = '';
-                      }),
-                    ),
-                  ),
-                );
-              }),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: ValueListenableBuilder<int>(
+                valueListenable: _selectedTab,
+                builder: (context, selectedTab, _) {
+                  return Row(
+                    children: [
+                      for (var index = 0; index < _tabs.length; index++)
+                        Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              right: index == _tabs.length - 1 ? 0 : 8,
+                            ),
+                            child: _OrderSectionTab(
+                              label: _tabs[index].$1,
+                              selected: selectedTab == index,
+                              onTap: () => _selectTab(index),
+                            ),
+                          ),
+                        ),
+                      const SizedBox(width: 8),
+                      ValueListenableBuilder<String>(
+                        valueListenable: _activeStatusFilter,
+                        builder: (context, status, _) {
+                          return FilterTuneButton(
+                            active: status.isNotEmpty,
+                            tooltip: 'Filtrar ordens',
+                            onPressed: _openStatusFilters,
+                          );
+                        },
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
           ),
-          if (_selectedTab == 0)
-            Container(
-              color: AppColors.surface,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: Row(
-                  children: [
-                    _OrderStatusFilter(
-                      label: 'Todos',
-                      selected: _activeStatusFilter.isEmpty,
-                      onTap: () => setState(() => _activeStatusFilter = ''),
-                    ),
-                    const SizedBox(width: 8),
-                    _OrderStatusFilter(
-                      label: 'Pagamento',
-                      color: AppColors.statusPendente,
-                      selected: _activeStatusFilter == 'AGUARDANDO_PAGAMENTO',
-                      onTap: () => setState(
-                        () => _activeStatusFilter = 'AGUARDANDO_PAGAMENTO',
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    _OrderStatusFilter(
-                      label: 'Pago',
-                      color: AppColors.success,
-                      selected: _activeStatusFilter == 'PAGAMENTO_CONFIRMADO',
-                      onTap: () => setState(
-                        () => _activeStatusFilter = 'PAGAMENTO_CONFIRMADO',
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    _OrderStatusFilter(
-                      label: 'Agendados',
-                      color: AppColors.info,
-                      selected: _activeStatusFilter == 'AGENDADO',
-                      onTap: () =>
-                          setState(() => _activeStatusFilter = 'AGENDADO'),
-                    ),
-                    const SizedBox(width: 8),
-                    _OrderStatusFilter(
-                      label: 'Em andamento',
-                      color: AppColors.warning,
-                      selected: _activeStatusFilter == 'EM_ANDAMENTO',
-                      onTap: () =>
-                          setState(() => _activeStatusFilter = 'EM_ANDAMENTO'),
-                    ),
-                    const SizedBox(width: 8),
-                    _OrderStatusFilter(
-                      label: 'Concluídos',
-                      color: AppColors.success,
-                      selected: _activeStatusFilter == 'CONCLUIDO',
-                      onTap: () =>
-                          setState(() => _activeStatusFilter = 'CONCLUIDO'),
-                    ),
-                    const SizedBox(width: 8),
-                    _OrderStatusFilter(
-                      label: 'Em disputa',
-                      color: AppColors.error,
-                      selected: _activeStatusFilter == 'EM_DISPUTA',
-                      onTap: () =>
-                          setState(() => _activeStatusFilter = 'EM_DISPUTA'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
           const Divider(height: 1),
           Expanded(
-            child: asyncOrders.when(
-              loading: () => ListView.separated(
-                padding: const EdgeInsets.all(16),
-                itemCount: 4,
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
-                itemBuilder: (_, _) => const OrderCardSkeleton(),
-              ),
-              error: (e, _) => Center(
-                child: ErrorState(
-                  subtitle:
-                      'Não conseguimos carregar suas ordens de serviço. Verifique sua conexão.',
-                  errorCode: _errorCode(e),
-                  onRetry: () => ref.invalidate(ordersProvider(filter)),
-                  onSupport: () {},
-                ),
-              ),
-              data: (orders) => _buildOrdersContent(
-                context,
-                orders: orders,
-                filter: filter,
-                sectionLabel: selected.$1,
-              ),
+            child: ValueListenableBuilder<int>(
+              valueListenable: _selectedTab,
+              builder: (context, selectedTab, _) {
+                final tab = _tabs[selectedTab];
+                return _OrdersBody(
+                  isProvider: widget.isProvider,
+                  filter: (isProvider: widget.isProvider, status: tab.$2),
+                  sectionLabel: tab.$1,
+                  isActiveSection: selectedTab == 0,
+                  statusFilter: _activeStatusFilter,
+                  onClearStatus: () => _selectStatus(''),
+                );
+              },
             ),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildOrdersContent(
-    BuildContext context, {
-    required List<OrderModel> orders,
-    required ({bool isProvider, String status}) filter,
-    required String sectionLabel,
-  }) {
-    final isActiveSection = _selectedTab == 0;
+class _OrdersBody extends ConsumerWidget {
+  final bool isProvider;
+  final ({bool isProvider, String status}) filter;
+  final String sectionLabel;
+  final bool isActiveSection;
+  final ValueNotifier<String> statusFilter;
+  final VoidCallback onClearStatus;
+
+  const _OrdersBody({
+    required this.isProvider,
+    required this.filter,
+    required this.sectionLabel,
+    required this.isActiveSection,
+    required this.statusFilter,
+    required this.onClearStatus,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final asyncOrders = ref.watch(_ordersViewProvider(filter));
+    return asyncOrders.when(
+      loading: () => const _OrdersLoadingSkeleton(),
+      error: (error, _) => Center(
+        child: ErrorState(
+          subtitle:
+              'Não conseguimos carregar suas ordens de serviço. Verifique sua conexão.',
+          errorCode: _ordersErrorCode(error),
+          onRetry: () => ref.invalidate(ordersProvider(filter)),
+        ),
+      ),
+      data: (grouped) => ListenableBuilder(
+        listenable: statusFilter,
+        builder: (context, _) {
+          final selectedStatus = isActiveSection ? statusFilter.value : '';
+          return _OrdersContent(
+            orders: grouped.forStatus(selectedStatus),
+            isProvider: isProvider,
+            filter: filter,
+            sectionLabel: sectionLabel,
+            isActiveSection: isActiveSection,
+            hasStatusFilter: selectedStatus.isNotEmpty,
+            onClearStatus: onClearStatus,
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _OrdersLoadingSkeleton extends StatelessWidget {
+  const _OrdersLoadingSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.separated(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      itemCount: 4,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (_, _) => const OrderCardSkeleton(),
+    );
+  }
+}
+
+class _OrdersContent extends ConsumerWidget {
+  final List<OrderModel> orders;
+  final bool isProvider;
+  final ({bool isProvider, String status}) filter;
+  final String sectionLabel;
+  final bool isActiveSection;
+  final bool hasStatusFilter;
+  final VoidCallback onClearStatus;
+
+  const _OrdersContent({
+    required this.orders,
+    required this.isProvider,
+    required this.filter,
+    required this.sectionLabel,
+    required this.isActiveSection,
+    required this.hasStatusFilter,
+    required this.onClearStatus,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     if (orders.isEmpty) {
-      if (widget.isProvider) {
+      if (hasStatusFilter) {
+        return EmptyState(
+          type: EmptyStateType.orders,
+          title: 'Nenhuma OS nesse status',
+          subtitle:
+              'Escolha outro filtro para visualizar suas ordens de serviço.',
+          buttonLabel: 'Ver todas',
+          onButton: onClearStatus,
+        );
+      }
+      if (isProvider) {
         return EmptyState(
           type: EmptyStateType.orders,
           title: 'Nada por aqui ainda',
@@ -236,7 +357,6 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> {
       }
       if (isActiveSection) {
         return _OpenRequestsFallback(
-          requestsAsync: ref.watch(clientOpenRequestsProvider),
           onRefresh: () async {
             ref.invalidate(ordersProvider(filter));
             ref.invalidate(clientOpenRequestsProvider);
@@ -251,33 +371,19 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> {
       );
     }
 
-    final visibleOrders = _activeStatusFilter.isEmpty
-        ? orders
-        : orders
-              .where((order) => order.status == _activeStatusFilter)
-              .toList(growable: false);
-    if (visibleOrders.isEmpty) {
-      return EmptyState(
-        type: EmptyStateType.orders,
-        title: 'Nenhuma OS nesse status',
-        subtitle:
-            'Escolha outro filtro para visualizar suas ordens de serviço.',
-        buttonLabel: 'Ver todas',
-        onButton: () => setState(() => _activeStatusFilter = ''),
-      );
-    }
-
-    final countLabel = visibleOrders.length == 1
+    final countLabel = orders.length == 1
         ? '1 ordem de serviço'
-        : '${visibleOrders.length} ordens de serviço';
+        : '${orders.length} ordens de serviço';
     return RefreshIndicator(
       color: AppColors.primary,
       onRefresh: () => ref.refresh(ordersProvider(filter).future),
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-        itemCount: visibleOrders.length + 1,
-        separatorBuilder: (_, index) => SizedBox(height: index == 0 ? 10 : 12),
+        itemCount: orders.length + 1,
+        separatorBuilder: (_, index) => index == 0
+            ? const SizedBox(height: 10)
+            : const SizedBox(height: 12),
         itemBuilder: (_, index) {
           if (index == 0) {
             return Text(
@@ -289,23 +395,15 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> {
               ),
             );
           }
+          final order = orders[index - 1];
           return _OrderCard(
-            order: visibleOrders[index - 1],
-            isProvider: widget.isProvider,
+            key: ValueKey(order.id),
+            order: order,
+            isProvider: isProvider,
           );
         },
       ),
     );
-  }
-
-  String _errorCode(Object e) {
-    final s = e.toString().toUpperCase();
-    if (s.contains('TIMEOUT')) return 'NETWORK_TIMEOUT_408';
-    if (s.contains('401')) return 'UNAUTHORIZED_401';
-    if (s.contains('403')) return 'FORBIDDEN_403';
-    if (s.contains('404')) return 'NOT_FOUND_404';
-    if (s.contains('CONNECTION')) return 'CONNECTION_REFUSED_503';
-    return 'ORDERS_LOAD_ERROR';
   }
 }
 
@@ -347,70 +445,22 @@ class _OrderSectionTab extends StatelessWidget {
   }
 }
 
-class _OrderStatusFilter extends StatelessWidget {
-  final String label;
-  final Color? color;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _OrderStatusFilter({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final activeColor = color ?? AppColors.primary;
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-          color: selected ? activeColor : AppColors.background,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: selected ? activeColor : AppColors.border),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: selected ? Colors.white : AppColors.textSecondary,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _OpenRequestsFallback extends StatelessWidget {
-  final AsyncValue<List<RequestModel>> requestsAsync;
+class _OpenRequestsFallback extends ConsumerWidget {
   final Future<void> Function() onRefresh;
 
-  const _OpenRequestsFallback({
-    required this.requestsAsync,
-    required this.onRefresh,
-  });
+  const _OpenRequestsFallback({required this.onRefresh});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final requestsAsync = ref.watch(clientOpenRequestsProvider);
     return requestsAsync.when(
-      loading: () => ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: 3,
-        separatorBuilder: (context, index) => const SizedBox(height: 10),
-        itemBuilder: (context, index) => const OrderCardSkeleton(),
-      ),
-      error: (error, stackTrace) => EmptyState(
-        type: EmptyStateType.orders,
-        title: 'Nada por aqui ainda.',
-        subtitle:
-            'Suas ordens aparecem aqui depois que uma proposta for aceita.',
-        buttonLabel: 'Buscar prestadores',
-        onButton: () => context.push('/search'),
+      loading: () => const _OrdersLoadingSkeleton(),
+      error: (error, _) => Center(
+        child: ErrorState(
+          subtitle: 'Não conseguimos carregar suas solicitações abertas.',
+          errorCode: _ordersErrorCode(error),
+          onRetry: () => ref.invalidate(clientOpenRequestsProvider),
+        ),
       ),
       data: (requests) {
         if (requests.isEmpty) {
@@ -580,10 +630,27 @@ class _PendingOrderCard extends StatelessWidget {
 }
 
 class _OrderCard extends StatelessWidget {
+  static final _cardRadius = BorderRadius.circular(18);
+  static final _iconRadius = BorderRadius.circular(12);
+  static final _disputeBorder = AppColors.error.withValues(alpha: 0.35);
+  static final _iconBackground = <String, Color>{
+    'AGUARDANDO_PAGAMENTO': AppColors.statusPendente.withValues(alpha: 0.12),
+    'PAGAMENTO_CONFIRMADO': AppColors.success.withValues(alpha: 0.12),
+    'AGENDADO': AppColors.info.withValues(alpha: 0.12),
+    'EM_ANDAMENTO': AppColors.warning.withValues(alpha: 0.12),
+    'CONCLUIDO': AppColors.success.withValues(alpha: 0.12),
+    'FINALIZADO': AppColors.success.withValues(alpha: 0.12),
+    'CANCELADO': AppColors.error.withValues(alpha: 0.12),
+    'EM_DISPUTA': AppColors.error.withValues(alpha: 0.12),
+  };
+  static final _defaultIconBackground = AppColors.primary.withValues(
+    alpha: 0.12,
+  );
+
   final OrderModel order;
   final bool isProvider;
 
-  const _OrderCard({required this.order, required this.isProvider});
+  const _OrderCard({super.key, required this.order, required this.isProvider});
 
   @override
   Widget build(BuildContext context) {
@@ -597,26 +664,19 @@ class _OrderCard extends StatelessWidget {
     final personPhoto = isProvider ? order.clienteFoto : order.prestadorFoto;
     return Material(
       color: AppColors.surface,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: _cardRadius,
       child: InkWell(
         onTap: () => context.push(route),
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: _cardRadius,
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             border: Border.all(
               color: order.status == 'EM_DISPUTA'
-                  ? AppColors.error.withValues(alpha: 0.35)
+                  ? _disputeBorder
                   : AppColors.border,
             ),
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.035),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
-              ),
-            ],
+            borderRadius: _cardRadius,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -628,8 +688,10 @@ class _OrderCard extends StatelessWidget {
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      color: accentColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
+                      color:
+                          _iconBackground[order.status] ??
+                          _defaultIconBackground,
+                      borderRadius: _iconRadius,
                     ),
                     child: Icon(
                       _statusIcon(order.status),
