@@ -21,7 +21,7 @@ class ClientShell extends StatelessWidget {
       ['/client/requests'],
       ['/client/orders', '/client/proposals'],
       ['/messages', '/chat'],
-      ['/profile', '/client/payments', '/client/cards'],
+      ['/profile'],
     ],
     child: child,
   );

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
+import '../utils/midia_url.dart';
 
 class AppAvatar extends StatelessWidget {
   final String? imageUrl;
@@ -22,11 +23,13 @@ class AppAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final resolvedImageUrl = imageUrl?.trim();
+    final resolvedImageUrl = _resolverCaminhoServidor(imageUrl?.trim());
     final hasImage = resolvedImageUrl != null && resolvedImageUrl.isNotEmpty;
     final isNetworkImage = hasImage && _ehUrlHttps(resolvedImageUrl);
     final isLocalImage = hasImage && _ehCaminhoLocal(resolvedImageUrl);
 
+    final ladoEmPixels = (radius * 2 * MediaQuery.devicePixelRatioOf(context))
+        .round();
     final widget = CircleAvatar(
       radius: radius,
       backgroundColor: _corParaNome(name),
@@ -37,6 +40,8 @@ class AppAvatar extends StatelessWidget {
                       imageUrl: resolvedImageUrl,
                       width: radius * 2,
                       height: radius * 2,
+                      memCacheWidth: ladoEmPixels,
+                      memCacheHeight: ladoEmPixels,
                       fit: BoxFit.cover,
                       errorWidget: (context, error, stackTrace) => _iniciais,
                     )
@@ -44,6 +49,8 @@ class AppAvatar extends StatelessWidget {
                       File(resolvedImageUrl),
                       width: radius * 2,
                       height: radius * 2,
+                      cacheWidth: ladoEmPixels,
+                      cacheHeight: ladoEmPixels,
                       fit: BoxFit.cover,
                       errorBuilder: (context, error, stackTrace) => _iniciais,
                     ),
@@ -87,6 +94,14 @@ class AppAvatar extends StatelessWidget {
         fontWeight: FontWeight.w700,
       ),
     );
+  }
+
+  /// Fotos enviadas ao servidor chegam como `/uploads/...`, relativas à API;
+  /// sem isso seriam tratadas como arquivo do aparelho.
+  String? _resolverCaminhoServidor(String? valor) {
+    if (valor == null) return null;
+    final caminho = valor.startsWith('/') ? valor : '/$valor';
+    return caminho.startsWith('/uploads/') ? resolverUrlMidia(valor) : valor;
   }
 
   bool _ehUrlHttps(String valor) {

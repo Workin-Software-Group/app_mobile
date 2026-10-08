@@ -6,6 +6,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../models/chat_model.dart';
 import '../providers/chat_contato_provider.dart';
 
@@ -24,7 +25,10 @@ final chatsProvider = FutureProvider<List<ChatModel>>((ref) async {
 });
 
 class ChatsListScreen extends ConsumerWidget {
-  const ChatsListScreen({super.key});
+  const ChatsListScreen({super.key, this.souPrestador = false});
+
+  /// Área do prestador mostra o contratante; a do contratante, o prestador.
+  final bool souPrestador;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -33,9 +37,7 @@ class ChatsListScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Mensagens')),
       body: chatsAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
+        loading: () => const _ChatsLoadingSkeleton(),
         error: (_, _) => _ErroAoCarregar(
           onTentarNovamente: () => ref.invalidate(chatsProvider),
         ),
@@ -73,10 +75,61 @@ class ChatsListScreen extends ConsumerWidget {
             child: ListView.separated(
               itemCount: chats.length,
               separatorBuilder: (_, _) => const Divider(height: 1, indent: 72),
-              itemBuilder: (_, i) => _ChatTile(chat: chats[i]),
+              itemBuilder: (_, i) => _ChatTile(
+                key: ValueKey(chats[i].id),
+                chat: chats[i],
+                souPrestador: souPrestador,
+              ),
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _ChatsLoadingSkeleton extends StatelessWidget {
+  const _ChatsLoadingSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.separated(
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: 6,
+      separatorBuilder: (_, _) => const Divider(height: 1, indent: 72),
+      itemBuilder: (_, _) => const _ChatTileSkeleton(),
+    );
+  }
+}
+
+class _ChatTileSkeleton extends StatelessWidget {
+  const _ChatTileSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          SkeletonBox(width: 48, height: 48, borderRadius: 24),
+          SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    SkeletonBox(width: 130, height: 14),
+                    Spacer(),
+                    SkeletonBox(width: 36, height: 11),
+                  ],
+                ),
+                SizedBox(height: 8),
+                SkeletonBox(width: 190, height: 12),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -109,16 +162,25 @@ class _ErroAoCarregar extends StatelessWidget {
 
 class _ChatTile extends ConsumerWidget {
   final ChatModel chat;
+  final bool souPrestador;
 
-  const _ChatTile({required this.chat});
+  const _ChatTile({super.key, required this.chat, required this.souPrestador});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final contato = ref
-        .watch(contatoDaOrdemProvider(chat.ordemServicoId))
+        .watch(
+          contatoDaOrdemProvider((
+            ordemServicoId: chat.ordemServicoId,
+            souPrestador: souPrestador,
+          )),
+        )
         .valueOrNull;
-    final nome = contato?.nome ?? chat.outroNome ?? 'Usuário';
-    final foto = contato?.foto ?? chat.outraFoto;
+    final nome =
+        contato?.nome ??
+        (souPrestador ? null : chat.outroNome) ??
+        (souPrestador ? 'Contratante' : 'Usuário');
+    final foto = contato?.foto ?? (souPrestador ? null : chat.outraFoto);
 
     return ListTile(
       leading: AppAvatar(
@@ -192,6 +254,7 @@ class _ChatTile extends ConsumerWidget {
           'otherName': nome,
           'otherPhoto': foto,
           'codigoOs': chat.codigoOs,
+          'souPrestador': souPrestador,
         },
       ),
     );

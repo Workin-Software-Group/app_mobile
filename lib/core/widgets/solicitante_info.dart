@@ -30,11 +30,7 @@ class SolicitanteAvatar extends StatelessWidget {
         shape: BoxShape.circle,
         border: Border.all(color: const Color(0xFFE2DAE7)),
       ),
-      child: AppAvatar(
-        name: name,
-        imageUrl: photoUrl,
-        radius: radius,
-      ),
+      child: AppAvatar(name: name, imageUrl: photoUrl, radius: radius),
     );
   }
 }

@@ -49,6 +49,11 @@ class AppFormatters {
       _formatoHora.format(dataHora.toLocal());
   static String monthYear(DateTime dataHora) => _formatoMesAno.format(dataHora);
 
+  /// A API devolve datas em UTC (`...Z`); enviar no mesmo formato mantém o
+  /// horário igual na ida e na volta.
+  static String toApiDateTime(DateTime dataHora) =>
+      dataHora.toUtc().toIso8601String();
+
   static String timeAgo(DateTime dataHora) {
     final diferenca = DateTime.now().difference(dataHora);
 

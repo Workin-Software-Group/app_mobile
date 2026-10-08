@@ -9,10 +9,7 @@ const _providerC = ProviderModel(id: 'c', userId: 'u3', nome: 'Carla');
 void main() {
   group('buildSearchIASessionId', () {
     test('usa id do usuario quando autenticado', () {
-      expect(
-        buildSearchIASessionId('42', scope: 'search'),
-        'user-42-search',
-      );
+      expect(buildSearchIASessionId('42', scope: 'search'), 'user-42-search');
     });
 
     test('usa guest quando usuario nao informado', () {

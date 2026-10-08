@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,18 +10,11 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/solicitante_info.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../models/order_model.dart';
+import '../providers/order_detail_provider.dart';
 import '../providers/ordens_pagas.dart';
-import '../services/order_response_parser.dart';
+import '../services/order_schedule_service.dart';
+import '../../schedule/providers/schedule_provider.dart';
 import 'orders_list_screen.dart';
-
-final orderDetailProvider = FutureProvider.family<OrderModel, String>((
-  ref,
-  id,
-) async {
-  final safeId = Uri.encodeComponent(id);
-  final res = await ApiClient.dio.get('/orders/$safeId');
-  return OrderModel.fromJson(parseOrderMap(res.data));
-});
 
 Future<void> _showCancelDialog(
   BuildContext context,
@@ -147,6 +141,7 @@ class OrderDetailScreen extends ConsumerWidget {
                 order,
                 pagasLocalmente,
                 routeId: orderId,
+                isProvider: isProvider,
               );
               final canCancel = [
                 'AGUARDANDO_PAGAMENTO',
@@ -227,10 +222,12 @@ class OrderDetailScreen extends ConsumerWidget {
           child: Text('Nao foi possivel carregar os detalhes da OS.'),
         ),
         data: (order) => _OrderDetailBody(
+          orderId: orderId,
           order: statusAposPagamentoLocal(
             order,
             pagasLocalmente,
             routeId: orderId,
+            isProvider: isProvider,
           ),
           isProvider: isProvider,
         ),
@@ -240,10 +237,15 @@ class OrderDetailScreen extends ConsumerWidget {
 }
 
 class _OrderDetailBody extends StatelessWidget {
+  final String orderId;
   final OrderModel order;
   final bool isProvider;
 
-  const _OrderDetailBody({required this.order, required this.isProvider});
+  const _OrderDetailBody({
+    required this.orderId,
+    required this.order,
+    required this.isProvider,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -324,7 +326,7 @@ class _OrderDetailBody extends StatelessWidget {
         ),
 
         // ── Botão de ação ─────────────────────────────────
-        _ActionButton(order: order, isProvider: isProvider),
+        _ActionButton(orderId: orderId, order: order, isProvider: isProvider),
       ],
     );
   }
@@ -412,6 +414,7 @@ class _PersonCard extends StatelessWidget {
                   'otherName': otherName,
                   'otherPhoto': otherPhoto,
                   'codigoOs': codigoOs ?? '',
+                  'souPrestador': showSolicitanteStyle,
                 },
               ),
               child: Container(
@@ -733,10 +736,15 @@ class _AddressCard extends StatelessWidget {
 
 // ── Botão de ação (rodapé) ────────────────────────────────────────────────
 class _ActionButton extends ConsumerStatefulWidget {
+  final String orderId;
   final OrderModel order;
   final bool isProvider;
 
-  const _ActionButton({required this.order, required this.isProvider});
+  const _ActionButton({
+    required this.orderId,
+    required this.order,
+    required this.isProvider,
+  });
 
   @override
   ConsumerState<_ActionButton> createState() => _ActionButtonState();
@@ -748,41 +756,48 @@ class _ActionButtonState extends ConsumerState<_ActionButton> {
   Future<void> _act(String endpoint, {Map<String, dynamic>? data}) async {
     if (_loading) return;
     setState(() => _loading = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context);
     try {
-      final orderId = Uri.encodeComponent(widget.order.id);
+      final orderId = Uri.encodeComponent(widget.orderId);
       await ApiClient.dio.patch('/orders/$orderId/$endpoint', data: data);
-      if (mounted) {
-        if (endpoint == 'approve') {
-          final providerId = Uri.encodeQueryComponent(
-            widget.order.prestadorId ?? '',
-          );
-          final providerName = Uri.encodeQueryComponent(
-            widget.order.prestadorNome ?? '',
-          );
-          final title = Uri.encodeQueryComponent(
-            widget.order.servicoTitulo ?? '',
-          );
-          final orderCode = Uri.encodeQueryComponent(widget.order.codigoOs);
-          context.pushReplacement(
-            '/review/$orderId?prestadorId=$providerId&prestadorNome=$providerName&titulo=$title&codigoOs=$orderCode',
-          );
-          return;
-        }
-        ref.invalidate(orderDetailProvider(widget.order.id));
-        ref.invalidate(ordersProvider);
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(_successMessage(endpoint))));
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Nao foi possivel atualizar a OS.'),
-            backgroundColor: AppColors.error,
-          ),
+      container.invalidate(orderDetailProvider(widget.orderId));
+      container.invalidate(ordersProvider);
+      invalidateScheduleContainer(container);
+      if (!mounted) return;
+      if (endpoint == 'approve') {
+        final providerId = Uri.encodeQueryComponent(
+          widget.order.prestadorId ?? '',
         );
+        final providerName = Uri.encodeQueryComponent(
+          widget.order.prestadorNome ?? '',
+        );
+        final title = Uri.encodeQueryComponent(
+          widget.order.servicoTitulo ?? '',
+        );
+        final orderCode = Uri.encodeQueryComponent(widget.order.codigoOs);
+        context.pushReplacement(
+          '/review/$orderId?prestadorId=$providerId&prestadorNome=$providerName&titulo=$title&codigoOs=$orderCode',
+        );
+        return;
       }
+      messenger.showSnackBar(
+        SnackBar(content: Text(_successMessage(endpoint))),
+      );
+    } on DioException catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(ApiException.fromDio(e).message),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível atualizar a OS.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -821,14 +836,40 @@ class _ActionButtonState extends ConsumerState<_ActionButton> {
       return;
     }
 
-    await _act(
-      'schedule',
-      data: {'data_agendada': scheduledAt.toIso8601String()},
-    );
+    if (_loading) return;
+    setState(() => _loading = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context);
+    try {
+      await patchOrderSchedule(
+        orderId: widget.orderId,
+        scheduledAt: scheduledAt,
+      );
+      container.invalidate(orderDetailProvider(widget.orderId));
+      container.invalidate(ordersProvider);
+      invalidateScheduleContainer(container);
+      if (!mounted) return;
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Serviço agendado com sucesso.')),
+      );
+    } on ApiException catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(e.message), backgroundColor: AppColors.error),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível agendar o serviço.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   void _openPayment() {
-    final orderId = Uri.encodeComponent(widget.order.id);
+    final orderId = Uri.encodeComponent(widget.orderId);
     final query = Uri(
       queryParameters: {
         'valor': widget.order.valorFinal.toString(),
@@ -847,7 +888,20 @@ class _ActionButtonState extends ConsumerState<_ActionButton> {
 
   @override
   Widget build(BuildContext context) {
-    final (label, endpoint) = _buttonConfig();
+    final pagas = ref.watch(ordensPagasLocalmenteProvider);
+    final status = ref
+        .watch(orderDetailProvider(widget.orderId))
+        .when(
+          data: (order) => statusAposPagamentoLocal(
+            order,
+            pagas,
+            routeId: widget.orderId,
+            isProvider: widget.isProvider,
+          ).status,
+          loading: () => widget.order.status,
+          error: (_, _) => widget.order.status,
+        );
+    final (label, endpoint) = _buttonConfig(status);
     if (label == null) return const SizedBox();
 
     return Container(
@@ -902,16 +956,16 @@ class _ActionButtonState extends ConsumerState<_ActionButton> {
     );
   }
 
-  (String?, String?) _buttonConfig() {
+  (String?, String?) _buttonConfig(String status) {
     if (widget.isProvider) {
-      return switch (widget.order.status) {
+      return switch (status) {
         'PAGAMENTO_CONFIRMADO' => ('Agendar serviço', 'schedule'),
         'AGENDADO' => ('Marcar chegada ao local ✓', 'start'),
         'EM_ANDAMENTO' => ('Marcar como concluído ✓', 'complete'),
         _ => (null, null),
       };
     } else {
-      return switch (widget.order.status) {
+      return switch (status) {
         'AGUARDANDO_PAGAMENTO' => ('Realizar pagamento', 'payment'),
         'CONCLUIDO' => ('Aprovar conclusão ✓', 'approve'),
         _ => (null, null),

@@ -187,7 +187,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         }
       } else {
         final email = ref.read(authProvider).pendingVerificationEmail!;
-        context.go(Uri(path: '/verify-email', queryParameters: {'email': email}).toString());
+        context.go(
+          Uri(
+            path: '/verify-email',
+            queryParameters: {'email': email},
+          ).toString(),
+        );
       }
     } else {
       final erro = ref.read(authProvider).error;

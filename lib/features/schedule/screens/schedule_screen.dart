@@ -4,184 +4,12 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
-
-// ── Providers ──────────────────────────────────────────────────────────────
-
-class ScheduleEvent {
-  final String id;
-  final String titulo;
-  final String? clienteNome;
-  final DateTime inicio;
-  final DateTime fim;
-  final String status; // CONFIRMADO | PENDENTE | BLOQUEADO | INDISPONIVEL
-
-  const ScheduleEvent({
-    required this.id,
-    required this.titulo,
-    this.clienteNome,
-    required this.inicio,
-    required this.fim,
-    required this.status,
-  });
-
-  Color get color => switch (status) {
-    'PENDENTE' => AppColors.warning,
-    'BLOQUEADO' => AppColors.textSecondary,
-    'INDISPONIVEL' => AppColors.surfaceVariant,
-    _ => AppColors.primary, // CONFIRMADO
-  };
-
-  Color get textColor => switch (status) {
-    'INDISPONIVEL' => AppColors.textTertiary,
-    _ => AppColors.dark,
-  };
-
-  double get startHourFraction => inicio.hour + inicio.minute / 60.0;
-  double get durationHours => fim.difference(inicio).inMinutes / 60.0;
-  bool get isBlock => status == 'BLOQUEADO';
-}
-
-DateTime _startOfDay(DateTime date) =>
-    DateTime(date.year, date.month, date.day);
-
-DateTime _weekStartFor(DateTime date) {
-  final day = _startOfDay(date);
-  return day.subtract(Duration(days: day.weekday - 1));
-}
-
-DateTime _monthStartFor(DateTime date) => DateTime(date.year, date.month);
-
-bool _sameDay(DateTime a, DateTime b) =>
-    a.year == b.year && a.month == b.month && a.day == b.day;
-
-String _formatHours(num hours) => hours % 1 == 0
-    ? '${hours.toStringAsFixed(0)}h'
-    : '${hours.toStringAsFixed(1)}h';
-
-AsyncValue<List<ScheduleEvent>> _combineEvents(
-  AsyncValue<List<ScheduleEvent>> ordersAsync,
-  AsyncValue<List<ScheduleEvent>> blocksAsync,
-  DateTime start,
-  DateTime endExclusive,
-) {
-  if (ordersAsync.hasError) {
-    return AsyncValue.error(ordersAsync.error!, ordersAsync.stackTrace!);
-  }
-  if (blocksAsync.hasError) {
-    return AsyncValue.error(blocksAsync.error!, blocksAsync.stackTrace!);
-  }
-  if (ordersAsync.isLoading || blocksAsync.isLoading) {
-    return const AsyncValue.loading();
-  }
-
-  final events = [
-    ...ordersAsync.value ?? const <ScheduleEvent>[],
-    ...(blocksAsync.value ?? const <ScheduleEvent>[]).where(
-      (e) => e.fim.isAfter(start) && e.inicio.isBefore(endExclusive),
-    ),
-  ]..sort((a, b) => a.inicio.compareTo(b.inicio));
-
-  return AsyncValue.data(events);
-}
-
-final scheduleWeekProvider =
-    FutureProvider.family<List<ScheduleEvent>, DateTime>((
-      ref,
-      weekStart,
-    ) async {
-      final weekEndExclusive = weekStart.add(const Duration(days: 7));
-      final res = await ApiClient.dio.get(
-        '/orders',
-        queryParameters: {'status': 'AGENDADO,EM_ANDAMENTO', 'limit': 50},
-      );
-      final data = res.data['data'] ?? res.data;
-      final list = data is Map ? data['orders'] ?? data['data'] ?? [] : data;
-
-      return (list as List<dynamic>)
-          .where((e) {
-            final dt = e['data_agendada'] != null
-                ? DateTime.tryParse(e['data_agendada'])
-                : null;
-            return dt != null &&
-                !dt.isBefore(weekStart) &&
-                dt.isBefore(weekEndExclusive);
-          })
-          .map((e) {
-            final inicio = DateTime.parse(e['data_agendada']);
-            final fim = e['data_fim'] != null
-                ? DateTime.tryParse(e['data_fim']) ??
-                      inicio.add(const Duration(hours: 1))
-                : inicio.add(const Duration(hours: 1));
-            return ScheduleEvent(
-              id: e['id'] ?? '',
-              titulo: e['servico_titulo'] ?? 'Serviço',
-              clienteNome: e['cliente']?['nome'],
-              inicio: inicio,
-              fim: fim,
-              status: e['status'] ?? 'CONFIRMADO',
-            );
-          })
-          .toList();
-    });
-
-final scheduleMonthProvider =
-    FutureProvider.family<List<ScheduleEvent>, DateTime>((
-      ref,
-      monthStart,
-    ) async {
-      final monthEndExclusive = DateTime(monthStart.year, monthStart.month + 1);
-      final res = await ApiClient.dio.get(
-        '/orders',
-        queryParameters: {'status': 'AGENDADO,EM_ANDAMENTO', 'limit': 100},
-      );
-      final data = res.data['data'] ?? res.data;
-      final list = data is Map ? data['orders'] ?? data['data'] ?? [] : data;
-
-      return (list as List<dynamic>)
-          .where((e) {
-            final dt = e['data_agendada'] != null
-                ? DateTime.tryParse(e['data_agendada'])
-                : null;
-            return dt != null &&
-                !dt.isBefore(monthStart) &&
-                dt.isBefore(monthEndExclusive);
-          })
-          .map((e) {
-            final inicio = DateTime.parse(e['data_agendada']);
-            final fim = e['data_fim'] != null
-                ? DateTime.tryParse(e['data_fim']) ??
-                      inicio.add(const Duration(hours: 1))
-                : inicio.add(const Duration(hours: 1));
-            return ScheduleEvent(
-              id: e['id'] ?? '',
-              titulo: e['servico_titulo'] ?? 'Serviço',
-              clienteNome: e['cliente']?['nome'],
-              inicio: inicio,
-              fim: fim,
-              status: e['status'] ?? 'CONFIRMADO',
-            );
-          })
-          .toList();
-    });
-
-final blocksProvider = FutureProvider<List<ScheduleEvent>>((ref) async {
-  final res = await ApiClient.dio.get('/schedule/blocks');
-  final data = res.data['data'] ?? res.data;
-  final list = data is Map ? data['blocks'] ?? data['data'] ?? [] : data;
-  return (list as List<dynamic>).map((e) {
-    final inicio = DateTime.parse(e['inicio']);
-    final fim = DateTime.parse(e['fim']);
-    return ScheduleEvent(
-      id: e['id'] ?? '',
-      titulo: 'BLOQUEADO',
-      inicio: inicio,
-      fim: fim,
-      status: 'BLOQUEADO',
-    );
-  }).toList();
-});
-
-// ── Tela principal ──────────────────────────────────────────────────────────
+import '../models/schedule_event.dart';
+import '../providers/schedule_provider.dart';
+import '../widgets/agendar_servico_sheet.dart';
+import '../widgets/schedule_event_tile.dart';
+import '../widgets/schedule_refresh_errors.dart';
+import '../widgets/schedule_sheet.dart';
 
 class ScheduleScreen extends ConsumerStatefulWidget {
   final bool isProvider;
@@ -195,9 +23,8 @@ class ScheduleScreen extends ConsumerStatefulWidget {
 class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tab;
-  late DateTime _weekStart;
-  late DateTime _month;
-  int _selectedDay = 0; // índice no da semana
+  late DateTime _selectedDate;
+  late int _tabIndex;
   static const _providerTabs = ['Dia', 'Semana', 'Mês', 'Bloqueios'];
   static const _clientTabs = ['Dia', 'Semana', 'Mês'];
 
@@ -205,40 +32,46 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
   void initState() {
     super.initState();
     final tabs = widget.isProvider ? _providerTabs : _clientTabs;
-    _tab = TabController(length: tabs.length, vsync: this, initialIndex: 1)
-      ..addListener(() => setState(() {}));
-    final now = DateTime.now();
-    _weekStart = _weekStartFor(now); // segunda 00:00
-    _month = _monthStartFor(now);
-    _selectedDay = now.weekday - 1; // 0=seg
+    _tab = TabController(length: tabs.length, vsync: this, initialIndex: 1);
+    _tabIndex = _tab.index;
+    _selectedDate = startOfDay(DateTime.now());
+    _tab.addListener(_onTabChanged);
   }
 
   @override
   void dispose() {
+    _tab.removeListener(_onTabChanged);
     _tab.dispose();
     super.dispose();
   }
 
+  void _onTabChanged() {
+    if (_tab.indexIsChanging || _tab.index == _tabIndex) return;
+    setState(() => _tabIndex = _tab.index);
+  }
+
+  DateTime get _weekStart => weekStartFor(_selectedDate);
+  DateTime get _monthStart => monthStartFor(_selectedDate);
+  int get _selectedDay => _selectedDate.weekday - 1;
+
   @override
   Widget build(BuildContext context) {
-    final weekOrdersAsync = ref.watch(scheduleWeekProvider(_weekStart));
-    final monthStart = _month;
-    final monthOrdersAsync = ref.watch(scheduleMonthProvider(monthStart));
-    final blocksAsync = widget.isProvider
-        ? ref.watch(blocksProvider)
-        : const AsyncValue<List<ScheduleEvent>>.data(<ScheduleEvent>[]);
-    final weekAsync = _combineEvents(
-      weekOrdersAsync,
-      blocksAsync,
-      _weekStart,
-      _weekStart.add(const Duration(days: 7)),
+    listenScheduleRefreshErrors(ref, context, isProvider: widget.isProvider);
+    final weekRange = (
+      start: _weekStart,
+      end: _weekStart.add(const Duration(days: 7)),
+      isProvider: widget.isProvider,
     );
-    final monthAsync = _combineEvents(
-      monthOrdersAsync,
-      blocksAsync,
-      monthStart,
-      DateTime(monthStart.year, monthStart.month + 1),
+    final monthRange = (
+      start: _monthStart,
+      end: DateTime(_monthStart.year, _monthStart.month + 1),
+      isProvider: widget.isProvider,
     );
+    final weekAsync = ref.watch(scheduleRangeProvider(weekRange));
+    final weekByDay =
+        ref.watch(scheduleByDayProvider(weekRange)).valueOrNull ??
+        const <DateTime, List<ScheduleEvent>>{};
+    final monthByDayAsync = ref.watch(scheduleByDayProvider(monthRange));
     final tabs = widget.isProvider ? _providerTabs : _clientTabs;
 
     return Scaffold(
@@ -253,7 +86,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
             Text(
-              'Semana: ${_weekStart.day}-${_weekStart.add(const Duration(days: 6)).day} ${_monthAbbr(_weekStart.month)}',
+              _subtitle(),
               style: const TextStyle(
                 fontSize: 11,
                 color: AppColors.textSecondary,
@@ -262,41 +95,24 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
           ],
         ),
         actions: [
-          if (_tab.index != 0 && _tab.index != 2) ...[
+          if (_tab.index < 3) ...[
             IconButton(
-              tooltip: 'Semana anterior',
+              tooltip: 'Anterior',
               icon: const Icon(Icons.chevron_left_rounded),
-              onPressed: () => _goToWeek(
-                _weekStart.subtract(const Duration(days: 7)),
-              ),
+              onPressed: _goPrevious,
             ),
             IconButton(
-              tooltip: 'Proxima semana',
+              tooltip: 'Próximo',
               icon: const Icon(Icons.chevron_right_rounded),
-              onPressed: () =>
-                  _goToWeek(_weekStart.add(const Duration(days: 7))),
+              onPressed: _goNext,
             ),
           ],
-          if (widget.isProvider)
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: GestureDetector(
-                onTap: _showAddBlock,
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  decoration: const BoxDecoration(
-                    color: AppColors.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.add_rounded,
-                    color: AppColors.dark,
-                    size: 22,
-                  ),
-                ),
-              ),
-            ),
+          IconButton(
+            tooltip: 'Hoje',
+            icon: const Icon(Icons.today_outlined),
+            onPressed: () =>
+                setState(() => _selectedDate = startOfDay(DateTime.now())),
+          ),
         ],
         bottom: TabBar(
           controller: _tab,
@@ -311,81 +127,140 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
           tabs: tabs.map((t) => Tab(text: t)).toList(),
         ),
       ),
+      floatingActionButton: widget.isProvider
+          ? FloatingActionButton(
+              onPressed: _showAddMenu,
+              backgroundColor: AppColors.primary,
+              child: const Icon(Icons.add_rounded, color: AppColors.dark),
+            )
+          : null,
       body: TabBarView(
         controller: _tab,
         children: [
           _DayView(
-            events: weekAsync.when(
-              data: (e) => e,
-              loading: () => [],
-              error: (_, _) => [],
-            ),
-            day: _weekStart.add(Duration(days: _selectedDay)),
+            dayEvents: weekByDay[startOfDay(_selectedDate)] ?? const [],
+            day: _selectedDate,
             isProvider: widget.isProvider,
+            onPreviousDay: () => setState(
+              () => _selectedDate = _selectedDate.subtract(
+                const Duration(days: 1),
+              ),
+            ),
+            onNextDay: () => setState(
+              () => _selectedDate = _selectedDate.add(const Duration(days: 1)),
+            ),
+            loading: weekAsync.isLoading,
+            error: weekAsync.hasError,
+            onRetry: () => invalidateSchedule(ref),
           ),
           _WeekView(
             weekStart: _weekStart,
             selectedDay: _selectedDay,
             onDayTap: (i) {
-              setState(() => _selectedDay = i);
+              setState(
+                () => _selectedDate = startOfDay(
+                  _weekStart.add(Duration(days: i)),
+                ),
+              );
               _tab.animateTo(0);
             },
             eventsAsync: weekAsync,
+            eventsByDay: weekByDay,
             isProvider: widget.isProvider,
           ),
           _MonthView(
-            month: monthStart,
-            eventsAsync: monthAsync,
-            onPreviousMonth: () => _goToMonth(
-              DateTime(monthStart.year, monthStart.month - 1),
-            ),
-            onNextMonth: () => _goToMonth(
-              DateTime(monthStart.year, monthStart.month + 1),
-            ),
+            month: _monthStart,
+            eventsByDayAsync: monthByDayAsync,
+            onPreviousMonth: _goPrevious,
+            onNextMonth: _goNext,
             onDayTap: (day) {
-              setState(() {
-                _weekStart = _weekStartFor(day);
-                _selectedDay = day.weekday - 1;
-                _month = _monthStartFor(day);
-              });
+              setState(() => _selectedDate = startOfDay(day));
               _tab.animateTo(0);
             },
           ),
-          if (widget.isProvider) _BlocksView(),
+          if (widget.isProvider) const _BlocksView(),
         ],
       ),
     );
   }
 
-  void _goToWeek(DateTime weekStart) => setState(() {
-    _weekStart = weekStart;
-    _month = _monthStartFor(weekStart.add(Duration(days: _selectedDay)));
-  });
-
-  void _goToMonth(DateTime month) => setState(() {
-    _month = month;
-    _weekStart = _weekStartFor(month);
-    _selectedDay = month.weekday - 1; // dia 1 do mês
-  });
-
-  void _showAddBlock() async {
-    final created = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => _AddBlockSheet(
-        initialDate: _weekStart.add(Duration(days: _selectedDay)),
-      ),
-    );
-    if (created == true) {
-      ref.invalidate(blocksProvider);
-    }
+  String _subtitle() {
+    final weekEnd = _weekStart.add(const Duration(days: 6));
+    return switch (_tab.index) {
+      0 => AppFormatters.date(_selectedDate),
+      2 => AppFormatters.monthYear(_monthStart),
+      3 => 'Bloqueios de disponibilidade',
+      _ =>
+        _weekStart.month == weekEnd.month
+            ? '${_weekStart.day}-${weekEnd.day} ${_monthAbbr(_weekStart.month)}'
+            : '${_weekStart.day} ${_monthAbbr(_weekStart.month)} – ${weekEnd.day} ${_monthAbbr(weekEnd.month)}',
+    };
   }
 
-  String _monthAbbr(int m) => [
+  void _goPrevious() {
+    setState(() {
+      _selectedDate = switch (_tab.index) {
+        0 => _selectedDate.subtract(const Duration(days: 1)),
+        2 => DateTime(_monthStart.year, _monthStart.month - 1, 1),
+        _ => _selectedDate.subtract(const Duration(days: 7)),
+      };
+    });
+  }
+
+  void _goNext() {
+    setState(() {
+      _selectedDate = switch (_tab.index) {
+        0 => _selectedDate.add(const Duration(days: 1)),
+        2 => DateTime(_monthStart.year, _monthStart.month + 1, 1),
+        _ => _selectedDate.add(const Duration(days: 7)),
+      };
+    });
+  }
+
+  Future<void> _showAddMenu() async {
+    final action = await showScheduleSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.event_available_outlined),
+              title: const Text('Agendar serviço (OS paga)'),
+              onTap: () => Navigator.pop(ctx, 'schedule'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.description_outlined),
+              title: const Text('Agendar a partir de solicitação'),
+              onTap: () => Navigator.pop(ctx, 'request'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.block_outlined),
+              title: const Text('Bloquear horário'),
+              onTap: () => Navigator.pop(ctx, 'block'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'request') {
+      context.go('/provider/requests');
+      return;
+    }
+    if (action == 'schedule') {
+      await showAgendarServicoSheet(context, initialDate: _selectedDate);
+      return;
+    }
+    final created = await showScheduleSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _AddBlockSheet(initialDate: _selectedDate),
+    );
+    if (created == true) invalidateSchedule(ref);
+  }
+
+  String _monthAbbr(int m) => const [
     'jan',
     'fev',
     'mar',
@@ -401,12 +276,12 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
   ][m - 1];
 }
 
-// ── View semanal ─────────────────────────────────────────────────────────
 class _WeekView extends StatelessWidget {
   final DateTime weekStart;
   final int selectedDay;
   final void Function(int) onDayTap;
   final AsyncValue<List<ScheduleEvent>> eventsAsync;
+  final Map<DateTime, List<ScheduleEvent>> eventsByDay;
   final bool isProvider;
 
   const _WeekView({
@@ -414,40 +289,40 @@ class _WeekView extends StatelessWidget {
     required this.selectedDay,
     required this.onDayTap,
     required this.eventsAsync,
+    required this.eventsByDay,
     required this.isProvider,
   });
 
   static const _dayLabels = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
   static const _startHour = 8;
   static const _endHour = 20;
+  static const _horasUteisNaSemana = (_endHour - _startHour) * 7;
   static const _hourHeight = 60.0;
 
   @override
   Widget build(BuildContext context) {
-    final events = eventsAsync.when(
-      data: (e) => e,
-      loading: () => <ScheduleEvent>[],
-      error: (_, _) => <ScheduleEvent>[],
+    final events = eventsAsync.valueOrNull;
+    final totalOs = events?.where((item) => !item.isBlock).length;
+    final horasOcupadas = events?.fold<double>(
+      0,
+      (sum, item) => sum + item.durationHours,
     );
 
     return Column(
       children: [
-        // ── Legend ─────────────────────────────────────────
         Container(
           color: AppColors.surface,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
           child: const Row(
             children: [
-              _LegendDot(color: AppColors.primary, label: 'Confirmado'),
+              _LegendDot(color: AppColors.info, label: 'Agendado'),
               SizedBox(width: 16),
-              _LegendDot(color: AppColors.warning, label: 'Pendente'),
+              _LegendDot(color: AppColors.primary, label: 'Em andamento'),
               SizedBox(width: 16),
               _LegendDot(color: AppColors.textSecondary, label: 'Bloqueado'),
             ],
           ),
         ),
-
-        // ── Day tabs ───────────────────────────────────────
         Container(
           color: AppColors.surface,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -455,58 +330,66 @@ class _WeekView extends StatelessWidget {
             children: List.generate(7, (i) {
               final day = weekStart.add(Duration(days: i));
               final isSel = i == selectedDay;
-              final isToday = _sameDay(day, DateTime.now());
+              final isToday = sameDay(day, DateTime.now());
               return Expanded(
-                child: GestureDetector(
-                  onTap: () => onDayTap(i),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    margin: const EdgeInsets.symmetric(horizontal: 2),
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    decoration: BoxDecoration(
-                      color: isSel ? AppColors.primary : Colors.transparent,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      onTap: () => onDayTap(i),
                       borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          _dayLabels[i],
-                          style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w700,
-                            color: isSel
-                                ? AppColors.dark
-                                : AppColors.textTertiary,
-                            letterSpacing: 0.3,
-                          ),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        decoration: BoxDecoration(
+                          color: isSel ? AppColors.primary : Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          '${day.day}',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: isSel
-                                ? AppColors.dark
-                                : isToday
-                                ? AppColors.primary
-                                : AppColors.textPrimary,
-                          ),
-                        ),
-                        // Dot indicator if has events
-                        const SizedBox(height: 2),
-                        if (events.any((e) => _sameDay(e.inicio, day)))
-                          Container(
-                            width: 5,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: isSel ? AppColors.dark : AppColors.primary,
-                              shape: BoxShape.circle,
+                        child: Column(
+                          children: [
+                            Text(
+                              _dayLabels[i],
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
+                                color: isSel
+                                    ? AppColors.dark
+                                    : AppColors.textTertiary,
+                                letterSpacing: 0.3,
+                              ),
                             ),
-                          )
-                        else
-                          const SizedBox(height: 5),
-                      ],
+                            const SizedBox(height: 3),
+                            Text(
+                              '${day.day}',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: isSel
+                                    ? AppColors.dark
+                                    : isToday
+                                    ? AppColors.primary
+                                    : AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            if (eventsByDay[startOfDay(day)]?.isNotEmpty ??
+                                false)
+                              Container(
+                                width: 5,
+                                height: 5,
+                                decoration: BoxDecoration(
+                                  color: isSel
+                                      ? AppColors.dark
+                                      : AppColors.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                              )
+                            else
+                              const SizedBox(height: 5),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -515,8 +398,6 @@ class _WeekView extends StatelessWidget {
           ),
         ),
         const Divider(height: 1),
-
-        // ── Timeline ──────────────────────────────────────
         Expanded(
           child: SingleChildScrollView(
             child: SizedBox(
@@ -524,7 +405,6 @@ class _WeekView extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Hour labels
                   SizedBox(
                     width: 44,
                     child: Column(
@@ -546,16 +426,13 @@ class _WeekView extends StatelessWidget {
                       }),
                     ),
                   ),
-                  // 7 day columns
                   ...List.generate(7, (dayIdx) {
                     final day = weekStart.add(Duration(days: dayIdx));
-                    final dayEvents = events
-                        .where((e) => _sameDay(e.inicio, day))
-                        .toList();
+                    final dayEvents =
+                        eventsByDay[startOfDay(day)] ?? const <ScheduleEvent>[];
                     return Expanded(
                       child: Stack(
                         children: [
-                          // Hour grid lines
                           Column(
                             children: List.generate(
                               _endHour - _startHour,
@@ -577,7 +454,6 @@ class _WeekView extends StatelessWidget {
                               ),
                             ),
                           ),
-                          // Events
                           ...dayEvents.map((event) {
                             final top =
                                 (event.startHourFraction - _startHour) *
@@ -589,27 +465,28 @@ class _WeekView extends StatelessWidget {
                               left: 2,
                               right: 2,
                               height: height.clamp(18, 200),
-                              child: GestureDetector(
-                                onTap: event.isBlock
-                                    ? null
-                                    : () => context.push(
-                                        '${isProvider ? '/provider' : '/client'}/orders/${Uri.encodeComponent(event.id)}',
+                              child: Material(
+                                color: event.color,
+                                borderRadius: BorderRadius.circular(6),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: event.isBlock
+                                      ? null
+                                      : () => context.push(
+                                          '${isProvider ? '/provider' : '/client'}/orders/${Uri.encodeComponent(event.id)}',
+                                        ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(4),
+                                    child: Text(
+                                      event.titulo,
+                                      style: TextStyle(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w700,
+                                        color: event.textColor,
                                       ),
-                                child: Container(
-                                  padding: const EdgeInsets.all(4),
-                                  decoration: BoxDecoration(
-                                    color: event.color,
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    event.titulo,
-                                    style: TextStyle(
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w700,
-                                      color: event.textColor,
+                                      overflow: TextOverflow.ellipsis,
+                                      maxLines: 3,
                                     ),
-                                    overflow: TextOverflow.ellipsis,
-                                    maxLines: 3,
                                   ),
                                 ),
                               ),
@@ -624,8 +501,6 @@ class _WeekView extends StatelessWidget {
             ),
           ),
         ),
-
-        // ── Footer stats ───────────────────────────────────
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           decoration: const BoxDecoration(
@@ -636,37 +511,26 @@ class _WeekView extends StatelessWidget {
             children: [
               _StatBox(
                 label: 'OS NA SEMANA',
-                value: eventsAsync.when(
-                  data: (e) => '${e.length}',
-                  loading: () => '—',
-                  error: (_, _) => '—',
-                ),
+                value: totalOs == null ? '—' : '$totalOs',
               ),
               const _StatDivider(),
               _StatBox(
                 label: 'HORAS OCUPADAS',
-                value: eventsAsync.when(
-                  data: (e) => _formatHours(
-                    e.fold<double>(0, (sum, item) => sum + item.durationHours),
-                  ),
-                  loading: () => '—',
-                  error: (_, _) => '—',
-                ),
+                value: horasOcupadas == null
+                    ? '—'
+                    : formatOccupiedHours(horasOcupadas),
               ),
               const _StatDivider(),
               _StatBox(
                 label: 'HORAS LIVRES',
-                value: eventsAsync.when(
-                  data: (e) {
-                    final occupied = e.fold<double>(
-                      0,
-                      (sum, item) => sum + item.durationHours,
-                    );
-                    return _formatHours((84 - occupied).clamp(0, 84));
-                  },
-                  loading: () => 'â€”',
-                  error: (_, _) => 'â€”',
-                ),
+                value: horasOcupadas == null
+                    ? '—'
+                    : formatOccupiedHours(
+                        (_horasUteisNaSemana - horasOcupadas).clamp(
+                          0,
+                          _horasUteisNaSemana,
+                        ),
+                      ),
               ),
             ],
           ),
@@ -744,23 +608,75 @@ class _StatDivider extends StatelessWidget {
   }
 }
 
-// ── Day view ───────────────────────────────────────────────────────────────
 class _DayView extends StatelessWidget {
-  final List<ScheduleEvent> events;
+  final List<ScheduleEvent> dayEvents;
   final DateTime day;
   final bool isProvider;
+  final VoidCallback onPreviousDay;
+  final VoidCallback onNextDay;
+  final bool loading;
+  final bool error;
+  final VoidCallback onRetry;
 
   const _DayView({
-    required this.events,
+    required this.dayEvents,
     required this.day,
     required this.isProvider,
+    required this.onPreviousDay,
+    required this.onNextDay,
+    required this.loading,
+    required this.error,
+    required this.onRetry,
   });
 
   @override
   Widget build(BuildContext context) {
-    final dayEvents = events.where((e) => _sameDay(e.inicio, day)).toList()
-      ..sort((a, b) => a.inicio.compareTo(b.inicio));
+    return Column(
+      children: [
+        Container(
+          color: AppColors.surface,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Dia anterior',
+                onPressed: onPreviousDay,
+                icon: const Icon(Icons.chevron_left_rounded),
+              ),
+              Expanded(
+                child: Text(
+                  AppFormatters.date(day),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Próximo dia',
+                onPressed: onNextDay,
+                icon: const Icon(Icons.chevron_right_rounded),
+              ),
+            ],
+          ),
+        ),
+        Expanded(child: _body()),
+      ],
+    );
+  }
 
+  Widget _body() {
+    if (loading) {
+      return const Center(
+        child: CircularProgressIndicator(color: AppColors.primary),
+      );
+    }
+    if (error) {
+      return Center(
+        child: TextButton(
+          onPressed: onRetry,
+          child: const Text('Erro ao carregar. Tentar novamente'),
+        ),
+      );
+    }
     if (dayEvents.isEmpty) {
       return const Center(
         child: Column(
@@ -785,95 +701,22 @@ class _DayView extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       itemCount: dayEvents.length,
       separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (_, i) {
-        final e = dayEvents[i];
-        return GestureDetector(
-          onTap: e.isBlock
-              ? null
-              : () => context.push(
-                  '${isProvider ? '/provider' : '/client'}/orders/${Uri.encodeComponent(e.id)}',
-                ),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(14),
-              border: Border(
-                top: const BorderSide(color: AppColors.border),
-                right: const BorderSide(color: AppColors.border),
-                bottom: const BorderSide(color: AppColors.border),
-                left: BorderSide(color: e.color, width: 4),
-              ),
-            ),
-            child: Row(
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      AppFormatters.time(e.inicio),
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(
-                      '${e.durationHours.toStringAsFixed(0)}h',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.textTertiary,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        e.titulo,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                        ),
-                      ),
-                      if (e.clienteNome != null)
-                        Text(
-                          e.clienteNome!,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                if (!e.isBlock)
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    color: AppColors.textTertiary,
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
+      itemBuilder: (_, i) =>
+          ScheduleEventTile(event: dayEvents[i], isProvider: isProvider),
     );
   }
 }
 
-// ── Bloqueios ──────────────────────────────────────────────────────────────
 class _MonthView extends StatelessWidget {
   final DateTime month;
-  final AsyncValue<List<ScheduleEvent>> eventsAsync;
+  final AsyncValue<Map<DateTime, List<ScheduleEvent>>> eventsByDayAsync;
   final VoidCallback onPreviousMonth;
   final VoidCallback onNextMonth;
   final ValueChanged<DateTime> onDayTap;
 
   const _MonthView({
     required this.month,
-    required this.eventsAsync,
+    required this.eventsByDayAsync,
     required this.onPreviousMonth,
     required this.onNextMonth,
     required this.onDayTap,
@@ -887,12 +730,12 @@ class _MonthView extends StatelessWidget {
     final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
     final leadingEmptyDays = firstDay.weekday - 1;
 
-    return eventsAsync.when(
+    return eventsByDayAsync.when(
       loading: () => const Center(
         child: CircularProgressIndicator(color: AppColors.primary),
       ),
       error: (_, _) => const Center(child: Text('Erro ao carregar agenda')),
-      data: (events) => Column(
+      data: (eventsByDay) => Column(
         children: [
           Container(
             color: AppColors.surface,
@@ -900,7 +743,7 @@ class _MonthView extends StatelessWidget {
             child: Row(
               children: [
                 IconButton(
-                  tooltip: 'Mes anterior',
+                  tooltip: 'Mês anterior',
                   icon: const Icon(Icons.chevron_left_rounded),
                   onPressed: onPreviousMonth,
                 ),
@@ -915,7 +758,7 @@ class _MonthView extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Proximo mes',
+                  tooltip: 'Próximo mês',
                   icon: const Icon(Icons.chevron_right_rounded),
                   onPressed: onNextMonth,
                 ),
@@ -962,10 +805,10 @@ class _MonthView extends StatelessWidget {
                   month.month,
                   index - leadingEmptyDays + 1,
                 );
-                final dayEvents = events.where((e) => _sameDay(e.inicio, day));
+                final dayEvents = eventsByDay[day] ?? const <ScheduleEvent>[];
                 final hasBlocks = dayEvents.any((e) => e.isBlock);
                 final orderCount = dayEvents.where((e) => !e.isBlock).length;
-                final isToday = _sameDay(day, DateTime.now());
+                final isToday = sameDay(day, DateTime.now());
 
                 return InkWell(
                   borderRadius: BorderRadius.circular(10),
@@ -1068,7 +911,7 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
   @override
   void initState() {
     super.initState();
-    _date = _startOfDay(widget.initialDate);
+    _date = startOfDay(widget.initialDate);
   }
 
   @override
@@ -1108,7 +951,7 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
               Expanded(
                 child: _PickerTile(
                   icon: Icons.schedule_outlined,
-                  label: 'Inicio',
+                  label: 'Início',
                   value: _start.format(context),
                   onTap: _saving ? null : () => _pickTime(isStart: true),
                 ),
@@ -1149,7 +992,7 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
       lastDate: DateTime.now().add(const Duration(days: 730)),
     );
     if (picked != null) {
-      setState(() => _date = _startOfDay(picked));
+      setState(() => _date = startOfDay(picked));
     }
   }
 
@@ -1188,7 +1031,7 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
 
     if (!end.isAfter(start)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('O fim deve ser depois do inicio.')),
+        const SnackBar(content: Text('O fim deve ser depois do início.')),
       );
       return;
     }
@@ -1197,7 +1040,10 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
     try {
       await ApiClient.dio.post(
         '/schedule/blocks',
-        data: {'inicio': start.toIso8601String(), 'fim': end.toIso8601String()},
+        data: {
+          'inicio': AppFormatters.toApiDateTime(start),
+          'fim': AppFormatters.toApiDateTime(end),
+        },
       );
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -1205,7 +1051,7 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
       if (!mounted) return;
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nao foi possivel criar o bloqueio.')),
+        const SnackBar(content: Text('Não foi possível criar o bloqueio.')),
       );
     }
   }
@@ -1270,6 +1116,8 @@ class _PickerTile extends StatelessWidget {
 }
 
 class _BlocksView extends ConsumerWidget {
+  const _BlocksView();
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final blocksAsync = ref.watch(blocksProvider);
@@ -1366,7 +1214,7 @@ class _BlocksView extends ConsumerWidget {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
                               content: Text(
-                                'Nao foi possivel remover o bloqueio.',
+                                'Não foi possível remover o bloqueio.',
                               ),
                             ),
                           );
