@@ -234,18 +234,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
-                _Section(
-                  title: 'Financeiro',
-                  items: [
-                    _Item(
-                      icon: Icons.account_balance_wallet_outlined,
-                      title: 'Carteira',
-                      subtitle: 'Saldo, saques e extrato',
-                      onTap: () => context.push('/wallet'),
-                    ),
-                  ],
-                ),
               ] else ...[
                 _Section(
                   title: 'Minhas contratações',
@@ -916,7 +904,7 @@ class _LogoutButton extends ConsumerWidget {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
                     ),
                     child: const Text('Sair'),
                   ),
@@ -939,21 +927,21 @@ class _LogoutButton extends ConsumerWidget {
         }
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        padding: const EdgeInsets.symmetric(vertical: 9),
         decoration: BoxDecoration(
           color: const Color(0xFFFDEDEC),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(color: AppColors.error.withValues(alpha: 0.2)),
         ),
-        child: Row(
+        child: const Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.logout_rounded, size: 18, color: AppColors.error),
-            const SizedBox(width: 8),
-            const Text(
+            Icon(Icons.logout_rounded, size: 16, color: AppColors.error),
+            SizedBox(width: 6),
+            Text(
               'Sair da conta',
               style: TextStyle(
-                fontSize: 15,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: AppColors.error,
               ),

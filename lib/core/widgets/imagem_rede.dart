@@ -12,6 +12,9 @@ class ImagemRede extends StatefulWidget {
   final Widget? placeholder;
   final Widget? erro;
 
+  /// Largura, em pixels físicos, em que a imagem é decodificada na memória.
+  final int? larguraCache;
+
   const ImagemRede({
     super.key,
     required this.url,
@@ -19,6 +22,7 @@ class ImagemRede extends StatefulWidget {
     this.expandir = true,
     this.placeholder,
     this.erro,
+    this.larguraCache,
   });
 
   @override
@@ -69,6 +73,7 @@ class _ImagemRedeState extends State<ImagemRede> {
       imageUrl: widget.url,
       httpHeaders: _cabecalhos.isEmpty ? null : _cabecalhos,
       fit: widget.fit,
+      memCacheWidth: widget.larguraCache,
       fadeInDuration: Duration.zero,
       fadeOutDuration: Duration.zero,
       placeholder: (_, _) => fallback,
