@@ -5,6 +5,8 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
+import '../../../core/widgets/option_filter_sheet.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../models/request_model.dart';
 
@@ -69,6 +71,99 @@ List<dynamic> _extractRequestsList(dynamic responseData) {
   return const [];
 }
 
+class _TabBucket {
+  const _TabBucket({
+    required this.all,
+    required this.alta,
+    required this.media,
+    required this.baixa,
+  });
+
+  final List<RequestModel> all;
+  final List<RequestModel> alta;
+  final List<RequestModel> media;
+  final List<RequestModel> baixa;
+
+  int get count => all.length;
+
+  List<RequestModel> byUrgency(String urgency) => switch (urgency) {
+    'ALTA' => alta,
+    'MEDIA' => media,
+    'BAIXA' => baixa,
+    _ => all,
+  };
+}
+
+class _GroupedRequests {
+  const _GroupedRequests({
+    required this.abertas,
+    required this.fechadas,
+    required this.canceladas,
+  });
+
+  final _TabBucket abertas;
+  final _TabBucket fechadas;
+  final _TabBucket canceladas;
+
+  _TabBucket byIndex(int index) => switch (index) {
+    1 => fechadas,
+    2 => canceladas,
+    _ => abertas,
+  };
+}
+
+final _groupedClientRequestsProvider =
+    Provider.autoDispose<AsyncValue<_GroupedRequests>>((ref) {
+      return ref.watch(clientRequestsProvider).whenData(_groupRequests);
+    });
+
+_GroupedRequests _groupRequests(List<RequestModel> requests) {
+  final abertas = _BucketBuilder();
+  final fechadas = _BucketBuilder();
+  final canceladas = _BucketBuilder();
+
+  for (final request in requests) {
+    final bucket = switch (request.normalizedStatus) {
+      'FECHADA' => fechadas,
+      'CANCELADA' => canceladas,
+      _ => abertas,
+    };
+    bucket.add(request);
+  }
+
+  return _GroupedRequests(
+    abertas: abertas.build(),
+    fechadas: fechadas.build(),
+    canceladas: canceladas.build(),
+  );
+}
+
+class _BucketBuilder {
+  final _all = <RequestModel>[];
+  final _alta = <RequestModel>[];
+  final _media = <RequestModel>[];
+  final _baixa = <RequestModel>[];
+
+  void add(RequestModel request) {
+    _all.add(request);
+    switch (request.urgencia) {
+      case 'ALTA':
+        _alta.add(request);
+      case 'MEDIA':
+        _media.add(request);
+      case 'BAIXA':
+        _baixa.add(request);
+    }
+  }
+
+  _TabBucket build() => _TabBucket(
+    all: List<RequestModel>.unmodifiable(_all),
+    alta: List<RequestModel>.unmodifiable(_alta),
+    media: List<RequestModel>.unmodifiable(_media),
+    baixa: List<RequestModel>.unmodifiable(_baixa),
+  );
+}
+
 class RequestsListScreen extends ConsumerStatefulWidget {
   const RequestsListScreen({super.key});
 
@@ -78,18 +173,23 @@ class RequestsListScreen extends ConsumerStatefulWidget {
 
 class _RequestsListScreenState extends ConsumerState<RequestsListScreen> {
   static const _tabs = ['Abertas', 'Fechadas', 'Canceladas'];
-  int _selectedTab = 0;
-  String _urgencyFilter = '';
+  late final ValueNotifier<int> _selectedTab;
+  late final ValueNotifier<String> _urgencyFilter;
+  late final Listenable _listFilters;
 
-  List<RequestModel> _filterByTab(List<RequestModel> requests, String tab) {
-    return requests.where((request) {
-      final status = request.normalizedStatus;
-      return switch (tab) {
-        'Fechadas' => status == 'FECHADA',
-        'Canceladas' => status == 'CANCELADA',
-        _ => status != 'FECHADA' && status != 'CANCELADA',
-      };
-    }).toList();
+  @override
+  void initState() {
+    super.initState();
+    _selectedTab = ValueNotifier(0);
+    _urgencyFilter = ValueNotifier('');
+    _listFilters = Listenable.merge([_selectedTab, _urgencyFilter]);
+  }
+
+  @override
+  void dispose() {
+    _selectedTab.dispose();
+    _urgencyFilter.dispose();
+    super.dispose();
   }
 
   String _errorCode(Object error) {
@@ -105,9 +205,34 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen> {
     if (mounted) ref.invalidate(clientRequestsProvider);
   }
 
+  void _selectTab(int index) {
+    if (_selectedTab.value != index) _selectedTab.value = index;
+  }
+
+  void _selectUrgency(String urgency) {
+    if (_urgencyFilter.value != urgency) _urgencyFilter.value = urgency;
+  }
+
+  Future<void> _openUrgencyFilters() async {
+    final selected = await showOptionFilterSheet(
+      context: context,
+      sectionLabel: 'URGÊNCIA',
+      selected: _urgencyFilter.value,
+      options: const [
+        ('', 'Todas'),
+        ('ALTA', 'Urgente'),
+        ('MEDIA', 'Média'),
+        ('BAIXA', 'Baixa'),
+      ],
+    );
+    if (!mounted || selected == null) return;
+    _selectUrgency(selected);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final requestsAsync = ref.watch(clientRequestsProvider);
+    final requestsAsync = ref.watch(_groupedClientRequestsProvider);
+    final grouped = requestsAsync.valueOrNull;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -125,102 +250,74 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen> {
       ),
       body: Column(
         children: [
-          Container(
+          ColoredBox(
             color: AppColors.surface,
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            child: Row(
-              children: List.generate(_tabs.length, (index) {
-                final count = requestsAsync.valueOrNull == null
-                    ? null
-                    : _filterByTab(
-                        requestsAsync.valueOrNull!,
-                        _tabs[index],
-                      ).length;
-                return Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      right: index == _tabs.length - 1 ? 0 : 8,
-                    ),
-                    child: _SectionTab(
-                      label: _tabs[index],
-                      badge: count == null ? null : '$count',
-                      selected: _selectedTab == index,
-                      onTap: () => setState(() => _selectedTab = index),
-                    ),
-                  ),
-                );
-              }),
-            ),
-          ),
-          Container(
-            color: AppColors.surface,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: Row(
-                children: [
-                  _UrgencyFilter(
-                    label: 'Todas',
-                    selected: _urgencyFilter.isEmpty,
-                    onTap: () => setState(() => _urgencyFilter = ''),
-                  ),
-                  const SizedBox(width: 8),
-                  _UrgencyFilter(
-                    label: 'Urgente',
-                    color: AppColors.error,
-                    selected: _urgencyFilter == 'ALTA',
-                    onTap: () => setState(() => _urgencyFilter = 'ALTA'),
-                  ),
-                  const SizedBox(width: 8),
-                  _UrgencyFilter(
-                    label: 'Média',
-                    color: AppColors.warning,
-                    selected: _urgencyFilter == 'MEDIA',
-                    onTap: () => setState(() => _urgencyFilter = 'MEDIA'),
-                  ),
-                  const SizedBox(width: 8),
-                  _UrgencyFilter(
-                    label: 'Baixa',
-                    color: AppColors.success,
-                    selected: _urgencyFilter == 'BAIXA',
-                    onTap: () => setState(() => _urgencyFilter = 'BAIXA'),
-                  ),
-                ],
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: ValueListenableBuilder<int>(
+                valueListenable: _selectedTab,
+                builder: (context, selectedTab, _) {
+                  return Row(
+                    children: [
+                      for (var index = 0; index < _tabs.length; index++)
+                        Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              right: index == _tabs.length - 1 ? 0 : 8,
+                            ),
+                            child: _SectionTab(
+                              label: _tabs[index],
+                              badge: grouped == null
+                                  ? null
+                                  : '${grouped.byIndex(index).count}',
+                              selected: selectedTab == index,
+                              onTap: () => _selectTab(index),
+                            ),
+                          ),
+                        ),
+                      const SizedBox(width: 8),
+                      ValueListenableBuilder<String>(
+                        valueListenable: _urgencyFilter,
+                        builder: (context, urgency, _) {
+                          return FilterTuneButton(
+                            active: urgency.isNotEmpty,
+                            tooltip: 'Filtrar solicitações',
+                            onPressed: _openUrgencyFilters,
+                          );
+                        },
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
           const Divider(height: 1),
           Expanded(
             child: requestsAsync.when(
-              loading: () => const Center(
-                child: CircularProgressIndicator(color: AppColors.primary),
-              ),
-              error: (e, _) => Center(
+              loading: () => const _RequestsLoadingSkeleton(),
+              error: (error, _) => Center(
                 child: ErrorState(
                   subtitle: 'Não conseguimos carregar suas solicitações agora.',
-                  errorCode: _errorCode(e),
+                  errorCode: _errorCode(error),
                   onRetry: () => ref.invalidate(clientRequestsProvider),
-                  onSupport: () {},
                 ),
               ),
-              data: (requests) {
-                final tab = _tabs[_selectedTab];
-                final filtered = _filterByTab(requests, tab)
-                    .where(
-                      (request) =>
-                          _urgencyFilter.isEmpty ||
-                          request.urgencia == _urgencyFilter,
-                    )
-                    .toList(growable: false);
-                return _RequestsTabContent(
-                  tab: tab,
-                  requests: filtered,
-                  hasUrgencyFilter: _urgencyFilter.isNotEmpty,
-                  onClearFilter: () => setState(() => _urgencyFilter = ''),
-                  onRefresh: () => ref.refresh(clientRequestsProvider.future),
-                  onCreate: _openCreateRequest,
-                );
-              },
+              data: (groups) => ListenableBuilder(
+                listenable: _listFilters,
+                builder: (context, _) {
+                  final tabIndex = _selectedTab.value;
+                  final urgency = _urgencyFilter.value;
+                  return _RequestsTabContent(
+                    tab: _tabs[tabIndex],
+                    requests: groups.byIndex(tabIndex).byUrgency(urgency),
+                    hasUrgencyFilter: urgency.isNotEmpty,
+                    onClearFilter: () => _selectUrgency(''),
+                    onRefresh: () => ref.refresh(clientRequestsProvider.future),
+                    onCreate: _openCreateRequest,
+                  );
+                },
+              ),
             ),
           ),
         ],
@@ -299,45 +396,6 @@ class _SectionTab extends StatelessWidget {
               ),
             ],
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _UrgencyFilter extends StatelessWidget {
-  final String label;
-  final Color? color;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _UrgencyFilter({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final activeColor = color ?? AppColors.primary;
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-          color: selected ? activeColor : AppColors.background,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: selected ? activeColor : AppColors.border),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: selected ? Colors.white : AppColors.textSecondary,
-          ),
         ),
       ),
     );
@@ -454,10 +512,14 @@ class _RequestsTabContent extends StatelessWidget {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
                 itemCount: requests.length,
-                itemBuilder: (context, index) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _RequestCard(request: requests[index]),
-                ),
+                itemBuilder: (context, index) {
+                  final request = requests[index];
+                  return Padding(
+                    key: ValueKey(request.id),
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _RequestCard(request: request),
+                  );
+                },
               ),
             ),
           ),
@@ -491,6 +553,9 @@ class _RequestsCountHeader extends StatelessWidget {
 }
 
 class _RequestCard extends StatelessWidget {
+  static final _cardRadius = BorderRadius.circular(16);
+  static final _urgentBorder = AppColors.error.withValues(alpha: 0.3);
+
   final RequestModel request;
 
   const _RequestCard({required this.request});
@@ -501,18 +566,18 @@ class _RequestCard extends StatelessWidget {
 
     return Material(
       color: AppColors.surface,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: _cardRadius,
       child: InkWell(
         onTap: () =>
             context.push('/client/requests/${Uri.encodeComponent(request.id)}'),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: _cardRadius,
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: _cardRadius,
             border: Border.all(
               color: request.urgencia == 'ALTA'
-                  ? AppColors.error.withValues(alpha: 0.3)
+                  ? _urgentBorder
                   : AppColors.border,
             ),
           ),
@@ -614,5 +679,63 @@ class _RequestCard extends StatelessWidget {
     final hour = date.hour.toString().padLeft(2, '0');
     final minute = date.minute.toString().padLeft(2, '0');
     return '$day/$month/$year $hour:$minute';
+  }
+}
+
+class _RequestsLoadingSkeleton extends StatelessWidget {
+  const _RequestsLoadingSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: AppColors.background,
+      child: ListView.separated(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+        itemCount: 5,
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
+        itemBuilder: (_, _) => const _RequestCardSkeleton(),
+      ),
+    );
+  }
+}
+
+class _RequestCardSkeleton extends StatelessWidget {
+  const _RequestCardSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SkeletonBox(width: 60, height: 22, borderRadius: 6),
+              SizedBox(width: 8),
+              SkeletonBox(width: 80, height: 22, borderRadius: 6),
+            ],
+          ),
+          SizedBox(height: 10),
+          SkeletonBox(width: double.infinity, height: 16),
+          SizedBox(height: 6),
+          SkeletonBox(width: 200, height: 14),
+          SizedBox(height: 12),
+          Row(
+            children: [
+              SkeletonBox(width: 80, height: 12),
+              SizedBox(width: 10),
+              SkeletonBox(width: 100, height: 12),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 }

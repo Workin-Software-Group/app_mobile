@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart' show FormData, MultipartFile;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -1113,7 +1114,17 @@ class _ProfessionalPortfolioScreenState
       );
       if (confirmed != true || !mounted) return;
       setState(() => _busy = true);
-      final uploadResponse = await ApiClient.dio.post('/upload');
+      final uploadResponse = await ApiClient.dio.post(
+        '/upload',
+        data: FormData.fromMap({
+          'file': MultipartFile.fromBytes(
+            bytes,
+            filename: photo.name.isNotEmpty
+                ? photo.name
+                : 'portfolio_${DateTime.now().millisecondsSinceEpoch}.jpg',
+          ),
+        }),
+      );
       final envelope = uploadResponse.data is Map
           ? uploadResponse.data as Map
           : const {};

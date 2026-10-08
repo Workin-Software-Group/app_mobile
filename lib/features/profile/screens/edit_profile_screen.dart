@@ -1,12 +1,9 @@
-import 'dart:io';
-
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
-import 'package:path_provider/path_provider.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/document_validators.dart';
@@ -14,6 +11,7 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../auth/models/user_model.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../providers/providers/provider_profile_provider.dart';
+import '../services/foto_perfil_service.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
   const EditProfileScreen({super.key});
@@ -137,7 +135,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       if (photo == null) return;
 
       setState(() => _photoLoading = true);
-      final savedPhotoPath = await _persistProfilePhoto(photo);
+      final savedPhotoPath = await _enviarFotoPerfil(photo);
       final res = await ApiClient.dio.put(
         '/users/me',
         data: {
@@ -157,15 +155,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     }
   }
 
-  Future<String> _persistProfilePhoto(XFile photo) async {
-    final dir = await getApplicationDocumentsDirectory();
-    final extension = photo.name.split('.').last.toLowerCase();
-    final safeExtension = extension.length <= 5 ? extension : 'jpg';
-    final fileName =
-        'profile_${DateTime.now().millisecondsSinceEpoch}.$safeExtension';
-    final target = File('${dir.path}/$fileName');
-    await File(photo.path).copy(target.path);
-    return target.path;
+  /// A foto vai para o servidor; um caminho do aparelho só existiria aqui e
+  /// não apareceria para quem conversa com este usuário.
+  Future<String> _enviarFotoPerfil(XFile photo) async {
+    return enviarFotoPerfil(
+      await photo.readAsBytes(),
+      photo.name.isNotEmpty
+          ? photo.name
+          : 'perfil_${DateTime.now().millisecondsSinceEpoch}.jpg',
+    );
   }
 
   Future<void> _abrirCadastroDocumento() async {

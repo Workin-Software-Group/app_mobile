@@ -35,6 +35,15 @@ class _RequestsSummary {
 
   String get label =>
       '$active ativa${active == 1 ? '' : 's'} · $historical historica${historical == 1 ? '' : 's'}';
+
+  @override
+  bool operator ==(Object other) =>
+      other is _RequestsSummary &&
+      other.active == active &&
+      other.historical == historical;
+
+  @override
+  int get hashCode => Object.hash(active, historical);
 }
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -46,18 +55,40 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
-  bool _notifEnabled = true;
+  static const _trilhoSemBorda = WidgetStatePropertyAll<Color>(
+    Colors.transparent,
+  );
+
+  final _notifEnabled = ValueNotifier(true);
+
+  @override
+  void dispose() {
+    _notifEnabled.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final kycStatus = ref.watch(kycStatusProvider).valueOrNull;
-    final addressesCount = ref
-        .watch(addressesProvider)
-        .maybeWhen(data: (addresses) => addresses.length, orElse: () => null);
-    final requestsSummary = ref
-        .watch(clientRequestsProvider)
-        .maybeWhen(data: _RequestsSummary.fromRequests, orElse: () => null);
+    final addressesCount = ref.watch(
+      addressesProvider.select(
+        (enderecos) => enderecos.maybeWhen(
+          data: (lista) => lista.length,
+          orElse: () => null,
+        ),
+      ),
+    );
+    final requestsSummary = widget.isProvider
+        ? null
+        : ref.watch(
+            clientRequestsProvider.select(
+              (solicitacoes) => solicitacoes.maybeWhen(
+                data: _RequestsSummary.fromRequests,
+                orElse: () => null,
+              ),
+            ),
+          );
     String? providerId;
     if (widget.isProvider) {
       final providerProfile = ref.watch(providerProfileProvider).valueOrNull;
@@ -65,7 +96,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ? null
           : providerProfile['id']?.toString();
     }
-    final topPad = MediaQuery.of(context).padding.top;
+    final topPad = MediaQuery.paddingOf(context).top;
 
     if (user == null) {
       return const Scaffold(
@@ -86,7 +117,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.only(bottom: 32),
+          padding: const EdgeInsets.only(bottom: 32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -203,18 +234,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
-                _Section(
-                  title: 'Financeiro',
-                  items: [
-                    _Item(
-                      icon: Icons.account_balance_wallet_outlined,
-                      title: 'Carteira',
-                      subtitle: 'Saldo, saques e extrato',
-                      onTap: () => context.push('/wallet'),
-                    ),
-                  ],
-                ),
               ] else ...[
                 _Section(
                   title: 'Minhas contratações',
@@ -243,18 +262,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       title: 'Avaliações que enviei',
                       subtitle: '11 prestadores avaliados',
                       onTap: () => context.push('/profile/reviews'),
-                    ),
-                    _Item(
-                      icon: Icons.payments_outlined,
-                      title: 'Pagamentos',
-                      subtitle: 'Pague OS e acompanhe cobrancas',
-                      onTap: () => context.push('/client/payments'),
-                    ),
-                    _Item(
-                      icon: Icons.account_balance_wallet_outlined,
-                      title: 'Meus cartoes',
-                      subtitle: 'Cartoes cadastrados para pagamentos',
-                      onTap: () => context.push('/client/cards'),
                     ),
                   ],
                 ),
@@ -286,12 +293,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ),
                       child: Column(
                         children: [
-                          _ToggleItem(
-                            icon: Icons.notifications_outlined,
-                            title: 'Notificações',
-                            subtitle: 'Avisos de OS, mensagens e promoções',
-                            value: _notifEnabled,
-                            onChanged: (v) => setState(() => _notifEnabled = v),
+                          ValueListenableBuilder<bool>(
+                            valueListenable: _notifEnabled,
+                            builder: (context, habilitado, _) => _ToggleItem(
+                              icon: Icons.notifications_outlined,
+                              title: 'Notificações',
+                              subtitle: 'Avisos de OS, mensagens e promoções',
+                              value: habilitado,
+                              trackOutlineColor: _trilhoSemBorda,
+                              onChanged: (v) => _notifEnabled.value = v,
+                            ),
                           ),
                           const Divider(height: 1, indent: 56),
                           _NavItem(
@@ -299,25 +310,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             title: 'Configuracao plataforma',
                             onTap: () =>
                                 context.push('/profile/platform-settings'),
-                          ),
-                          const Divider(height: 1, indent: 56),
-                          _NavItem(
-                            icon: Icons.help_outline_rounded,
-                            title: 'Central de ajuda',
-                            onTap: () => _showComingSoon('Central de ajuda'),
-                          ),
-                          const Divider(height: 1, indent: 56),
-                          _NavItem(
-                            icon: Icons.info_outline_rounded,
-                            title: 'Sobre o Workin',
-                            trailing: const Text(
-                              'v1.0.0',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppColors.textTertiary,
-                              ),
-                            ),
-                            onTap: () => _showComingSoon('Sobre o Workin'),
                           ),
                         ],
                       ),
@@ -336,15 +328,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  void _showComingSoon(String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$feature em breve.'),
-        backgroundColor: AppColors.textPrimary,
       ),
     );
   }
@@ -524,16 +507,12 @@ class _UserCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    ClipRRect(
+                    LinearProgressIndicator(
+                      value: completion / 100,
+                      minHeight: 5,
                       borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: completion / 100,
-                        minHeight: 5,
-                        backgroundColor: Colors.white.withValues(alpha: 0.15),
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                          AppColors.primary,
-                        ),
-                      ),
+                      backgroundColor: Colors.white.withValues(alpha: 0.15),
+                      color: AppColors.primary,
                     ),
                   ],
                 ),
@@ -728,6 +707,7 @@ class _ToggleItem extends StatelessWidget {
   final String subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
+  final WidgetStateProperty<Color?> trackOutlineColor;
 
   const _ToggleItem({
     required this.icon,
@@ -735,6 +715,7 @@ class _ToggleItem extends StatelessWidget {
     required this.subtitle,
     required this.value,
     required this.onChanged,
+    required this.trackOutlineColor,
   });
 
   @override
@@ -781,7 +762,7 @@ class _ToggleItem extends StatelessWidget {
             activeThumbColor: Colors.white,
             inactiveThumbColor: Colors.white,
             inactiveTrackColor: const Color(0xFFDDDDDD),
-            trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+            trackOutlineColor: trackOutlineColor,
           ),
         ],
       ),
@@ -793,13 +774,11 @@ class _ToggleItem extends StatelessWidget {
 class _NavItem extends StatelessWidget {
   final IconData icon;
   final String title;
-  final Widget? trailing;
   final VoidCallback onTap;
 
   const _NavItem({
     required this.icon,
     required this.title,
-    this.trailing,
     required this.onTap,
   });
 
@@ -830,12 +809,11 @@ class _NavItem extends StatelessWidget {
                 ),
               ),
             ),
-            trailing ??
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  size: 18,
-                  color: AppColors.textTertiary,
-                ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: AppColors.textTertiary,
+            ),
           ],
         ),
       ),
@@ -926,7 +904,7 @@ class _LogoutButton extends ConsumerWidget {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
                     ),
                     child: const Text('Sair'),
                   ),
@@ -949,21 +927,21 @@ class _LogoutButton extends ConsumerWidget {
         }
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
+        padding: const EdgeInsets.symmetric(vertical: 9),
         decoration: BoxDecoration(
           color: const Color(0xFFFDEDEC),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(color: AppColors.error.withValues(alpha: 0.2)),
         ),
-        child: Row(
+        child: const Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.logout_rounded, size: 18, color: AppColors.error),
-            const SizedBox(width: 8),
+            Icon(Icons.logout_rounded, size: 16, color: AppColors.error),
+            SizedBox(width: 6),
             Text(
               'Sair da conta',
               style: TextStyle(
-                fontSize: 15,
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: AppColors.error,
               ),

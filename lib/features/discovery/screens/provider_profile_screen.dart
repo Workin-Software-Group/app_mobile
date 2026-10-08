@@ -8,26 +8,25 @@ import '../../../core/utils/midia_url.dart';
 import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/imagem_rede.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../providers/services/provider_response_parser.dart';
 import '../../../core/widgets/star_rating.dart';
 import '../models/provider_model.dart';
 
-final providerPublicProvider = FutureProvider.family<ProviderModel, String>((
-  ref,
-  id,
-) async {
-  final res = await ApiClient.dio.get('/providers/$id');
-  final responseData = _asStringMap(res.data);
-  final data = _asStringMap(responseData?['data']) ?? responseData;
-  final provider = _asStringMap(data?['prestador']) ?? data;
-  if (provider == null) {
-    throw const FormatException('Resposta de perfil invalida.');
-  }
-  return ProviderModel.fromJson(provider);
-});
+final providerPublicProvider = FutureProvider.autoDispose
+    .family<ProviderModel, String>((ref, id) async {
+      final res = await ApiClient.dio.get('/providers/$id');
+      final responseData = _asStringMap(res.data);
+      final data = _asStringMap(responseData?['data']) ?? responseData;
+      final provider = _asStringMap(data?['prestador']) ?? data;
+      if (provider == null) {
+        throw const FormatException('Resposta de perfil invalida.');
+      }
+      return ProviderModel.fromJson(provider);
+    });
 
-final _providerServicesProvider =
-    FutureProvider.family<List<Map<String, dynamic>>, String>((ref, id) async {
+final _providerServicesProvider = FutureProvider.autoDispose
+    .family<List<_ServicoPerfil>, String>((ref, id) async {
       final res = await ApiClient.dio.get(
         '/services',
         queryParameters: {'prestador_id': id},
@@ -37,30 +36,128 @@ final _providerServicesProvider =
       if (list is! List) return const [];
       return list
           .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
+          .map((e) => _ServicoPerfil.fromJson(_asStringMap(e)!))
+          .toList(growable: false);
     });
 
-final _providerPortfolioProvider =
-    FutureProvider.family<List<Map<String, dynamic>>, String>((ref, id) async {
+final _providerPortfolioProvider = FutureProvider.autoDispose
+    .family<List<_FotoPortfolio>, String>((ref, id) async {
       final res = await ApiClient.dio.get('/portfolio/$id');
       try {
-        return parseProviderList(res.data, 'portfolio');
+        return parseProviderList(
+          res.data,
+          'portfolio',
+        ).map(_FotoPortfolio.fromJson).toList(growable: false);
       } on FormatException {
         return const [];
       }
     });
 
-final providerReviewsProvider =
-    FutureProvider.family<Map<String, dynamic>, String>((ref, id) async {
+final providerReviewsProvider = FutureProvider.autoDispose
+    .family<ProviderReviews, String>((ref, id) async {
       final res = await ApiClient.dio.get('/reviews/provider/$id');
-      final data = _unwrapData(res.data);
-      if (data is Map) return Map<String, dynamic>.from(data);
-      return {
-        'reviews': data is List<dynamic> ? data : const [],
-        'summary': {'total': data is List<dynamic> ? data.length : 0},
-      };
+      return ProviderReviews.fromResponse(_unwrapData(res.data));
     });
+
+/// Avaliações do prestador já normalizadas para a aba de avaliações.
+class ProviderReviews {
+  const ProviderReviews({
+    required this.reviews,
+    required this.total,
+    this.media,
+  });
+
+  factory ProviderReviews.fromResponse(Object? data) {
+    final map = _asStringMap(data);
+    final rawReviews = map?['reviews'] ?? (data is List ? data : null);
+    final reviews = rawReviews is List
+        ? rawReviews
+              .whereType<Map>()
+              .map((item) => ProviderReview.fromJson(_asStringMap(item)!))
+              .toList(growable: false)
+        : const <ProviderReview>[];
+    final summary = _asStringMap(map?['summary']) ?? const {};
+    return ProviderReviews(
+      reviews: reviews,
+      total: num.tryParse('${summary['total']}')?.toInt() ?? reviews.length,
+      media: num.tryParse(summary['media']?.toString() ?? '')?.toDouble(),
+    );
+  }
+
+  final List<ProviderReview> reviews;
+  final int total;
+  final double? media;
+}
+
+class ProviderReview {
+  const ProviderReview({
+    required this.nome,
+    required this.nota,
+    this.foto,
+    this.comentario,
+    this.criadoEm,
+  });
+
+  factory ProviderReview.fromJson(Map<String, dynamic> json) {
+    final avaliador = _asStringMap(json['avaliador']);
+    final criadoEm = json['criado_em'];
+    return ProviderReview(
+      nome: avaliador?['nome']?.toString() ?? 'Usuario',
+      foto: resolverUrlMidia(avaliador?['foto_perfil']?.toString()),
+      nota: num.tryParse(json['nota']?.toString() ?? '')?.toDouble() ?? 0,
+      comentario: json['comentario']?.toString(),
+      criadoEm: criadoEm == null ? null : DateTime.tryParse('$criadoEm'),
+    );
+  }
+
+  final String nome;
+  final String? foto;
+  final double nota;
+  final String? comentario;
+  final DateTime? criadoEm;
+}
+
+class _ServicoPerfil {
+  const _ServicoPerfil({
+    required this.titulo,
+    required this.descricao,
+    required this.precoLabel,
+    this.tituloOriginal,
+  });
+
+  factory _ServicoPerfil.fromJson(Map<String, dynamic> service) {
+    final minPrice = parseProviderDouble(
+      service['preco_min'] ?? service['preco_base'] ?? service['preco'],
+    );
+    final maxPrice = parseProviderDouble(service['preco_max']);
+    final titulo = service['titulo']?.toString();
+    return _ServicoPerfil(
+      titulo: titulo ?? 'Servico',
+      tituloOriginal: titulo,
+      descricao: service['descricao']?.toString() ?? '',
+      precoLabel: maxPrice > minPrice && minPrice > 0
+          ? '${AppFormatters.currency(minPrice)} – ${AppFormatters.currency(maxPrice)}'
+          : AppFormatters.currency(minPrice),
+    );
+  }
+
+  final String titulo;
+  final String? tituloOriginal;
+  final String descricao;
+  final String precoLabel;
+}
+
+class _FotoPortfolio {
+  const _FotoPortfolio({required this.id, this.url});
+
+  factory _FotoPortfolio.fromJson(Map<String, dynamic> item) => _FotoPortfolio(
+    id: item['id']?.toString() ?? '',
+    url: urlMidiaPortfolio(item),
+  );
+
+  final String id;
+  final String? url;
+}
 
 Object? _unwrapData(Object? responseData) =>
     responseData is Map ? responseData['data'] ?? responseData : responseData;
@@ -102,9 +199,7 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen>
     return Scaffold(
       backgroundColor: Colors.white,
       body: providerAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
+        loading: () => const _ProfileLoadingSkeleton(),
         error: (error, stackTrace) => _ProfileError(
           onRetry: () =>
               ref.invalidate(providerPublicProvider(widget.providerId)),
@@ -132,7 +227,7 @@ class _ProfileBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.of(context).padding.bottom;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Column(
       children: [
@@ -178,13 +273,14 @@ class _ProfileBody extends StatelessWidget {
           ),
         ),
         Container(
-          padding: EdgeInsets.fromLTRB(16, 12, 16, bottomInset + 12),
+          padding: EdgeInsets.fromLTRB(16, 8, 16, bottomInset + 8),
           decoration: const BoxDecoration(
             color: Colors.white,
             border: Border(top: BorderSide(color: AppColors.border)),
           ),
           child: SizedBox(
             width: double.infinity,
+            height: 42,
             child: ElevatedButton.icon(
               onPressed: provider.isAtivo
                   ? () => context.push(
@@ -194,7 +290,7 @@ class _ProfileBody extends StatelessWidget {
                       ),
                     )
                   : null,
-              icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+              icon: const Icon(Icons.arrow_forward_rounded, size: 16),
               label: Text(
                 provider.isAtivo
                     ? 'Solicitar servico'
@@ -205,9 +301,14 @@ class _ProfileBody extends StatelessWidget {
                     ? AppColors.primary
                     : AppColors.border,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
+                minimumSize: const Size(0, 42),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                textStyle: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(28),
+                  borderRadius: BorderRadius.circular(21),
                 ),
                 elevation: 0,
               ),
@@ -226,7 +327,7 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final topPad = MediaQuery.of(context).padding.top;
+    final topPad = MediaQuery.paddingOf(context).top;
 
     return Container(
       color: const Color(0xFF260035),
@@ -489,16 +590,12 @@ class _ServicesTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(_providerServicesProvider(providerId));
     return async.when(
-      loading: () => const Center(
-        child: CircularProgressIndicator(
-          color: AppColors.primary,
-          strokeWidth: 2,
-        ),
-      ),
-      error: (error, stackTrace) => const _TabEmptyState(
+      loading: () => const _ListTabSkeleton(),
+      error: (error, stackTrace) => _TabEmptyState(
         icon: Icons.wifi_off_rounded,
         title: 'Nao foi possivel carregar os servicos',
         subtitle: 'Verifique a conexao e tente novamente.',
+        onRetry: () => ref.invalidate(_providerServicesProvider(providerId)),
       ),
       data: (services) => services.isEmpty
           ? const _TabEmptyState(
@@ -521,7 +618,17 @@ class _ServicesTab extends ConsumerWidget {
 }
 
 class _ServiceCard extends StatelessWidget {
-  final Map<String, dynamic> service;
+  static final _radius = BorderRadius.circular(16);
+  static final _border = BoxDecoration(
+    borderRadius: _radius,
+    border: Border.all(color: const Color(0xFFEEEEEE)),
+  );
+  static final _iconBackground = BoxDecoration(
+    color: const Color(0xFFFFF3DC),
+    borderRadius: BorderRadius.circular(13),
+  );
+
+  final _ServicoPerfil service;
   final String prestadorId;
   final String prestadorNome;
 
@@ -533,46 +640,27 @@ class _ServiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final minRaw =
-        service['preco_min'] ?? service['preco_base'] ?? service['preco'] ?? 0;
-    final maxRaw = service['preco_max'];
-    final minPrice = minRaw is num
-        ? minRaw.toDouble()
-        : double.tryParse(minRaw.toString()) ?? 0;
-    final maxPrice = maxRaw is num
-        ? maxRaw.toDouble()
-        : double.tryParse(maxRaw?.toString() ?? '') ?? 0;
-    final priceLabel = maxPrice > minPrice && minPrice > 0
-        ? '${AppFormatters.currency(minPrice)} – ${AppFormatters.currency(maxPrice)}'
-        : AppFormatters.currency(minPrice);
-
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: _radius,
       child: InkWell(
         onTap: () => context.push(
           rotaNovaSolicitacao(
             prestadorId: prestadorId,
             prestadorNome: prestadorNome,
-            servicoTitulo: service['titulo']?.toString(),
+            servicoTitulo: service.tituloOriginal,
           ),
         ),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: _radius,
         child: Container(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFEEEEEE)),
-          ),
+          decoration: _border,
           child: Row(
             children: [
               Container(
                 width: 48,
                 height: 48,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF3DC),
-                  borderRadius: BorderRadius.circular(13),
-                ),
+                decoration: _iconBackground,
                 child: const Icon(
                   Icons.bolt_rounded,
                   color: Color(0xFFFFB800),
@@ -585,7 +673,7 @@ class _ServiceCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      service['titulo']?.toString() ?? 'Servico',
+                      service.titulo,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -595,7 +683,7 @@ class _ServiceCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      service['descricao']?.toString() ?? '',
+                      service.descricao,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -605,7 +693,7 @@ class _ServiceCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      priceLabel,
+                      service.precoLabel,
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
@@ -634,17 +722,16 @@ class _PortfolioTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(_providerPortfolioProvider(providerId));
+    final larguraCelula = (MediaQuery.sizeOf(context).width - 42) / 2;
+    final larguraCache =
+        (larguraCelula * MediaQuery.devicePixelRatioOf(context)).round();
     return async.when(
-      loading: () => const Center(
-        child: CircularProgressIndicator(
-          color: AppColors.primary,
-          strokeWidth: 2,
-        ),
-      ),
-      error: (error, stackTrace) => const _TabEmptyState(
+      loading: () => const _PortfolioSkeleton(),
+      error: (error, stackTrace) => _TabEmptyState(
         icon: Icons.wifi_off_rounded,
         title: 'Nao foi possivel carregar o portfolio',
         subtitle: 'Verifique a conexao e tente novamente.',
+        onRetry: () => ref.invalidate(_providerPortfolioProvider(providerId)),
       ),
       data: (items) => items.isEmpty
           ? const _TabEmptyState(
@@ -661,28 +748,38 @@ class _PortfolioTab extends ConsumerWidget {
                 mainAxisSpacing: 10,
               ),
               itemCount: items.length,
-              itemBuilder: (context, index) =>
-                  _PortfolioItem(item: items[index]),
+              itemBuilder: (context, index) => _PortfolioItem(
+                key: ValueKey(items[index].id),
+                foto: items[index],
+                larguraCache: larguraCache,
+              ),
             ),
     );
   }
 }
 
 class _PortfolioItem extends StatelessWidget {
-  final Map<String, dynamic> item;
+  static final _radius = BorderRadius.circular(16);
 
-  const _PortfolioItem({required this.item});
+  final _FotoPortfolio foto;
+  final int larguraCache;
+
+  const _PortfolioItem({
+    super.key,
+    required this.foto,
+    required this.larguraCache,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final url = urlMidiaPortfolio(item);
+    final url = foto.url;
     final canOpen = url != null && url.isNotEmpty;
     return Semantics(
       button: canOpen,
       label: canOpen ? 'Ampliar foto do portfólio' : 'Foto indisponível',
       child: Material(
         color: AppColors.surfaceVariant,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: _radius,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: canOpen
@@ -693,7 +790,7 @@ class _PortfolioItem extends StatelessWidget {
                 )
               : null,
           child: canOpen
-              ? ImagemRede(url: url)
+              ? ImagemRede(url: url, larguraCache: larguraCache)
               : const Icon(
                   Icons.image_outlined,
                   color: AppColors.textSecondary,
@@ -775,20 +872,15 @@ class _ReviewsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(providerReviewsProvider(providerId));
     return async.when(
-      loading: () => const Center(
-        child: CircularProgressIndicator(
-          color: AppColors.primary,
-          strokeWidth: 2,
-        ),
-      ),
-      error: (error, stackTrace) => const _TabEmptyState(
+      loading: () => const _ListTabSkeleton(),
+      error: (error, stackTrace) => _TabEmptyState(
         icon: Icons.wifi_off_rounded,
         title: 'Nao foi possivel carregar avaliacoes',
         subtitle: 'Verifique a conexao e tente novamente.',
+        onRetry: () => ref.invalidate(providerReviewsProvider(providerId)),
       ),
       data: (data) {
-        final reviews = data['reviews'] as List<dynamic>? ?? const [];
-        final summary = data['summary'] as Map<String, dynamic>? ?? const {};
+        final reviews = data.reviews;
         if (reviews.isEmpty) {
           return const _TabEmptyState(
             icon: Icons.star_outline_rounded,
@@ -796,44 +888,44 @@ class _ReviewsTab extends ConsumerWidget {
             subtitle: 'As avaliacoes aparecem aqui depois dos servicos.',
           );
         }
-        return ListView(
+        return ListView.builder(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
-          children: [
-            _ReviewSummary(
-              summary: summary,
-              rating:
-                  num.tryParse(
-                    summary['media']?.toString() ?? '',
-                  )?.toDouble() ??
-                  rating,
-            ),
-            const SizedBox(height: 12),
-            ...reviews.map(
-              (review) => _ReviewItem(review: review as Map<String, dynamic>),
-            ),
-          ],
+          itemCount: reviews.length + 1,
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _ReviewSummary(
+                  total: data.total,
+                  rating: data.media ?? rating,
+                ),
+              );
+            }
+            return _ReviewItem(review: reviews[index - 1]);
+          },
         );
       },
     );
   }
 }
 
+final _cardDecoration = BoxDecoration(
+  color: Colors.white,
+  borderRadius: BorderRadius.circular(16),
+  border: Border.all(color: const Color(0xFFEEEEEE)),
+);
+
 class _ReviewSummary extends StatelessWidget {
-  final Map<String, dynamic> summary;
+  final int total;
   final double rating;
 
-  const _ReviewSummary({required this.summary, required this.rating});
+  const _ReviewSummary({required this.total, required this.rating});
 
   @override
   Widget build(BuildContext context) {
-    final total = summary['total'] ?? 0;
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFEEEEEE)),
-      ),
+      decoration: _cardDecoration,
       child: Row(
         children: [
           Text(
@@ -859,44 +951,32 @@ class _ReviewSummary extends StatelessWidget {
 }
 
 class _ReviewItem extends StatelessWidget {
-  final Map<String, dynamic> review;
+  final ProviderReview review;
 
   const _ReviewItem({required this.review});
 
   @override
   Widget build(BuildContext context) {
-    final evaluator = review['avaliador'] as Map<String, dynamic>?;
-    final rating =
-        num.tryParse(review['nota']?.toString() ?? '')?.toDouble() ?? 0;
-    final createdAt = review['criado_em'] != null
-        ? DateTime.tryParse(review['criado_em'].toString())
-        : null;
+    final createdAt = review.criadoEm;
+    final comentario = review.comentario;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFEEEEEE)),
-      ),
+      decoration: _cardDecoration,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              AppAvatar(
-                name: evaluator?['nome'] ?? 'Usuario',
-                imageUrl: evaluator?['foto_perfil'],
-                radius: 18,
-              ),
+              AppAvatar(name: review.nome, imageUrl: review.foto, radius: 18),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      evaluator?['nome'] ?? 'Usuario',
+                      review.nome,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     if (createdAt != null)
@@ -910,13 +990,13 @@ class _ReviewItem extends StatelessWidget {
                   ],
                 ),
               ),
-              StarRating(rating: rating.toDouble(), size: 14),
+              StarRating(rating: review.nota, size: 14),
             ],
           ),
-          if (review['comentario'] != null) ...[
+          if (comentario != null) ...[
             const SizedBox(height: 8),
             Text(
-              review['comentario'].toString(),
+              comentario,
               style: const TextStyle(
                 color: AppColors.textSecondary,
                 height: 1.4,
@@ -929,15 +1009,107 @@ class _ReviewItem extends StatelessWidget {
   }
 }
 
+class _ProfileLoadingSkeleton extends StatelessWidget {
+  const _ProfileLoadingSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          color: const Color(0xFF260035),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            MediaQuery.paddingOf(context).top + 64,
+            20,
+            24,
+          ),
+          child: const Row(
+            children: [
+              SkeletonBox(width: 76, height: 76, borderRadius: 38),
+              SizedBox(width: 14),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SkeletonBox(width: 150, height: 16),
+                  SizedBox(height: 8),
+                  SkeletonBox(width: 100, height: 14),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.fromLTRB(16, 18, 16, 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              SkeletonBox(width: 60, height: 44),
+              SkeletonBox(width: 60, height: 44),
+              SkeletonBox(width: 60, height: 44),
+            ],
+          ),
+        ),
+        const Expanded(child: _ListTabSkeleton()),
+      ],
+    );
+  }
+}
+
+class _ListTabSkeleton extends StatelessWidget {
+  const _ListTabSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: 3,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (_, _) => const SkeletonBox(
+        width: double.infinity,
+        height: 76,
+        borderRadius: 16,
+      ),
+    );
+  }
+}
+
+class _PortfolioSkeleton extends StatelessWidget {
+  const _PortfolioSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+      ),
+      itemCount: 4,
+      itemBuilder: (_, _) => const SkeletonBox(
+        width: double.infinity,
+        height: double.infinity,
+        borderRadius: 16,
+      ),
+    );
+  }
+}
+
 class _TabEmptyState extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
+  final VoidCallback? onRetry;
 
   const _TabEmptyState({
     required this.icon,
     required this.title,
     required this.subtitle,
+    this.onRetry,
   });
 
   @override
@@ -972,6 +1144,13 @@ class _TabEmptyState extends StatelessWidget {
                 fontSize: 13,
               ),
             ),
+            if (onRetry != null) ...[
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: onRetry,
+                child: const Text('Tentar novamente'),
+              ),
+            ],
           ],
         ),
       ),

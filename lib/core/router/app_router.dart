@@ -19,8 +19,6 @@ import '../../features/proposals/screens/negotiation_screen.dart';
 import '../../features/chat/screens/chats_list_screen.dart';
 import '../../features/chat/screens/chat_screen.dart';
 import '../../features/wallet/screens/wallet_screen.dart';
-import '../../features/wallet/screens/client_payments_screen.dart';
-import '../../features/wallet/screens/client_cards_screen.dart';
 import '../../features/notifications/screens/notifications_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/profile/screens/edit_profile_screen.dart';
@@ -28,6 +26,7 @@ import '../../features/profile/screens/addresses_screen.dart';
 import '../../features/profile/screens/security_screen.dart';
 import '../../features/profile/screens/platform_settings_screen.dart';
 import '../../features/profile/screens/client_basic_profile_screen.dart';
+import '../../features/profile/screens/client_public_profile_screen.dart';
 import '../../features/providers/screens/professional_profile_screen.dart';
 import '../../features/providers/screens/provider_documents_screen.dart';
 import '../../features/requests/screens/create_request_screen.dart';
@@ -119,14 +118,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, _) => const ChatsListScreen(),
           ),
           GoRoute(
-            path: '/client/payments',
-            builder: (_, _) => const ClientPaymentsScreen(),
-          ),
-          GoRoute(
-            path: '/client/cards',
-            builder: (context, state) => const ClientCardsScreen(),
-          ),
-          GoRoute(
             path: '/client/schedule',
             builder: (_, _) => const sched.ScheduleScreen(isProvider: false),
           ),
@@ -161,7 +152,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/provider/messages',
-            builder: (_, _) => const ChatsListScreen(),
+            builder: (_, _) => const ChatsListScreen(souPrestador: true),
           ),
           GoRoute(
             path: '/provider/profile',
@@ -194,6 +185,17 @@ final routerProvider = Provider<GoRouter>((ref) {
             ProviderProfileScreen(providerId: state.pathParameters['id']!),
       ),
       GoRoute(
+        path: '/clients/:id',
+        builder: (_, state) {
+          final extra = state.extra as Map<String, dynamic>?;
+          return ClientPublicProfileScreen(
+            clienteId: state.pathParameters['id']!,
+            nomeInicial: extra?['nome'] as String?,
+            fotoInicial: extra?['foto'] as String?,
+          );
+        },
+      ),
+      GoRoute(
         path: '/client/orders/:id',
         builder: (_, state) => OrderDetailScreen(
           orderId: state.pathParameters['id']!,
@@ -224,6 +226,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             otherName: extra?['otherName'] ?? 'Usuário',
             otherPhoto: extra?['otherPhoto'],
             codigoOs: extra?['codigoOs'] ?? '',
+            souPrestador: extra?['souPrestador'] as bool?,
           );
         },
       ),

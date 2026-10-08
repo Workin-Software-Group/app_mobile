@@ -8,7 +8,6 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../home/providers/home_provider.dart';
-import '../../wallet/screens/client_payments_screen.dart';
 import '../providers/order_detail_provider.dart';
 import '../providers/ordens_pagas.dart';
 import '../services/order_schedule_service.dart';
@@ -72,7 +71,6 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
       ref.invalidate(orderDetailProvider(widget.orderId));
       ref.invalidate(ordersProvider);
       ref.invalidate(homeOrdersProvider);
-      ref.invalidate(clientPayableOrdersProvider);
       if (!mounted) return;
       final orderId = Uri.encodeQueryComponent(widget.orderId);
       context.pushReplacement('/payment-success?orderId=$orderId');

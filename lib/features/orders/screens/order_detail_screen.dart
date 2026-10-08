@@ -414,6 +414,7 @@ class _PersonCard extends StatelessWidget {
                   'otherName': otherName,
                   'otherPhoto': otherPhoto,
                   'codigoOs': codigoOs ?? '',
+                  'souPrestador': showSolicitanteStyle,
                 },
               ),
               child: Container(

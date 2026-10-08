@@ -1056,7 +1056,10 @@ class _FiltersSheet extends StatefulWidget {
 }
 
 class _FiltersSheetState extends State<_FiltersSheet> {
-  late _Filters _f;
+  late final ValueNotifier<List<String>> _categorias;
+  late final ValueNotifier<RangeValues> _preco;
+  late final ValueNotifier<double> _nota;
+  SliderThemeData? _sliderTheme;
 
   static const _cats = [
     'Elétrica',
@@ -1079,13 +1082,52 @@ class _FiltersSheetState extends State<_FiltersSheet> {
   @override
   void initState() {
     super.initState();
-    _f = widget.filters;
+    _categorias = ValueNotifier(List<String>.from(widget.filters.categorias));
+    _preco = ValueNotifier(widget.filters.precoRange);
+    _nota = ValueNotifier(widget.filters.minAvaliacao);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sliderTheme = SliderTheme.of(context).copyWith(
+      activeTrackColor: AppColors.primary,
+      inactiveTrackColor: AppColors.border,
+      thumbColor: AppColors.primary,
+      overlayColor: AppColors.primary.withValues(alpha: 0.1),
+      trackHeight: 3,
+      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
+    );
+  }
+
+  @override
+  void dispose() {
+    _categorias.dispose();
+    _preco.dispose();
+    _nota.dispose();
+    super.dispose();
   }
 
   void _toggleCat(String cat) {
-    final list = List<String>.from(_f.categorias);
+    final list = List<String>.from(_categorias.value);
     list.contains(cat) ? list.remove(cat) : list.add(cat);
-    setState(() => _f = _f.copyWith(categorias: list));
+    _categorias.value = list;
+  }
+
+  void _limpar() {
+    _categorias.value = const [];
+    _preco.value = const RangeValues(0, 1000);
+    _nota.value = 0;
+  }
+
+  void _aplicar() {
+    Navigator.of(context).pop(
+      widget.filters.copyWith(
+        categorias: _categorias.value,
+        precoRange: _preco.value,
+        minAvaliacao: _nota.value,
+      ),
+    );
   }
 
   @override
@@ -1124,7 +1166,7 @@ class _FiltersSheetState extends State<_FiltersSheet> {
                   ),
                   const Spacer(),
                   GestureDetector(
-                    onTap: () => setState(() => _f = const _Filters()),
+                    onTap: _limpar,
                     child: const Text(
                       'Limpar tudo',
                       style: TextStyle(
@@ -1147,77 +1189,54 @@ class _FiltersSheetState extends State<_FiltersSheet> {
                   // ── CATEGORIAS ─────────────────────────────────────
                   const _FilterLabel('CATEGORIAS'),
                   const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _cats.map((cat) {
-                      final sel = _f.categorias.contains(cat);
-                      return GestureDetector(
-                        onTap: () => _toggleCat(cat),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 150),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
+                  ValueListenableBuilder<List<String>>(
+                    valueListenable: _categorias,
+                    builder: (context, categorias, _) => Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final cat in _cats)
+                          _CategoryChip(
+                            label: cat,
+                            selected: categorias.contains(cat),
+                            onTap: () => _toggleCat(cat),
                           ),
-                          decoration: BoxDecoration(
-                            color: sel ? AppColors.primary : Colors.transparent,
-                            borderRadius: BorderRadius.circular(22),
-                            border: Border.all(
-                              color: sel ? AppColors.primary : AppColors.border,
-                              width: sel ? 0 : 1.5,
-                            ),
-                          ),
-                          child: Text(
-                            cat,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: sel
-                                  ? FontWeight.w700
-                                  : FontWeight.w400,
-                              color: sel ? Colors.white : AppColors.textPrimary,
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 24),
 
                   // ── FAIXA DE PREÇO ──────────────────────────────────
-                  Row(
-                    children: [
-                      const _FilterLabel('FAIXA DE PREÇO'),
-                      const Spacer(),
-                      Text(
-                        'R\$ ${_f.precoRange.start.toInt()} — R\$ ${_f.precoRange.end.toInt()}',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
+                  ValueListenableBuilder<RangeValues>(
+                    valueListenable: _preco,
+                    builder: (context, faixa, _) => Column(
+                      children: [
+                        Row(
+                          children: [
+                            const _FilterLabel('FAIXA DE PREÇO'),
+                            const Spacer(),
+                            Text(
+                              'R\$ ${faixa.start.toInt()} — R\$ ${faixa.end.toInt()}',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      activeTrackColor: AppColors.primary,
-                      inactiveTrackColor: AppColors.border,
-                      thumbColor: AppColors.primary,
-                      overlayColor: AppColors.primary.withValues(alpha: 0.1),
-                      trackHeight: 3,
-                      thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 10,
-                      ),
-                    ),
-                    child: RangeSlider(
-                      values: _f.precoRange,
-                      min: 0,
-                      max: 1000,
-                      divisions: 50,
-                      onChanged: (v) =>
-                          setState(() => _f = _f.copyWith(precoRange: v)),
+                        const SizedBox(height: 8),
+                        SliderTheme(
+                          data: _sliderTheme!,
+                          child: RangeSlider(
+                            values: faixa,
+                            min: 0,
+                            max: 1000,
+                            divisions: 50,
+                            onChanged: (v) => _preco.value = v,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -1225,46 +1244,20 @@ class _FiltersSheetState extends State<_FiltersSheet> {
                   // ── AVALIAÇÃO MÍNIMA ────────────────────────────────
                   const _FilterLabel('AVALIAÇÃO MÍNIMA'),
                   const SizedBox(height: 10),
-                  Row(
-                    children: _ratings.map((r) {
-                      final sel = _f.minAvaliacao == r.$1;
-                      return Expanded(
-                        child: GestureDetector(
-                          onTap: () => setState(
-                            () => _f = _f.copyWith(minAvaliacao: r.$1),
-                          ),
-                          child: Container(
-                            margin: const EdgeInsets.only(right: 6),
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            decoration: BoxDecoration(
-                              color: sel
-                                  ? const Color(0xFF1C1C1E)
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: sel
-                                    ? const Color(0xFF1C1C1E)
-                                    : AppColors.border,
-                                width: 1.5,
-                              ),
-                            ),
-                            child: Text(
-                              r.$2,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: sel
-                                    ? FontWeight.w700
-                                    : FontWeight.w400,
-                                color: sel
-                                    ? Colors.white
-                                    : AppColors.textPrimary,
-                              ),
+                  ValueListenableBuilder<double>(
+                    valueListenable: _nota,
+                    builder: (context, nota, _) => Row(
+                      children: [
+                        for (final rating in _ratings)
+                          Expanded(
+                            child: _RatingChip(
+                              label: rating.$2,
+                              selected: nota == rating.$1,
+                              onTap: () => _nota.value = rating.$1,
                             ),
                           ),
-                        ),
-                      );
-                    }).toList(),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 80),
                 ],
@@ -1277,7 +1270,7 @@ class _FiltersSheetState extends State<_FiltersSheet> {
                 20,
                 12,
                 20,
-                MediaQuery.of(context).padding.bottom + 12,
+                MediaQuery.paddingOf(context).bottom + 12,
               ),
               decoration: const BoxDecoration(
                 border: Border(top: BorderSide(color: AppColors.border)),
@@ -1285,7 +1278,7 @@ class _FiltersSheetState extends State<_FiltersSheet> {
               child: SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () => Navigator.of(context).pop(_f),
+                  onPressed: _aplicar,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
@@ -1297,7 +1290,7 @@ class _FiltersSheetState extends State<_FiltersSheet> {
                   ),
                   child: const Text(
                     'Aplicar filtros',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                     ),
@@ -1306,6 +1299,86 @@ class _FiltersSheetState extends State<_FiltersSheet> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CategoryChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _CategoryChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: selected ? AppColors.primary : AppColors.border,
+            width: selected ? 0 : 1.5,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+            color: selected ? Colors.white : AppColors.textPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RatingChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _RatingChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        margin: const EdgeInsets.only(right: 6),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF1C1C1E) : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? const Color(0xFF1C1C1E) : AppColors.border,
+            width: 1.5,
+          ),
+        ),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+            color: selected ? Colors.white : AppColors.textPrimary,
+          ),
         ),
       ),
     );
