@@ -112,23 +112,22 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     return null;
   }
 
+  static final _requisitosSenha = <(String, bool Function(String))>[
+    ('Pelo menos 8 caracteres', (s) => s.length >= 8),
+    ('Uma letra maiúscula', (s) => RegExp(r'[A-Z]').hasMatch(s)),
+    ('Uma letra minúscula', (s) => RegExp(r'[a-z]').hasMatch(s)),
+    ('Um número', (s) => RegExp(r'[0-9]').hasMatch(s)),
+    (
+      'Um caractere especial',
+      (s) => RegExp(r'[!@#$%^&*(),.?":{}|<>\-_=+\[\]\\/;]').hasMatch(s),
+    ),
+    ('Sem espaços', (s) => s.isNotEmpty && !s.contains(RegExp(r'\s'))),
+  ];
+
   String? _validarSenha(String? valor) {
     final senha = valor ?? '';
-    if (senha.length < 8) return 'Use pelo menos 8 caracteres';
-    if (!RegExp(r'[A-Z]').hasMatch(senha)) {
-      return 'Inclua pelo menos uma letra maiúscula';
-    }
-    if (!RegExp(r'[a-z]').hasMatch(senha)) {
-      return 'Inclua pelo menos uma letra minúscula';
-    }
-    if (!RegExp(r'[0-9]').hasMatch(senha)) {
-      return 'Inclua pelo menos um número';
-    }
-    if (!RegExp(r'[!@#$%^&*(),.?":{}|<>\-_=+\[\]\\/;]').hasMatch(senha)) {
-      return 'Inclua pelo menos um caractere especial';
-    }
-    if (senha.contains(RegExp(r'\s'))) return 'A senha não pode conter espaços';
-    return null;
+    final falha = _requisitosSenha.where((r) => !r.$2(senha));
+    return falha.isEmpty ? null : 'Requisito pendente: ${falha.first.$1}';
   }
 
   Future<void> _register() async {

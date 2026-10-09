@@ -93,19 +93,21 @@ class _KycPlaceholderScreenState extends ConsumerState<KycPlaceholderScreen> {
     setState(() => _selfieImg = File(foto.path));
   }
 
-  Future<String> _uploadImagem(File arquivo) async {
+  Future<String> _uploadImagem(File arquivo, String tipo) async {
     final formData = FormData.fromMap({
+      'tipo': tipo,
       'file': await MultipartFile.fromFile(
         arquivo.path,
         filename: 'foto_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        contentType: DioMediaType('image', 'jpeg'),
       ),
     });
     final resposta = await ApiClient.dio.post<Map<String, dynamic>>(
-      '/upload',
+      '/kyc/upload',
       data: formData,
     );
     final corpo = resposta.data?['data'] ?? resposta.data;
-    return (corpo as Map)['url'] as String;
+    return (corpo as Map)['path'] as String;
   }
 
   Future<void> _enviarVerificacao() async {
@@ -115,8 +117,8 @@ class _KycPlaceholderScreenState extends ConsumerState<KycPlaceholderScreen> {
 
     setState(() => _enviando = true);
     try {
-      final documentoUrl = await _uploadImagem(documento);
-      final selfieUrl = await _uploadImagem(selfie);
+      final documentoUrl = await _uploadImagem(documento, 'documento');
+      final selfieUrl = await _uploadImagem(selfie, 'selfie');
       await ApiClient.dio.post(
         '/kyc/submit',
         data: {'documento_url': documentoUrl, 'selfie_url': selfieUrl},

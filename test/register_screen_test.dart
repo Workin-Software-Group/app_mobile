@@ -64,6 +64,9 @@ void main() {
     );
     expect(find.text('Informe um e-mail válido'), findsOneWidget);
     expect(find.text('TELEFONE'), findsNothing);
-    expect(find.text('Inclua pelo menos uma letra maiúscula'), findsOneWidget);
+    expect(
+      find.text('Requisito pendente: Uma letra maiúscula'),
+      findsOneWidget,
+    );
   });
 }

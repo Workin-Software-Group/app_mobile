@@ -614,13 +614,15 @@ class _ReportSheetState extends State<_ReportSheet> {
 class _HeaderButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
+  final String? tooltip;
 
-  const _HeaderButton({required this.icon, required this.onTap});
+  const _HeaderButton({required this.icon, required this.onTap, this.tooltip});
 
   @override
   Widget build(BuildContext context) {
     return IconButton.filledTonal(
       onPressed: onTap,
+      tooltip: tooltip,
       icon: Icon(icon, size: 18),
       style: IconButton.styleFrom(
         backgroundColor: Colors.white.withValues(alpha: 0.14),
