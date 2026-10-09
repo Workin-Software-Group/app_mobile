@@ -9,7 +9,9 @@ import '../../../core/widgets/error_state.dart';
 import '../../orders/models/order_model.dart';
 import '../services/review_response_parser.dart';
 
-final sentReviewsProvider = FutureProvider<List<SentReview>>((ref) async {
+final sentReviewsProvider = FutureProvider.autoDispose<List<SentReview>>((
+  ref,
+) async {
   final ordersResponse = await ApiClient.dio.get(
     '/orders',
     queryParameters: {'role': 'client', 'status': 'FINALIZADO', 'limit': 100},

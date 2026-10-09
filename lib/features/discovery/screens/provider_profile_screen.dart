@@ -352,10 +352,12 @@ class _Header extends StatelessWidget {
                   ),
                 ),
               ),
-              _HeaderButton(
-                icon: Icons.flag_outlined,
-                tooltip: 'Denunciar perfil',
-                onTap: () => _showReportSheet(context),
+              Tooltip(
+                message: 'Denunciar perfil',
+                child: _HeaderButton(
+                  icon: Icons.flag_outlined,
+                  onTap: () => _showReportSheet(context),
+                ),
               ),
             ],
           ),
@@ -435,15 +437,15 @@ class _Header extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => _ReportSheet(provider: provider),
+      builder: (_) => _ReportSheet(prestadorId: provider.id),
     );
   }
 }
 
 class _ReportSheet extends StatefulWidget {
-  final ProviderModel provider;
+  final String prestadorId;
 
-  const _ReportSheet({required this.provider});
+  const _ReportSheet({required this.prestadorId});
 
   @override
   State<_ReportSheet> createState() => _ReportSheetState();
@@ -462,6 +464,9 @@ class _ReportSheetState extends State<_ReportSheet> {
   String? _motivo;
   bool _enviando = false;
 
+  /// Exibido dentro da folha: um SnackBar ficaria escondido atrás dela.
+  String? _erro;
+
   @override
   void dispose() {
     _descricaoCtrl.dispose();
@@ -469,13 +474,16 @@ class _ReportSheetState extends State<_ReportSheet> {
   }
 
   Future<void> _enviar() async {
-    setState(() => _enviando = true);
+    setState(() {
+      _enviando = true;
+      _erro = null;
+    });
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ApiClient.dio.post(
         '/reports',
         data: {
-          'prestador_id': widget.provider.id,
+          'prestador_id': widget.prestadorId,
           'motivo': _motivo,
           'descricao': _descricaoCtrl.text.trim(),
         },
@@ -484,48 +492,41 @@ class _ReportSheetState extends State<_ReportSheet> {
       Navigator.pop(context);
       messenger.showSnackBar(
         const SnackBar(
-          content: Text('Denúncia enviada. Obrigado por avisar, vamos analisar.'),
+          content: Text('Denúncia enviada. Nossa equipe vai analisar.'),
+          backgroundColor: AppColors.success,
         ),
       );
     } on DioException catch (e) {
       if (!mounted) return;
-      setState(() => _enviando = false);
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(ApiException.fromDio(e).message),
-          backgroundColor: AppColors.error,
-        ),
-      );
+      setState(() {
+        _enviando = false;
+        _erro = ApiException.fromDio(e).message;
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final precisaDescricao = _motivo == 'OUTRO';
-    final podeEnviar = _motivo != null &&
-        !_enviando &&
-        (!precisaDescricao || _descricaoCtrl.text.trim().isNotEmpty);
-
     return Padding(
       padding: EdgeInsets.fromLTRB(
         20,
         0,
         20,
-        MediaQuery.of(context).viewInsets.bottom + 20,
+        MediaQuery.viewInsetsOf(context).bottom + 20,
       ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Denunciar ${widget.provider.nome}',
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            const Text(
+              'Denunciar perfil',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 4),
             const Text(
               'Sua denúncia é anônima para o prestador.',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 8),
             RadioGroup<String>(
@@ -533,47 +534,69 @@ class _ReportSheetState extends State<_ReportSheet> {
               onChanged: (v) => setState(() => _motivo = v),
               child: Column(
                 children: [
-                  for (final m in _motivos.entries)
+                  for (final MapEntry(:key, :value) in _motivos.entries)
                     RadioListTile<String>(
-                      value: m.key,
-                      title: Text(m.value),
-                      activeColor: AppColors.primary,
+                      value: key,
+                      title: Text(value),
                       contentPadding: EdgeInsets.zero,
-                      dense: true,
+                      activeColor: AppColors.primary,
                     ),
                 ],
               ),
             ),
-            const SizedBox(height: 8),
             TextField(
               controller: _descricaoCtrl,
               maxLines: 3,
               maxLength: 1000,
-              onChanged: (_) => setState(() {}),
-              decoration: InputDecoration(
-                hintText: precisaDescricao
-                    ? 'Descreva o que aconteceu (obrigatório)'
-                    : 'Detalhes (opcional)',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+              decoration: const InputDecoration(
+                hintText: 'Conte o que aconteceu (opcional)',
+                border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 8),
-            ElevatedButton(
-              onPressed: podeEnviar ? _enviar : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.error,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+            if (_erro != null) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.errorLight,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppColors.error.withValues(alpha: 0.3),
+                  ),
                 ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      size: 18,
+                      color: AppColors.error,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _erro!,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.error,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 4),
+            ],
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: _motivo == null || _enviando ? null : _enviar,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.error,
+                padding: const EdgeInsets.symmetric(vertical: 14),
               ),
               child: _enviando
                   ? const SizedBox(
-                      width: 18,
-                      height: 18,
+                      width: 20,
+                      height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
                         color: Colors.white,

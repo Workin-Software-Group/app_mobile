@@ -7,6 +7,7 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/home_notice.dart';
 import '../../../core/widgets/voice_input_button.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../notifications/widgets/notification_bell_icon.dart';
 import '../../discovery/widgets/provider_horizontal_card.dart';
 import '../../discovery/widgets/ai_response_text.dart';
 import '../../discovery/models/provider_model.dart';
@@ -268,11 +269,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                             color: AppColors.primary,
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Icon(
-                            Icons.notifications_outlined,
-                            size: 20,
-                            color: Colors.white,
-                          ),
+                          child: const NotificationBellIcon(),
                         ),
                       ),
                     ),
@@ -549,7 +546,9 @@ class _SearchField extends StatelessWidget {
                   onSubmitted: (_) => onSearch(),
                   style: const TextStyle(fontSize: 15),
                   decoration: InputDecoration(
-                    hintText: dictating.value ? 'Pode falar...' : 'Busca com IA',
+                    hintText: dictating.value
+                        ? 'Pode falar...'
+                        : 'Busca com IA',
                     counterText: '',
                     isDense: true,
                     filled: false,

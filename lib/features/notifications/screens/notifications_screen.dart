@@ -6,18 +6,18 @@ import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../models/notification_model.dart';
 import '../services/notification_response_parser.dart';
+import '../widgets/notification_bell_icon.dart';
 
-final notificationsProvider = FutureProvider<List<NotificationModel>>((
-  ref,
-) async {
-  final res = await ApiClient.dio.get(
-    '/notifications',
-    queryParameters: {'limit': 30},
-  );
-  return parseNotificationList(
-    res.data,
-  ).map(NotificationModel.fromJson).toList(growable: false);
-});
+final notificationsProvider =
+    FutureProvider.autoDispose<List<NotificationModel>>((ref) async {
+      final res = await ApiClient.dio.get(
+        '/notifications',
+        queryParameters: {'limit': 30},
+      );
+      return parseNotificationList(
+        res.data,
+      ).map(NotificationModel.fromJson).toList(growable: false);
+    });
 
 class NotificationsScreen extends ConsumerWidget {
   const NotificationsScreen({super.key});
@@ -25,6 +25,10 @@ class NotificationsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notifsAsync = ref.watch(notificationsProvider);
+    // A lista mudou (nova, lida ou removida): o sino acompanha.
+    ref.listen(notificationsProvider, (_, next) {
+      if (next.hasValue) ref.invalidate(unreadNotificationsProvider);
+    });
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -321,17 +325,30 @@ class _NotifTile extends StatelessWidget {
       AppColors.infoLight,
       AppColors.info,
     ),
-    'NOVA_SOLICITACAO' || 'NOVA_SOLICITACAO_COMPATIVEL' => (
+    'NOVA_SOLICITACAO' || 'PROPOSTA_RECEBIDA' || 'CONTRAPROPOSTA' => (
       Icons.bolt_rounded,
       AppColors.primaryLight,
       AppColors.dark,
     ),
-    'PROPOSTA_ACEITA' => (
+    'PROPOSTA_ACEITA' ||
+    'PAGAMENTO_RECEBIDO' ||
+    'OS_CONCLUIDA' ||
+    'DISPUTA_RESOLVIDA' => (
       Icons.check_circle_rounded,
       AppColors.successLight,
       AppColors.success,
     ),
-    'AVALIACAO_RECEBIDA' => (
+    'PROPOSTA_RECUSADA' || 'SOLICITACAO_CANCELADA' || 'OS_CANCELADA' => (
+      Icons.cancel_rounded,
+      AppColors.errorLight,
+      AppColors.error,
+    ),
+    'OS_AGENDADA' || 'OS_EM_ANDAMENTO' => (
+      Icons.calendar_today_rounded,
+      AppColors.infoLight,
+      AppColors.info,
+    ),
+    'NOVA_AVALIACAO' => (
       Icons.star_rounded,
       AppColors.primaryLight,
       AppColors.warning,
@@ -346,11 +363,6 @@ class _NotifTile extends StatelessWidget {
       AppColors.errorLight,
       AppColors.error,
     ),
-    'LEMBRETE_SERVICO' => (
-      Icons.calendar_today_rounded,
-      AppColors.infoLight,
-      AppColors.info,
-    ),
     'DISPUTA_ABERTA' => (
       Icons.gavel_rounded,
       AppColors.errorLight,
@@ -363,22 +375,28 @@ class _NotifTile extends StatelessWidget {
     ),
   };
 
+  /// `entidade` é definida pelo backend conforme quem recebe (cliente ou
+  /// prestador), então o destino não depende do papel ativo no app.
   void _deepLink(BuildContext context, NotificationModel n) {
     if (n.entidadeId == null) return;
-    final entityId = Uri.encodeComponent(n.entidadeId!);
-    switch (n.tipo) {
-      case 'NOVA_MENSAGEM':
+    final id = Uri.encodeComponent(n.entidadeId!);
+    switch (n.entidade) {
+      case 'ordem_cliente':
+        context.push('/client/orders/$id');
+      case 'ordem_prestador':
+        context.push('/provider/orders/$id');
+      case 'solicitacao_cliente':
+        context.push('/client/requests/$id');
+      case 'solicitacao_prestador':
+        context.push('/provider/requests/$id');
+      case 'chat_cliente' || 'chat_prestador':
         context.push(
-          '/chat/$entityId',
-          extra: {'otherName': 'Usuário', 'codigoOs': ''},
+          '/chat/$id',
+          extra: {'souPrestador': n.entidade == 'chat_prestador'},
         );
-      case 'PAGAMENTO_LIBERADO':
-      case 'PROPOSTA_ACEITA':
-        context.push('/provider/orders/$entityId');
-      case 'AVALIACAO_RECEBIDA':
-        context.push('/provider/orders/$entityId');
-      case 'KYC_APROVADO':
-      case 'KYC_RECUSADO':
+      case 'disputa':
+        context.push('/disputes/$id');
+      case 'verificacao':
         context.push('/onboarding/kyc');
     }
   }

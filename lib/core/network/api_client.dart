@@ -6,8 +6,8 @@ class ApiClient {
   // Em desenvolvimento, use --dart-define=API_BASE_URL com o IP da maquina.
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    // defaultValue: 'http://10.0.0.111:8000/api/v1',
-    defaultValue: 'https://api.appworkin.com.br/api/v1',
+    // defaultValue: 'http://10.0.0.1:8000/api/v1',
+    defaultValue: 'http://192.168.1.5:8000/api/v1',
   );
 
   static Dio? _dio;
