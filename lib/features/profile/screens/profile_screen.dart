@@ -7,10 +7,12 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../auth/models/user_model.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../notifications/widgets/notification_bell_icon.dart';
 
 import '../../providers/providers/provider_profile_provider.dart';
 import '../../requests/models/request_model.dart';
 import '../../requests/screens/requests_list_screen.dart';
+import '../../reviews/screens/sent_reviews_screen.dart';
 import 'addresses_screen.dart';
 
 class _RequestsSummary {
@@ -79,6 +81,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
       ),
     );
+    final sentReviewsCount = widget.isProvider
+        ? null
+        : ref.watch(
+            // -1: falhou ao carregar; null: carregando.
+            sentReviewsProvider.select(
+              (r) => r.hasError ? -1 : r.valueOrNull?.length,
+            ),
+          );
     final requestsSummary = widget.isProvider
         ? null
         : ref.watch(
@@ -146,10 +156,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           color: const Color(0xFFF5F5F5),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Icon(
-                          Icons.notifications_outlined,
-                          size: 20,
-                          color: Color(0xFF1A1A1A),
+                        child: const Center(
+                          child: NotificationBellIcon(color: Color(0xFF1A1A1A)),
                         ),
                       ),
                     ),
@@ -260,7 +268,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     _Item(
                       icon: Icons.star_outline_rounded,
                       title: 'Avaliações que enviei',
-                      subtitle: '11 prestadores avaliados',
+                      subtitle: switch (sentReviewsCount) {
+                        null => 'Carregando...',
+                        -1 => 'Veja os prestadores que você avaliou',
+                        0 => 'Nenhuma avaliação enviada',
+                        1 => '1 prestador avaliado',
+                        final n => '$n prestadores avaliados',
+                      },
                       onTap: () => context.push('/profile/reviews'),
                     ),
                   ],

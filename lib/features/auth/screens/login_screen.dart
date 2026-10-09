@@ -113,169 +113,181 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return Scaffold(
       backgroundColor: AppColors.surface,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 40),
-                Row(
-                  children: [
-                    Container(
-                      width: 56,
-                      height: 56,
-                      decoration: BoxDecoration(
-                        color: Colors.transparent,
-                        borderRadius: BorderRadius.circular(12),
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              color: Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Image.asset(
+                              'assets/images/workin_logo.png',
+                              width: 56,
+                              height: 56,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Text(
+                            'workin.',
+                            style: TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textPrimary,
+                              letterSpacing: -0.5,
+                            ),
+                          ),
+                        ],
                       ),
-                      child: Image.asset(
-                        'assets/images/workin_logo.png',
-                        width: 56,
-                        height: 56,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    const Text(
-                      'workin.',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 40),
-                const Text(
-                  'Bem-vindo\nde volta.',
-                  style: TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                    height: 1.1,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Encontre o profissional certo em segundos.',
-                  style: TextStyle(
-                    fontSize: 15,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 36),
-                AppTextField(
-                  label: 'E-MAIL',
-                  hint: 'seu@email.com',
-                  controller: _emailCtrl,
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  prefixIcon: const Icon(
-                    Icons.email_outlined,
-                    color: AppColors.textTertiary,
-                    size: 20,
-                  ),
-                  validator: (v) {
-                    final email = v?.trim() ?? '';
-                    if (email.isEmpty) return 'Informe o e-mail';
-                    if (!RegExp(
-                      r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                    ).hasMatch(email)) {
-                      return 'E-mail inválido';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                AppTextField(
-                  label: 'SENHA',
-                  hint: '••••••••',
-                  controller: _senhaCtrl,
-                  obscureText: true,
-                  textInputAction: TextInputAction.done,
-                  prefixIcon: const Icon(
-                    Icons.lock_outline,
-                    color: AppColors.textTertiary,
-                    size: 20,
-                  ),
-                  validator: (v) {
-                    if (v == null || v.isEmpty) return 'Informe a senha';
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () => context.push('/forgot-password'),
-                    child: const Text(
-                      'Esqueci minha senha',
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                AppButton(
-                  label: 'Entrar →',
-                  onPressed: _login,
-                  isLoading: carregando,
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    const Expanded(child: Divider()),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(
-                        'OU CONTINUE COM',
+                      const SizedBox(height: 28),
+                      const Text(
+                        'Bem-vindo\nde volta.',
                         style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textTertiary,
-                          letterSpacing: 1,
+                          fontSize: 32,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                          height: 1.1,
+                          letterSpacing: -0.5,
                         ),
                       ),
-                    ),
-                    const Expanded(child: Divider()),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                _SocialButton(
-                  label: 'Google',
-                  icon: Icons.g_mobiledata_rounded,
-                  onPressed: carregando ? null : _loginWithGoogle,
-                ),
-                const SizedBox(height: 32),
-                Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+                      const SizedBox(height: 8),
                       const Text(
-                        'Não tem conta? ',
-                        style: TextStyle(color: AppColors.textSecondary),
+                        'Encontre o profissional certo em segundos.',
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
-                      GestureDetector(
-                        onTap: () => context.push('/register'),
-                        child: const Text(
-                          'Criar conta',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
+                      const SizedBox(height: 28),
+                      AppTextField(
+                        label: 'E-MAIL',
+                        hint: 'seu@email.com',
+                        controller: _emailCtrl,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        prefixIcon: const Icon(
+                          Icons.email_outlined,
+                          color: AppColors.textTertiary,
+                          size: 20,
+                        ),
+                        validator: (v) {
+                          final email = v?.trim() ?? '';
+                          if (email.isEmpty) return 'Informe o e-mail';
+                          if (!RegExp(
+                            r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                          ).hasMatch(email)) {
+                            return 'E-mail inválido';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      AppTextField(
+                        label: 'SENHA',
+                        hint: '••••••••',
+                        controller: _senhaCtrl,
+                        obscureText: true,
+                        textInputAction: TextInputAction.done,
+                        prefixIcon: const Icon(
+                          Icons.lock_outline,
+                          color: AppColors.textTertiary,
+                          size: 20,
+                        ),
+                        validator: (v) {
+                          if (v == null || v.isEmpty) return 'Informe a senha';
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 4),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: () => context.push('/forgot-password'),
+                          child: const Text(
+                            'Esqueci minha senha',
+                            style: TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
+                      ),
+                      const SizedBox(height: 12),
+                      AppButton(
+                        label: 'Entrar →',
+                        onPressed: _login,
+                        isLoading: carregando,
+                      ),
+                      const SizedBox(height: 24),
+                      Row(
+                        children: [
+                          const Expanded(child: Divider()),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Text(
+                              'OU CONTINUE COM',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: AppColors.textTertiary,
+                                letterSpacing: 1,
+                              ),
+                            ),
+                          ),
+                          const Expanded(child: Divider()),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      _SocialButton(
+                        label: 'Google',
+                        icon: Icons.g_mobiledata_rounded,
+                        onPressed: carregando ? null : _loginWithGoogle,
                       ),
                     ],
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
+            // Fora da rolagem: sempre visível, em qualquer tamanho de tela.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Não tem conta? ',
+                    style: TextStyle(color: AppColors.textSecondary),
+                  ),
+                  TextButton(
+                    onPressed: () => context.push('/register'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      minimumSize: const Size(0, 40),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      'Criar conta',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -6,6 +6,7 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/home_notice.dart';
 import '../../../core/widgets/solicitante_info.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../notifications/widgets/notification_bell_icon.dart';
 import '../../requests/models/request_model.dart';
 import '../../schedule/providers/schedule_provider.dart';
 import '../../schedule/widgets/agenda_home_card.dart';
@@ -117,11 +118,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                                 color: AppColors.primary,
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: const Icon(
-                                Icons.notifications_outlined,
-                                size: 20,
-                                color: Colors.white,
-                              ),
+                              child: const NotificationBellIcon(),
                             ),
                           ),
                         ),

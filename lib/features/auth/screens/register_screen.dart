@@ -304,6 +304,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   textInputAction: TextInputAction.next,
                   validator: _validarSenha,
                 ),
+                const SizedBox(height: 8),
+                _RequisitosSenha(controller: _controladorSenha),
                 const SizedBox(height: 16),
                 AppTextField(
                   label: 'CONFIRMAR SENHA',
@@ -401,6 +403,76 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Mesmas regras de [_RegisterScreenState._validarSenha], marcadas
+/// conforme a senha é digitada.
+final List<(String, bool Function(String))> _requisitos = [
+  ('Pelo menos 8 caracteres', (s) => s.length >= 8),
+  ('Uma letra maiúscula', (s) => s.contains(RegExp(r'[A-Z]'))),
+  ('Uma letra minúscula', (s) => s.contains(RegExp(r'[a-z]'))),
+  ('Um número', (s) => s.contains(RegExp(r'[0-9]'))),
+  (
+    'Um caractere especial',
+    (s) => s.contains(RegExp(r'[!@#$%^&*(),.?":{}|<>\-_=+\[\]\\/;]')),
+  ),
+  ('Sem espaços', (s) => s.isNotEmpty && !s.contains(RegExp(r'\s'))),
+];
+
+class _RequisitosSenha extends StatelessWidget {
+  const _RequisitosSenha({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (_, valor, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (texto, atende) in _requisitos)
+            _ItemRequisito(texto: texto, ok: atende(valor.text)),
+        ],
+      ),
+    );
+  }
+}
+
+class _ItemRequisito extends StatelessWidget {
+  const _ItemRequisito({required this.texto, required this.ok});
+
+  final String texto;
+  final bool ok;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        children: [
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            child: Icon(
+              ok ? Icons.check_circle_rounded : Icons.cancel_rounded,
+              key: ValueKey(ok),
+              size: 18,
+              color: ok ? AppColors.success : AppColors.textTertiary,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            texto,
+            style: TextStyle(
+              fontSize: 12,
+              color: ok ? AppColors.success : AppColors.textSecondary,
+              fontWeight: ok ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
+        ],
       ),
     );
   }

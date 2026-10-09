@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -351,9 +352,12 @@ class _Header extends StatelessWidget {
                   ),
                 ),
               ),
-              _HeaderButton(
-                icon: Icons.more_horiz_rounded,
-                onTap: () => _showProfileMenu(context),
+              Tooltip(
+                message: 'Denunciar perfil',
+                child: _HeaderButton(
+                  icon: Icons.flag_outlined,
+                  onTap: () => _showReportSheet(context),
+                ),
               ),
             ],
           ),
@@ -428,26 +432,177 @@ class _Header extends StatelessWidget {
     );
   }
 
-  void _showProfileMenu(BuildContext context) {
+  void _showReportSheet(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => SafeArea(
+      builder: (_) => _ReportSheet(prestadorId: provider.id),
+    );
+  }
+}
+
+class _ReportSheet extends StatefulWidget {
+  final String prestadorId;
+
+  const _ReportSheet({required this.prestadorId});
+
+  @override
+  State<_ReportSheet> createState() => _ReportSheetState();
+}
+
+class _ReportSheetState extends State<_ReportSheet> {
+  static const _motivos = {
+    'PERFIL_FALSO': 'Perfil falso',
+    'GOLPE': 'Golpe ou fraude',
+    'COMPORTAMENTO_ABUSIVO': 'Comportamento abusivo',
+    'CONTEUDO_INADEQUADO': 'Conteúdo inadequado',
+    'OUTRO': 'Outro',
+  };
+
+  final _descricaoCtrl = TextEditingController();
+  String? _motivo;
+  bool _enviando = false;
+
+  /// Exibido dentro da folha: um SnackBar ficaria escondido atrás dela.
+  String? _erro;
+
+  @override
+  void dispose() {
+    _descricaoCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _enviar() async {
+    setState(() {
+      _enviando = true;
+      _erro = null;
+    });
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ApiClient.dio.post(
+        '/reports',
+        data: {
+          'prestador_id': widget.prestadorId,
+          'motivo': _motivo,
+          'descricao': _descricaoCtrl.text.trim(),
+        },
+      );
+      if (!mounted) return;
+      Navigator.pop(context);
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Denúncia enviada. Nossa equipe vai analisar.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } on DioException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _enviando = false;
+        _erro = ApiException.fromDio(e).message;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        MediaQuery.viewInsetsOf(context).bottom + 20,
+      ),
+      child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ListTile(
-              leading: const Icon(Icons.share_outlined),
-              title: const Text('Compartilhar perfil'),
-              onTap: () => Navigator.pop(context),
+            const Text(
+              'Denunciar perfil',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
             ),
-            ListTile(
-              leading: const Icon(Icons.flag_outlined, color: AppColors.error),
-              title: const Text(
-                'Denunciar',
-                style: TextStyle(color: AppColors.error),
+            const SizedBox(height: 4),
+            const Text(
+              'Sua denúncia é anônima para o prestador.',
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 8),
+            RadioGroup<String>(
+              groupValue: _motivo,
+              onChanged: (v) => setState(() => _motivo = v),
+              child: Column(
+                children: [
+                  for (final MapEntry(:key, :value) in _motivos.entries)
+                    RadioListTile<String>(
+                      value: key,
+                      title: Text(value),
+                      contentPadding: EdgeInsets.zero,
+                      activeColor: AppColors.primary,
+                    ),
+                ],
               ),
-              onTap: () => Navigator.pop(context),
+            ),
+            TextField(
+              controller: _descricaoCtrl,
+              maxLines: 3,
+              maxLength: 1000,
+              decoration: const InputDecoration(
+                hintText: 'Conte o que aconteceu (opcional)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            if (_erro != null) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.errorLight,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppColors.error.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      size: 18,
+                      color: AppColors.error,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _erro!,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.error,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 4),
+            ],
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: _motivo == null || _enviando ? null : _enviar,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.error,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              child: _enviando
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text('Enviar denúncia'),
             ),
           ],
         ),
