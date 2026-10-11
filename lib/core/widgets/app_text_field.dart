@@ -133,9 +133,7 @@ class _AppTextFieldState extends State<AppTextField> {
             suffixIcon: widget.obscureText
                 ? IconButton(
                     icon: WorkinIcon(
-                      _obscure
-                          ? WorkinIcons.ocultar
-                          : WorkinIcons.mostrar,
+                      _obscure ? WorkinIcons.ocultar : WorkinIcons.mostrar,
                       color: AppColors.textTertiary,
                     ),
                     onPressed: () => setState(() => _obscure = !_obscure),

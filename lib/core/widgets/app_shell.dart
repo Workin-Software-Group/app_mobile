@@ -215,7 +215,6 @@ class _NavButtonState extends State<_NavButton> {
                     key: ValueKey(widget.selected),
                     size: 22,
                     color: color,
-                    accentColor: widget.selected ? null : Colors.transparent,
                   ),
                 ),
                 const SizedBox(height: 2),

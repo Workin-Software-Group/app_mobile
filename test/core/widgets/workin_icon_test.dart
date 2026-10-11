@@ -19,7 +19,7 @@ void main() {
     for (final icon in WorkinIcons.values) {
       final svg = await rootBundle.loadString(icon.asset);
       expect(svg, contains('<svg'), reason: icon.name);
-      expect(svg.contains('#D98CF0'), !icon.isLinha, reason: icon.name);
+      expect(svg, isNot(contains('#D98CF0')), reason: icon.name);
     }
   });
 
@@ -79,38 +79,6 @@ void main() {
       ),
     );
     expect(tester.widget<SvgPicture>(find.byType(SvgPicture)).width, 24);
-  });
-
-  testWidgets('accentColor troca a mancha via ColorMapper', (tester) async {
-    await tester.pumpWidget(
-      _app(const WorkinIcon(WorkinIcons.sino, accentColor: Colors.green)),
-    );
-    final mapper = _loader(tester).colorMapper!;
-    expect(
-      mapper.substitute(null, 'path', 'fill', kWorkinIconAccent),
-      Colors.green,
-    );
-    expect(
-      mapper.substitute(null, 'path', 'fill', const Color(0xFFFFFFFF)),
-      const Color(0xFFFFFFFF),
-    );
-  });
-
-  testWidgets('sem accentColor não instala ColorMapper', (tester) async {
-    await tester.pumpWidget(_app(const WorkinIcon(WorkinIcons.sino)));
-    expect(_loader(tester).colorMapper, isNull);
-  });
-
-  test('mappers com mesma cor são iguais; cores diferentes não', () {
-    expect(workinAccentMapper(Colors.green), workinAccentMapper(Colors.green));
-    expect(
-      workinAccentMapper(Colors.green).hashCode,
-      workinAccentMapper(Colors.green).hashCode,
-    );
-    expect(
-      workinAccentMapper(Colors.green),
-      isNot(workinAccentMapper(Colors.blue)),
-    );
   });
 
   testWidgets('semântica: decorativo some, com label é anunciado', (
@@ -182,30 +150,24 @@ void main() {
       mapper.substitute(null, 'circle', 'fill', kWorkinIconMask),
       Colors.black,
     );
-    expect(
-      mapper.substitute(null, 'path', 'fill', kWorkinIconAccent),
-      kWorkinIconAccent,
-    );
+    expect(mapper.substitute(null, 'path', 'fill', Colors.red), Colors.red);
   });
 
-  testWidgets('opacidade do IconTheme também se aplica à mancha', (
-    tester,
-  ) async {
+  testWidgets('sem maskColor não instala ColorMapper', (tester) async {
+    await tester.pumpWidget(_app(const WorkinIcon(WorkinIcons.sino)));
+    expect(_loader(tester).colorMapper, isNull);
+  });
+
+  testWidgets('opacidade do IconTheme vai só para o traço', (tester) async {
     await tester.pumpWidget(
       _app(
         const IconTheme(
-          data: IconThemeData(opacity: 0.5),
+          data: IconThemeData(color: Colors.black, opacity: 0.5),
           child: WorkinIcon(WorkinIcons.sino),
         ),
       ),
     );
-    final mapped = _loader(
-      tester,
-    ).colorMapper!.substitute(null, 'path', 'fill', kWorkinIconAccent);
-    expect(mapped.a, closeTo(0.5, 0.01));
-    expect(
-      mapped.withValues(alpha: 1).toARGB32(),
-      kWorkinIconAccent.toARGB32(),
-    );
+    expect(_loader(tester).colorMapper, isNull);
+    expect(_loader(tester).theme!.currentColor.a, closeTo(0.5, 0.01));
   });
 }

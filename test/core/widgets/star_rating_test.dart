@@ -9,12 +9,15 @@ List<WorkinIcons> _estrelas(WidgetTester tester) => tester
     .toList();
 
 Future<void> _render(WidgetTester tester, double nota) => tester.pumpWidget(
-  MaterialApp(home: Scaffold(body: StarRating(rating: nota))),
+  MaterialApp(
+    home: Scaffold(body: StarRating(rating: nota)),
+  ),
 );
 
 void main() {
-  testWidgets('StarRating usa ícones Workin: 3,5 → 3 cheias, 1 meia, 1 vazia',
-      (tester) async {
+  testWidgets('StarRating usa ícones Workin: 3,5 → 3 cheias, 1 meia, 1 vazia', (
+    tester,
+  ) async {
     await _render(tester, 3.5);
     expect(_estrelas(tester), [
       WorkinIcons.estrelaCheia,
@@ -25,8 +28,9 @@ void main() {
     ]);
   });
 
-  testWidgets('4,2 → 4 cheias e 1 vazia (abaixo de 0,25 não vira meia)',
-      (tester) async {
+  testWidgets('4,2 → 4 cheias e 1 vazia (abaixo de 0,25 não vira meia)', (
+    tester,
+  ) async {
     await _render(tester, 4.2);
     expect(_estrelas(tester), [
       ...List.filled(4, WorkinIcons.estrelaCheia),

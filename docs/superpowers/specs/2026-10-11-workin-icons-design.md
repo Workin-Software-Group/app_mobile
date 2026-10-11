@@ -4,6 +4,8 @@
 **Branch:** `feature/workin-icons` (a partir de `develop`)
 **Status:** aguardando revisão
 
+> **Atualização (2026-10-11):** a pedido do usuário, o app usa os ícones **só com o traço**: a mancha lilás foi retirada (o gerador a descarta e o `WorkinIcon` não tem mais `accentColor`). A landing page continua com a mancha. As menções à mancha abaixo valem para o site; no app, "ilustrados" e "linha" diferem apenas na espessura do traço (3 e 3,5). Ícones com recorte: agenda, anotacao, documentoVerificado, emailNovo, prancheta.
+
 ## Objetivo
 
 Substituir todos os ícones Material (`Icons.*`) do app por um conjunto próprio da Workin, no mesmo estilo dos ícones já usados na landing page (appworkin.com.br): traço com pontas arredondadas e, nos ícones de conteúdo, uma "mancha" de cor deslocada atrás do desenho. O objetivo é deixar o app mais humano, menos genérico e visualmente coerente com o site.

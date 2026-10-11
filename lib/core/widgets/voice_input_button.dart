@@ -132,7 +132,11 @@ class _VoiceInputButtonState extends State<VoiceInputButton> {
       tooltip: _listening ? widget.listeningTooltip : widget.tooltip,
       onPressed: _toggle,
       style: searchBarIconStyle(color: color),
-      icon: WorkinIcon(WorkinIcons.microfone, size: widget.iconSize, color: color),
+      icon: WorkinIcon(
+        WorkinIcons.microfone,
+        size: widget.iconSize,
+        color: color,
+      ),
     );
   }
 }

@@ -3,7 +3,8 @@
 Uso: python -I gerar_icones.py <landing_components_dir> <saida_assets_icons_dir>
 
 - Converte os 24 ícones do site (service-icons.tsx / feature-icons.tsx) para SVG.
-- Escreve os ícones novos da Fase 1 (ilustrados) e todos os de linha.
+- Escreve os ícones novos (ilustrados) e todos os de linha.
+- No app os ícones saem só com o traço: a mancha (ACCENT) é descartada.
 """
 import re
 import sys
@@ -83,7 +84,7 @@ ILUSTRADOS = {
 <rect x="5" y="11" width="32" height="24" rx="3"/>
 <path d="M6 13l15 11 15-11"/>
 <circle {M} cx="38" cy="11" r="6.5"/>
-<circle fill="{ACCENT}" cx="38" cy="11" r="4"/>''',
+<circle {F} stroke="none" cx="38" cy="11" r="4"/>''',
     "email_lido": f'''<path {A} d="M9 25l19-13 19 13v19H9z"/>
 <path d="M5 20l19-13 19 13v20q0 2-2 2H7q-2 0-2-2z"/>
 <path d="M5 20l19 13 19-13"/>''',
@@ -212,6 +213,11 @@ LINHA = {
 }
 
 
+def sem_mancha(inner: str) -> str:
+    """O app usa só o traço: remove os elementos da mancha (o site mantém)."""
+    return "\n".join(l for l in inner.strip().split("\n") if A not in l)
+
+
 def svg(inner: str, stroke: float) -> str:
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" '
@@ -267,7 +273,7 @@ def main() -> None:
     (dest / "linha").mkdir(parents=True, exist_ok=True)
     ilustrados = {**site_icons(components), **ILUSTRADOS}
     for name, inner in ilustrados.items():
-        (dest / "ilustrados" / f"{name}.svg").write_text(svg(inner, STROKE_ILUSTRADO), encoding="utf-8")
+        (dest / "ilustrados" / f"{name}.svg").write_text(svg(sem_mancha(inner), STROKE_ILUSTRADO), encoding="utf-8")
     for name, inner in LINHA.items():
         (dest / "linha" / f"{name}.svg").write_text(svg(inner, STROKE_LINHA), encoding="utf-8")
     print(f"{len(ilustrados)} ilustrados, {len(LINHA)} linha")
