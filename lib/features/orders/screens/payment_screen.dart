@@ -12,6 +12,7 @@ import '../providers/order_detail_provider.dart';
 import '../providers/ordens_pagas.dart';
 import '../services/order_schedule_service.dart';
 import 'orders_list_screen.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 class PaymentScreen extends ConsumerStatefulWidget {
   final String orderId;
@@ -153,7 +154,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                   _PayMethodCard(
                     value: 'PIX',
                     groupValue: _method,
-                    icon: Icons.pix_rounded,
+                    icon: const Icon(Icons.pix_rounded),
                     title: 'PIX',
                     subtitle: 'Aprovação na hora · sem taxa',
                     badge: 'INSTANTÂNEO',
@@ -164,7 +165,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                   _PayMethodCard(
                     value: 'CARTAO',
                     groupValue: _method,
-                    icon: Icons.credit_card_rounded,
+                    icon: const WorkinIcon(WorkinIcons.cartao),
                     title: 'Cartão de crédito',
                     subtitle: 'Mastercard ·4521 até 12x',
                     onTap: (v) => setState(() => _method = v),
@@ -173,7 +174,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                   _PayMethodCard(
                     value: 'BOLETO',
                     groupValue: _method,
-                    icon: Icons.receipt_outlined,
+                    icon: const WorkinIcon(WorkinIcons.recibo),
                     title: 'Boleto',
                     subtitle: 'Vence em 3 dias úteis',
                     onTap: (v) => setState(() => _method = v),
@@ -193,8 +194,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(
-                          Icons.lock_rounded,
+                        const WorkinIcon(
+                          WorkinIcons.cadeado,
                           color: AppColors.info,
                           size: 18,
                         ),
@@ -434,7 +435,7 @@ class _ValueRow extends StatelessWidget {
 // ── Card de método de pagamento ────────────────────────────────────────────
 class _PayMethodCard extends StatelessWidget {
   final String value, groupValue, title, subtitle;
-  final IconData icon;
+  final Widget icon;
   final String? badge;
   final Color? badgeColor;
   final void Function(String) onTap;
@@ -476,10 +477,12 @@ class _PayMethodCard extends StatelessWidget {
                 color: sel ? AppColors.dark : AppColors.background,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(
-                icon,
-                size: 20,
-                color: sel ? AppColors.primary : AppColors.textSecondary,
+              child: IconTheme(
+                data: IconThemeData(
+                  size: 20,
+                  color: sel ? AppColors.primary : AppColors.textSecondary,
+                ),
+                child: icon,
               ),
             ),
             const SizedBox(width: 12),
@@ -547,8 +550,8 @@ class _PayMethodCard extends StatelessWidget {
                 ),
               ),
               child: sel
-                  ? const Icon(
-                      Icons.check_rounded,
+                  ? const WorkinIcon(
+                      WorkinIcons.confirmar,
                       size: 14,
                       color: AppColors.dark,
                     )

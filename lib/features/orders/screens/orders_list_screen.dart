@@ -15,6 +15,7 @@ import '../../requests/models/request_model.dart';
 import '../models/order_model.dart';
 import '../providers/ordens_pagas.dart';
 import '../services/order_response_parser.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 final ordersProvider =
     FutureProvider.family<List<OrderModel>, ({bool isProvider, String status})>(
@@ -526,8 +527,8 @@ class _PendingOrderCard extends StatelessWidget {
                   color: AppColors.primary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(
-                  Icons.hourglass_top_rounded,
+                child: const WorkinIcon(
+                  WorkinIcons.ampulheta,
                   color: AppColors.primary,
                 ),
               ),
@@ -575,8 +576,8 @@ class _PendingOrderCard extends StatelessWidget {
             ),
             child: Row(
               children: [
-                const Icon(
-                  Icons.edit_note_rounded,
+                const WorkinIcon(
+                  WorkinIcons.anotacao,
                   size: 20,
                   color: AppColors.textSecondary,
                 ),
@@ -613,7 +614,7 @@ class _PendingOrderCard extends StatelessWidget {
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: () => context.push('/client/requests'),
-              icon: const Icon(Icons.list_alt_rounded, size: 18),
+              icon: const WorkinIcon(WorkinIcons.prancheta, size: 18),
               label: const Text('Ver solicitações'),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 13),
@@ -693,7 +694,7 @@ class _OrderCard extends StatelessWidget {
                           _defaultIconBackground,
                       borderRadius: _iconRadius,
                     ),
-                    child: Icon(
+                    child: WorkinIcon(
                       _statusIcon(order.status),
                       color: accentColor,
                       size: 21,
@@ -732,8 +733,8 @@ class _OrderCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  const Icon(
-                    Icons.chevron_right_rounded,
+                  const WorkinIcon(
+                    WorkinIcons.chevronDireita,
                     color: AppColors.textTertiary,
                     size: 20,
                   ),
@@ -802,7 +803,7 @@ class _OrderCard extends StatelessWidget {
                   ],
                   if (order.dataAgendada != null)
                     _OrderMeta(
-                      icon: Icons.schedule_rounded,
+                      icon: WorkinIcons.relogio,
                       label: AppFormatters.dateTime(order.dataAgendada!),
                     ),
                 ],
@@ -811,8 +812,8 @@ class _OrderCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    const Icon(
-                      Icons.location_on_outlined,
+                    const WorkinIcon(
+                      WorkinIcons.localizacao,
                       size: 14,
                       color: AppColors.textTertiary,
                     ),
@@ -848,20 +849,20 @@ class _OrderCard extends StatelessWidget {
     _ => AppColors.primary,
   };
 
-  IconData _statusIcon(String status) => switch (status) {
-    'AGUARDANDO_PAGAMENTO' => Icons.payments_outlined,
-    'PAGAMENTO_CONFIRMADO' => Icons.verified_outlined,
-    'AGENDADO' => Icons.event_available_outlined,
-    'EM_ANDAMENTO' => Icons.handyman_outlined,
-    'CONCLUIDO' || 'FINALIZADO' => Icons.task_alt_rounded,
-    'CANCELADO' => Icons.cancel_outlined,
-    'EM_DISPUTA' => Icons.gavel_outlined,
-    _ => Icons.receipt_long_outlined,
+  WorkinIcons _statusIcon(String status) => switch (status) {
+    'AGUARDANDO_PAGAMENTO' => WorkinIcons.dinheiro,
+    'PAGAMENTO_CONFIRMADO' => WorkinIcons.seloVerificado,
+    'AGENDADO' => WorkinIcons.agendaConfirmada,
+    'EM_ANDAMENTO' => WorkinIcons.reparos,
+    'CONCLUIDO' || 'FINALIZADO' => WorkinIcons.check,
+    'CANCELADO' => WorkinIcons.cancelado,
+    'EM_DISPUTA' => WorkinIcons.balanca,
+    _ => WorkinIcons.recibo,
   };
 }
 
 class _OrderMeta extends StatelessWidget {
-  final IconData icon;
+  final WorkinIcons icon;
   final String label;
 
   const _OrderMeta({required this.icon, required this.label});
@@ -871,7 +872,7 @@ class _OrderMeta extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: AppColors.textTertiary),
+        WorkinIcon(icon, size: 14, color: AppColors.textTertiary),
         const SizedBox(width: 4),
         Text(
           label,

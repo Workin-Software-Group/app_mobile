@@ -15,6 +15,7 @@ import '../providers/ordens_pagas.dart';
 import '../services/order_schedule_service.dart';
 import '../../schedule/providers/schedule_provider.dart';
 import 'orders_list_screen.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 Future<void> _showCancelDialog(
   BuildContext context,
@@ -154,8 +155,8 @@ class OrderDetailScreen extends ConsumerWidget {
                     value: 'disputa',
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.gavel_rounded,
+                        WorkinIcon(
+                          WorkinIcons.balanca,
                           size: 18,
                           color: AppColors.error,
                         ),
@@ -172,8 +173,8 @@ class OrderDetailScreen extends ConsumerWidget {
                     value: 'cancelar',
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.cancel_outlined,
+                        WorkinIcon(
+                          WorkinIcons.cancelado,
                           size: 18,
                           color: AppColors.textSecondary,
                         ),
@@ -185,7 +186,7 @@ class OrderDetailScreen extends ConsumerWidget {
               ];
               if (items.isEmpty) return const SizedBox();
               return PopupMenuButton<String>(
-                icon: const Icon(Icons.more_horiz_rounded),
+                icon: const WorkinIcon(WorkinIcons.maisOpcoes),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -426,8 +427,8 @@ class _PersonCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: AppColors.border),
                 ),
-                child: const Icon(
-                  Icons.chat_bubble_outline_rounded,
+                child: const WorkinIcon(
+                  WorkinIcons.chat,
                   size: 18,
                   color: AppColors.textSecondary,
                 ),
@@ -441,8 +442,8 @@ class _PersonCard extends StatelessWidget {
               color: AppColors.primary,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
-              Icons.phone_rounded,
+            child: const WorkinIcon(
+              WorkinIcons.telefone,
               size: 18,
               color: AppColors.dark,
             ),
@@ -598,8 +599,8 @@ class _Timeline extends StatelessWidget {
                           : AppColors.border,
                     ),
                     child: done
-                        ? const Icon(
-                            Icons.check_rounded,
+                        ? const WorkinIcon(
+                            WorkinIcons.confirmar,
                             size: 13,
                             color: Colors.white,
                           )
@@ -684,8 +685,8 @@ class _AddressCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.location_on_rounded,
+          const WorkinIcon(
+            WorkinIcons.localizacao,
             color: AppColors.primary,
             size: 20,
           ),
