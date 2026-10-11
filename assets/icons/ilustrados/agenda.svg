@@ -2,6 +2,6 @@
 <rect fill="#D98CF0" stroke="none" x="10" y="14" width="27" height="25" rx="4" />
 <rect x="6" y="10" width="30" height="28" rx="4" />
 <path d="M14 6v8M28 6v8M6 18h30" />
-<circle fill="#FFFFFF" cx="35" cy="35" r="8.5" />
+<circle fill="#FFFFFE" cx="35" cy="35" r="8.5" />
 <path d="M35 30.5V35l3 2" />
 </svg>

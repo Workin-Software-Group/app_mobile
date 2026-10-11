@@ -4,6 +4,10 @@ import 'package:flutter_svg/flutter_svg.dart';
 /// Cor da "mancha" gravada nos SVGs ilustrados (ver tool/icones/gerar_icones.py).
 const Color kWorkinIconAccent = Color(0xFFD98CF0);
 
+/// Cor do "recorte" gravada nos SVGs (círculo/retângulo que esconde traços
+/// atrás de um selo). Padrão: branco; troque com [WorkinIcon.maskColor].
+const Color kWorkinIconMask = Color(0xFFFFFFFE);
+
 /// Ícones Workin. Ilustrados = traço + mancha; linha = só traço (controles).
 /// Para criar um ícone: adicione-o em tool/icones/gerar_icones.py, rode o
 /// script e inclua o valor aqui.
@@ -109,12 +113,14 @@ enum WorkinIcons {
 
 /// Substitui a mancha ([kWorkinIconAccent]) por [accent]. Igualdade por cor,
 /// porque o flutter_svg faz cache pelo loader (que inclui o mapper).
-ColorMapper workinAccentMapper(Color accent) => _AccentMapper(accent);
+ColorMapper workinAccentMapper(Color accent) =>
+    _WorkinColorMapper(accent: accent);
 
-class _AccentMapper extends ColorMapper {
-  const _AccentMapper(this.accent);
+class _WorkinColorMapper extends ColorMapper {
+  const _WorkinColorMapper({this.accent, this.mask});
 
-  final Color accent;
+  final Color? accent;
+  final Color? mask;
 
   @override
   Color substitute(
@@ -122,15 +128,21 @@ class _AccentMapper extends ColorMapper {
     String elementName,
     String attributeName,
     Color color,
-  ) =>
-      color.toARGB32() == kWorkinIconAccent.toARGB32() ? accent : color;
+  ) {
+    final argb = color.toARGB32();
+    if (accent != null && argb == kWorkinIconAccent.toARGB32()) return accent!;
+    if (mask != null && argb == kWorkinIconMask.toARGB32()) return mask!;
+    return color;
+  }
 
   @override
   bool operator ==(Object other) =>
-      other is _AccentMapper && other.accent.toARGB32() == accent.toARGB32();
+      other is _WorkinColorMapper &&
+      other.accent?.toARGB32() == accent?.toARGB32() &&
+      other.mask?.toARGB32() == mask?.toARGB32();
 
   @override
-  int get hashCode => accent.toARGB32().hashCode;
+  int get hashCode => Object.hash(accent?.toARGB32(), mask?.toARGB32());
 }
 
 /// Equivalente ao [Icon] para os [WorkinIcons]: herda tamanho, cor e
@@ -142,6 +154,7 @@ class WorkinIcon extends StatelessWidget {
     this.size,
     this.color,
     this.accentColor,
+    this.maskColor,
     this.semanticLabel,
   });
 
@@ -157,6 +170,10 @@ class WorkinIcon extends StatelessWidget {
   /// Use `Colors.transparent` para esconder a mancha.
   final Color? accentColor;
 
+  /// Cor do recorte (só em alguns ilustrados). Padrão: branco. Use a cor do
+  /// fundo ao desenhar sobre superfícies escuras.
+  final Color? maskColor;
+
   /// Texto para leitor de tela. Nulo = ícone decorativo.
   final String? semanticLabel;
 
@@ -168,13 +185,30 @@ class WorkinIcon extends StatelessWidget {
     final opacidade = theme.opacity ?? 1.0;
     if (opacidade != 1.0) cor = cor.withValues(alpha: cor.a * opacidade);
 
-    final picture = SvgPicture.asset(
-      icon.asset,
+    var accent = accentColor;
+    if (opacidade != 1.0) {
+      final base = accent ?? kWorkinIconAccent;
+      accent = base.withValues(alpha: base.a * opacidade);
+    }
+    final mapper = accent == null && maskColor == null
+        ? null
+        : _WorkinColorMapper(accent: accent, mask: maskColor);
+
+    // Igual ao Icon: caixa do tamanho pedido com o desenho centralizado, para
+    // não esticar quando o pai força uma caixa maior (ex.: prefixIcon).
+    final picture = SizedBox(
       width: tamanho,
       height: tamanho,
-      theme: SvgTheme(currentColor: cor),
-      colorMapper: accentColor == null ? null : workinAccentMapper(accentColor!),
-      excludeFromSemantics: true,
+      child: Center(
+        child: SvgPicture.asset(
+          icon.asset,
+          width: tamanho,
+          height: tamanho,
+          theme: SvgTheme(currentColor: cor),
+          colorMapper: mapper,
+          excludeFromSemantics: true,
+        ),
+      ),
     );
 
     if (semanticLabel == null) return ExcludeSemantics(child: picture);

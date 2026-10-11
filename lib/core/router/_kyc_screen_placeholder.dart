@@ -404,7 +404,12 @@ class _Etapa extends StatelessWidget {
                       width: 44,
                       height: 44,
                       color: AppColors.dark,
-                      child: WorkinIcon(icone, color: AppColors.primary, size: 22),
+                      child: WorkinIcon(
+                        icone,
+                        color: AppColors.primary,
+                        maskColor: AppColors.dark,
+                        size: 22,
+                      ),
                     ),
             ),
             const SizedBox(width: 14),

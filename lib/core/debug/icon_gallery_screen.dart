@@ -22,7 +22,11 @@ class IconGalleryScreen extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(child: Text(icon.name)),
-                _Amostra(icon: icon, fundo: AppColors.surface, cor: AppColors.textPrimary),
+                _Amostra(
+                  icon: icon,
+                  fundo: AppColors.surface,
+                  cor: AppColors.textPrimary,
+                ),
                 const SizedBox(width: 8),
                 _Amostra(
                   icon: icon,
@@ -63,9 +67,21 @@ class _Amostra extends StatelessWidget {
       ),
       child: Row(
         children: [
-          WorkinIcon(icon, size: 24, color: cor, accentColor: accent),
+          WorkinIcon(
+            icon,
+            size: 24,
+            color: cor,
+            accentColor: accent,
+            maskColor: fundo,
+          ),
           const SizedBox(width: 8),
-          WorkinIcon(icon, size: 48, color: cor, accentColor: accent),
+          WorkinIcon(
+            icon,
+            size: 48,
+            color: cor,
+            accentColor: accent,
+            maskColor: fundo,
+          ),
         ],
       ),
     );

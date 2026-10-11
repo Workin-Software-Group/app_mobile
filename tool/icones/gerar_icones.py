@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 ACCENT = "#D98CF0"
-MASK = "#FFFFFF"
+MASK = "#FFFFFE"  # trocável via WorkinIcon.maskColor
 STROKE_ILUSTRADO = 3
 STROKE_LINHA = 3.5
 

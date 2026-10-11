@@ -3,12 +3,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  List<File> svgs(String pasta) =>
-      Directory('assets/icons/$pasta')
-          .listSync()
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.svg'))
-          .toList();
+  List<File> svgs(String pasta) => Directory(
+    'assets/icons/$pasta',
+  ).listSync().whereType<File>().where((f) => f.path.endsWith('.svg')).toList();
 
   test('existem 54 ilustrados e 32 de linha', () {
     expect(svgs('ilustrados'), hasLength(54));
@@ -22,6 +19,8 @@ void main() {
       expect(s, contains('stroke="currentColor"'), reason: f.path);
       expect(s, contains('stroke-width="3"'), reason: f.path);
       expect(s, contains('#D98CF0'), reason: f.path);
+      // recorte usa #FFFFFE (trocável por WorkinIcon.maskColor), nunca branco puro
+      expect(s, isNot(contains('#FFFFFF')), reason: f.path);
     }
   });
 
@@ -30,7 +29,7 @@ void main() {
       final s = f.readAsStringSync();
       expect(s, contains('stroke-width="3.5"'), reason: f.path);
       expect(s, isNot(contains('#D98CF0')), reason: f.path);
-      expect(s, isNot(contains('#FFFFFF')), reason: f.path);
+      expect(s, isNot(contains('#FFFFFE')), reason: f.path);
     }
   });
 }
