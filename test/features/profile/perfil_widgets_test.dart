@@ -8,9 +8,8 @@ Widget _app(Widget w) => MaterialApp(
   home: Scaffold(body: SizedBox(width: 390, child: w)),
 );
 
-bool _temIcone(WidgetTester t, WorkinIcons i) => t
-    .widgetList<WorkinIcon>(find.byType(WorkinIcon))
-    .any((w) => w.icon == i);
+bool _temIcone(WidgetTester t, WorkinIcons i) =>
+    t.widgetList<WorkinIcon>(find.byType(WorkinIcon)).any((w) => w.icon == i);
 
 void main() {
   testWidgets('cabeçalho mostra nome e tipo de conta e é tocável', (
@@ -34,12 +33,7 @@ void main() {
 
   testWidgets('nome muito longo não estoura o layout', (tester) async {
     await tester.pumpWidget(
-      _app(
-        CabecalhoPerfil(
-          nome: 'Maria ' * 20,
-          tipoConta: 'Prestador',
-        ),
-      ),
+      _app(CabecalhoPerfil(nome: 'Maria ' * 20, tipoConta: 'Prestador')),
     );
     expect(tester.takeException(), isNull);
     final texto = tester.widget<Text>(find.textContaining('Maria'));

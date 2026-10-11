@@ -75,10 +75,7 @@ void main() {
   });
 
   test('prestador não verificado → verificar identidade', () {
-    final p = proximoPassoDoPerfil(
-      _user(tipo: 'PRESTADOR'),
-      isProvider: true,
-    )!;
+    final p = proximoPassoDoPerfil(_user(tipo: 'PRESTADOR'), isProvider: true)!;
     expect(p.percentual, 80);
     expect(p.texto, 'Verifique sua identidade');
     expect(p.rota, '/onboarding/kyc');

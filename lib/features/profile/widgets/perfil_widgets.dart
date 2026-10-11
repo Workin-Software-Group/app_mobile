@@ -210,11 +210,7 @@ class SeloPerfil extends StatelessWidget {
       ),
       child: Text(
         texto,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          color: cor,
-        ),
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: cor),
       ),
     );
   }
