@@ -31,6 +31,8 @@ Substituir todos os ícones Material (`Icons.*`) do app por um conjunto próprio
 ### Arquivos
 
 ```
+tool/icones/
+  gerar_icones.py         # gera todos os SVGs (fonte da verdade dos desenhos)
 assets/icons/
   ilustrados/<nome>.svg   # traço (currentColor) + mancha (cor fixa de acento)
   linha/<nome>.svg        # só traço (currentColor)
@@ -46,7 +48,9 @@ test/core/widgets/
 
 ### SVGs
 
-- `viewBox="0 0 48 48"`, `fill="none"`, `stroke="currentColor"`, `stroke-width="2"`, `stroke-linecap="round"`, `stroke-linejoin="round"`, o mesmo frame dos ícones do site (`components/service-icons.tsx` na landing page).
+- `viewBox="0 0 48 48"`, `fill="none"`, `stroke="currentColor"`, `stroke-linecap="round"`, `stroke-linejoin="round"`, o mesmo frame dos ícones do site (`components/service-icons.tsx` na landing page).
+- **Espessura do traço:** `stroke-width="3"` nos ilustrados e `"3.5"` nos de linha. O site usa 2 porque mostra os ícones a 48–56px; no app eles aparecem a 18–24px, e com 2 o traço ficava com ~1px (validado em protótipo).
+- **Fonte dos desenhos:** `tool/icones/gerar_icones.py` gera todos os SVGs. Ele converte os 24 ícones do site (lendo os `.tsx` da landing page) e contém os desenhos novos. Para criar ou ajustar um ícone, edite o script e rode de novo; não edite os `.svg` à mão.
 - **Mancha:** elemento(s) com `fill="#D98CF0"` e `stroke="none"`, desenhados antes do traço. É um lilás médio derivado do `AppColors.primary` (`#8A05BE`), com contraste suficiente sobre `AppColors.background` (`#F6F6F4`) e sobre `surface` branco. O valor final é validado na galeria.
 - **Máscaras** (como o relógio sobre o calendário): `fill="#FFFFFF"`. Isso pressupõe fundo branco ou claro, o que é verdade no tema atual.
 - Os ícones do nível linha não têm mancha nem máscara.
@@ -221,7 +225,7 @@ Os ícones `mecanico`, `mudancas`, `conversa` e `carteira` também entram no enu
 
 Para `star`/`star_outline`: em linhas de nota (1–5 estrelas) usar os ícones de linha; quando a estrela é ilustração de destaque (por exemplo, a CTA "avalie o serviço"), usar `estrela` ilustrada. A decisão é tomada por uso, durante a troca.
 
-As estrelas de nota preenchidas usam `fill="currentColor"` no próprio SVG, para que a cor dourada aplicada hoje continue funcionando.
+As estrelas de nota preenchidas usam `fill="currentColor"` no próprio SVG, para que a cor aplicada hoje pelo `StarRating` (`AppColors.primary` nas cheias, `AppColors.border` nas vazias) continue funcionando.
 
 ### Exceções (ficam fora deste projeto)
 
