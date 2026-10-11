@@ -6,6 +6,7 @@ import 'package:workin/core/widgets/app_text_field.dart';
 import 'package:workin/core/widgets/star_rating.dart';
 import 'package:workin/core/widgets/status_chip.dart';
 import 'package:workin/core/widgets/success_animation.dart';
+import 'package:workin/core/widgets/workin_icon.dart';
 
 void main() {
   Widget criarApp(Widget child) => MaterialApp(home: Scaffold(body: child));
@@ -53,7 +54,12 @@ void main() {
     await tester.pumpWidget(
       criarApp(const StarRating(rating: 8, maxStars: 5, showValue: true)),
     );
-    expect(find.byIcon(Icons.star_rounded), findsNWidgets(5));
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is WorkinIcon && w.icon == WorkinIcons.estrelaCheia,
+      ),
+      findsNWidgets(5),
+    );
     expect(find.text('5.0'), findsOneWidget);
   });
 

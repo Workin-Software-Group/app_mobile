@@ -9,6 +9,7 @@ import '../providers/schedule_provider.dart';
 import 'agendar_servico_sheet.dart';
 import 'schedule_event_tile.dart';
 import 'schedule_refresh_errors.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 class AgendaHomeCard extends ConsumerStatefulWidget {
   const AgendaHomeCard({super.key});
@@ -182,7 +183,7 @@ class _AgendaHomeCardState extends ConsumerState<AgendaHomeCard> {
             ),
           ),
           error: (_, _) => HomeNotice(
-            icon: Icons.refresh_rounded,
+            icon: WorkinIcons.atualizar,
             label: 'Não foi possível carregar a agenda. Tentar novamente',
             onTap: () => invalidateSchedule(ref),
           ),

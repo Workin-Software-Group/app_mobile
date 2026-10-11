@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
+import 'workin_icon.dart';
 
 class StarRating extends StatelessWidget {
   final double rating;
@@ -24,20 +25,20 @@ class StarRating extends StatelessWidget {
       children: [
         ...List.generate(totalEstrelas, (i) {
           if (i < nota.floor()) {
-            return Icon(
-              Icons.star_rounded,
+            return WorkinIcon(
+              WorkinIcons.estrelaCheia,
               size: size,
               color: AppColors.primary,
             );
           } else if (nota - i >= 0.25) {
-            return Icon(
-              Icons.star_half_rounded,
+            return WorkinIcon(
+              WorkinIcons.estrelaMeia,
               size: size,
               color: AppColors.primary,
             );
           }
-          return Icon(
-            Icons.star_outline_rounded,
+          return WorkinIcon(
+            WorkinIcons.estrelaVazia,
             size: size,
             color: AppColors.border,
           );

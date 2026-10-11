@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../constants/app_colors.dart';
+import 'workin_icon.dart';
 
 class ClientShell extends StatelessWidget {
   final Widget child;
@@ -108,31 +109,19 @@ class _FloatingNav extends StatelessWidget {
   });
 
   static const _clientItems = [
-    _NavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
-    _NavItem(Icons.list_alt_outlined, Icons.list_alt_rounded, 'Solicitação'),
-    _NavItem(Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'OS'),
-    _NavItem(
-      Icons.chat_bubble_outline_rounded,
-      Icons.chat_bubble_rounded,
-      'Chat',
-    ),
-    _NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'Perfil'),
+    _NavItem(WorkinIcons.casa, 'Home'),
+    _NavItem(WorkinIcons.prancheta, 'Solicitação'),
+    _NavItem(WorkinIcons.recibo, 'OS'),
+    _NavItem(WorkinIcons.chat, 'Chat'),
+    _NavItem(WorkinIcons.usuario, 'Perfil'),
   ];
 
   static const _providerItems = [
-    _NavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
-    _NavItem(Icons.list_alt_outlined, Icons.list_alt_rounded, 'Solicitações'),
-    _NavItem(
-      Icons.receipt_long_outlined,
-      Icons.receipt_long_rounded,
-      'Minhas OS',
-    ),
-    _NavItem(
-      Icons.chat_bubble_outline_rounded,
-      Icons.chat_bubble_rounded,
-      'Chat',
-    ),
-    _NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'Perfil'),
+    _NavItem(WorkinIcons.casa, 'Home'),
+    _NavItem(WorkinIcons.prancheta, 'Solicitações'),
+    _NavItem(WorkinIcons.recibo, 'Minhas OS'),
+    _NavItem(WorkinIcons.chat, 'Chat'),
+    _NavItem(WorkinIcons.usuario, 'Perfil'),
   ];
 
   @override
@@ -221,11 +210,12 @@ class _NavButtonState extends State<_NavButton> {
               children: [
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 180),
-                  child: Icon(
-                    widget.selected ? widget.item.activeIcon : widget.item.icon,
+                  child: WorkinIcon(
+                    widget.item.icon,
                     key: ValueKey(widget.selected),
                     size: 22,
                     color: color,
+                    accentColor: widget.selected ? null : Colors.transparent,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -251,9 +241,8 @@ class _NavButtonState extends State<_NavButton> {
 }
 
 class _NavItem {
-  final IconData icon;
-  final IconData activeIcon;
+  final WorkinIcons icon;
   final String label;
 
-  const _NavItem(this.icon, this.activeIcon, this.label);
+  const _NavItem(this.icon, this.label);
 }
