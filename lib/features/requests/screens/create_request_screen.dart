@@ -393,7 +393,10 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
         ),
         actions: [
           IconButton(
-            icon: const WorkinIcon(WorkinIcons.fechar, color: AppColors.textPrimary),
+            icon: const WorkinIcon(
+              WorkinIcons.fechar,
+              color: AppColors.textPrimary,
+            ),
             onPressed: () => context.go('/client'),
           ),
         ],
@@ -1353,11 +1356,7 @@ class _LoadInlineError extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const WorkinIcon(
-            WorkinIcons.erro,
-            size: 18,
-            color: AppColors.error,
-          ),
+          const WorkinIcon(WorkinIcons.erro, size: 18, color: AppColors.error),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
