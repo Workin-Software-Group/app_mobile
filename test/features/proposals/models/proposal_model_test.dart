@@ -35,7 +35,7 @@ void main() {
       expect(proposal.prazoDias, 3);
       expect(proposal.mensagem, '123');
       expect(proposal.rodadaNegociacao, 2);
-      expect(proposal.criadoEm, DateTime.utc(2026, 7, 29, 10));
+      expect(proposal.criadoEm!.toUtc(), DateTime.utc(2026, 7, 29, 10));
       expect(proposal.clienteNome, 'Carla');
       expect(proposal.clienteFoto, 'https://example.com/carla.jpg');
     });

@@ -154,6 +154,14 @@ class CabecalhoDia extends StatelessWidget {
   }
 }
 
+// Tons escuros para TEXTO de status e selos (contraste AA, >= 4.5:1 no
+// branco). Os fundos dos selos continuam com as cores claras do AppColors.
+const corTextoSucesso = Color(0xFF1E8449);
+const corTextoUrgente = Color(0xFFC0392B);
+const corTextoMedia = Color(0xFF9A6200);
+const corTextoAviso = Color(0xFF9A6200);
+const corTextoInfo = Color(0xFF1F6FA8);
+
 /// Texto, cor e ícone do status de uma solicitação.
 class StatusVisual {
   const StatusVisual(this.texto, this.cor, this.icone);
@@ -171,7 +179,7 @@ StatusVisual statusDaSolicitacao(String status) => switch (status) {
   ),
   'FECHADA' => const StatusVisual(
     'Fechada',
-    AppColors.success,
+    corTextoSucesso,
     WorkinIcons.check,
   ),
   'CANCELADA' => const StatusVisual(
@@ -220,9 +228,10 @@ class CardSolicitacao extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // (texto, cor do texto, cor do fundo)
     final selo = switch (urgencia) {
-      'ALTA' => ('Urgente', AppColors.error),
-      'MEDIA' => ('Média', AppColors.warning),
+      'ALTA' => ('Urgente', corTextoUrgente, AppColors.error),
+      'MEDIA' => ('Média', corTextoMedia, AppColors.warning),
       _ => null,
     };
 
@@ -355,7 +364,7 @@ class CardSolicitacao extends StatelessWidget {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: selo.$2.withValues(alpha: 0.12),
+                              color: selo.$3.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(

@@ -21,7 +21,7 @@ void main() {
     expect(request.clienteId, '5');
     expect(request.totalPropostas, 7);
     expect(request.minhaPropostaId, '8');
-    expect(request.criadoEm, DateTime.utc(2026, 7, 29, 10));
+    expect(request.criadoEm!.toUtc(), DateTime.utc(2026, 7, 29, 10));
   });
 
   test('RequestModel usa valores seguros para payload invalido', () {

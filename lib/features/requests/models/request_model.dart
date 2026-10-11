@@ -1,3 +1,5 @@
+import '../../../core/utils/data_api.dart';
+
 class RequestModel {
   final String id;
   final String titulo;
@@ -107,8 +109,4 @@ int? _asNullableInt(Object? value) => switch (value) {
   _ => null,
 };
 
-DateTime? _asDateTime(Object? value) => value is DateTime
-    ? value
-    : value is String
-    ? DateTime.tryParse(value)
-    : null;
+DateTime? _asDateTime(Object? value) => dataDaApi(value);

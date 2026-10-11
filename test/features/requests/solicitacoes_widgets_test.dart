@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:workin/core/constants/app_colors.dart';
@@ -90,7 +92,7 @@ void main() {
     expect(statusDaSolicitacao('ABERTA').texto, 'Recebendo propostas');
     expect(statusDaSolicitacao('EM_NEGOCIACAO').texto, 'Em negociação');
     expect(statusDaSolicitacao('FECHADA').texto, 'Fechada');
-    expect(statusDaSolicitacao('FECHADA').cor, AppColors.success);
+    expect(statusDaSolicitacao('FECHADA').cor, corTextoSucesso);
     expect(statusDaSolicitacao('FECHADA').icone, WorkinIcons.check);
     expect(statusDaSolicitacao('CANCELADA').texto, 'Cancelada');
     expect(statusDaSolicitacao('QUALQUER').texto, 'Recebendo propostas');
@@ -201,5 +203,34 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
+  });
+
+  test('cores de texto de status com contraste suficiente (AA) no branco', () {
+    // Contraste WCAG contra branco: (1 + 0.05) / (L + 0.05).
+    double canal(double v) => v <= 0.03928
+        ? v / 12.92
+        : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+    double contraste(Color c) =>
+        1.05 /
+        (0.2126 * canal(c.r) +
+            0.7152 * canal(c.g) +
+            0.0722 * canal(c.b) +
+            0.05);
+
+    for (final s in ['ABERTA', 'EM_NEGOCIACAO', 'FECHADA', 'CANCELADA']) {
+      expect(
+        contraste(statusDaSolicitacao(s).cor),
+        greaterThanOrEqualTo(4.5),
+        reason: s,
+      );
+    }
+    for (final c in [
+      corTextoUrgente,
+      corTextoMedia,
+      corTextoAviso,
+      corTextoInfo,
+    ]) {
+      expect(contraste(c), greaterThanOrEqualTo(4.5), reason: '$c');
+    }
   });
 }

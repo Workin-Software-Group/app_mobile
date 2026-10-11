@@ -408,12 +408,12 @@ Widget _cardProposta(BuildContext context, ProposalModel proposal) {
     status: contraproposta
         ? const StatusVisual(
             'Contraproposta do cliente',
-            AppColors.warning,
+            corTextoAviso,
             WorkinIcons.conversa,
           )
         : const StatusVisual(
             'Aguardando resposta do cliente',
-            AppColors.info,
+            corTextoInfo,
             WorkinIcons.ampulheta,
           ),
     descricao:
