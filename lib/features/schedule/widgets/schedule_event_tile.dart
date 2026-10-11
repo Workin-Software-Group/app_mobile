@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/formatters.dart';
 import '../models/schedule_event.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 class ScheduleEventTile extends StatelessWidget {
   final ScheduleEvent event;
@@ -114,8 +115,8 @@ class ScheduleEventTile extends StatelessWidget {
                 ),
               ),
               if (!event.isBlock)
-                const Icon(
-                  Icons.chevron_right_rounded,
+                const WorkinIcon(
+                  WorkinIcons.chevronDireita,
                   color: AppColors.textTertiary,
                   size: 20,
                 ),

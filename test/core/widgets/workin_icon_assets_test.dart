@@ -7,8 +7,8 @@ void main() {
     'assets/icons/$pasta',
   ).listSync().whereType<File>().where((f) => f.path.endsWith('.svg')).toList();
 
-  test('existem 54 ilustrados e 32 de linha', () {
-    expect(svgs('ilustrados'), hasLength(54));
+  test('existem 64 ilustrados e 32 de linha', () {
+    expect(svgs('ilustrados'), hasLength(64));
     expect(svgs('linha'), hasLength(32));
   });
 

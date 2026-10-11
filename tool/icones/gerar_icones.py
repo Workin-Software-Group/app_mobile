@@ -134,6 +134,43 @@ ILUSTRADOS = {
     "cancelado": f'''<circle {A} cx="27" cy="27" r="16"/>
 <circle cx="23" cy="23" r="16"/>
 <path d="M17 17l12 12M29 17L17 29"/>''',
+    # ── Fase 2 ──
+    "relogio": f'''<circle {A} cx="27" cy="27" r="16"/>
+<circle cx="23" cy="23" r="16"/>
+<path d="M23 14v9l6 4"/>''',
+    "bloqueado": f'''<circle {A} cx="27" cy="27" r="16"/>
+<circle cx="23" cy="23" r="16"/>
+<path d="M12 12l22 22"/>''',
+    "dinheiro": f'''<rect {A} x="9" y="15" width="36" height="22" rx="3"/>
+<rect x="5" y="11" width="36" height="22" rx="3"/>
+<circle cx="23" cy="22" r="5"/>
+<path d="M11 17h.01M35 27h.01" stroke-width="4.5"/>''',
+    "anotacao": f'''<rect {A} x="12" y="12" width="24" height="30" rx="3"/>
+<rect x="8" y="8" width="24" height="30" rx="3"/>
+<path d="M14 16h12M14 22h12M14 28h6"/>
+<path {M} d="M37 21l5 5-14 14h-5v-5z"/>''',
+    "categoria": f'''<rect {A} x="10" y="10" width="15" height="15" rx="3"/>
+<circle {A} cx="38" cy="38" r="7.5"/>
+<rect x="6" y="6" width="15" height="15" rx="3"/>
+<rect x="27" y="6" width="15" height="15" rx="3"/>
+<rect x="6" y="27" width="15" height="15" rx="3"/>
+<circle cx="34.5" cy="34.5" r="7.5"/>''',
+    "acordo": f'''<path {A} d="M14 19l8-3 6 3 6-3 8 3v12l-10 9H22l-8-9z"/>
+<path d="M4 14h6v18H4M44 14h-6v18h6"/>
+<path d="M10 16l8-3 6 3 6-3 8 3v12l-10 9a3 3 0 0 1-4-1l-1-1a3 3 0 0 1-4-1l-1-1a3 3 0 0 1-3-3L10 28"/>
+<path d="M24 16l-6 6a2.5 2.5 0 0 0 3.5 3.5l5.5-4 6 5.5"/>''',
+    "info": f'''<circle {A} cx="27" cy="27" r="16"/>
+<circle cx="23" cy="23" r="16"/>
+<path d="M23 21v11"/>
+<path d="M23 15h.01" stroke-width="4.5"/>''',
+    "cartao": f'''<rect {A} x="9" y="15" width="36" height="24" rx="4"/>
+<rect x="5" y="11" width="36" height="24" rx="4"/>
+<path d="M5 19h36M11 28h8"/>''',
+    "telefone": f'''<path {A} transform="translate(3 3)" d="M14 6h6l3 9-4.5 3a24 24 0 0 0 11.5 11.5l3-4.5 9 3v6a4 4 0 0 1-4 4C21 38 10 27 10 10a4 4 0 0 1 4-4z"/>
+<path d="M14 6h6l3 9-4.5 3a24 24 0 0 0 11.5 11.5l3-4.5 9 3v6a4 4 0 0 1-4 4C21 38 10 27 10 10a4 4 0 0 1 4-4z"/>''',
+    "adicionar_local": f'''<circle {A} cx="27" cy="21" r="11"/>
+<path d="M24 43S10 29.5 10 19a14 14 0 0 1 28 0c0 10.5-14 24-14 24z"/>
+<path d="M24 13v12M18 19h12"/>''',
 }
 
 STAR = "M24 5.5l5.7 11.6 12.8 1.9-9.3 9 2.2 12.7L24 34.7l-11.4 6 2.2-12.7-9.3-9 12.8-1.9z"

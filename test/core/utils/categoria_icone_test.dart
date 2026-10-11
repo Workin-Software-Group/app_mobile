@@ -22,6 +22,10 @@ void main() {
       'Obras': WorkinIcons.pedreiro,
       'Mecânico': WorkinIcons.mecanico,
       'Mudança': WorkinIcons.mudancas,
+      'Elétrica': WorkinIcons.eletricista,
+      'Instalações elétricas': WorkinIcons.eletricista,
+      'Mecânica': WorkinIcons.mecanico,
+      'Jardinagem e paisagismo': WorkinIcons.jardineiro,
       'Outra coisa': WorkinIcons.reparos,
     };
     casos.forEach((nome, esperado) {

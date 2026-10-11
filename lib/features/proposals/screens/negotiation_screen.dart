@@ -11,6 +11,7 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../orders/screens/orders_list_screen.dart';
 import '../models/proposal_model.dart';
 import '../services/proposal_response_parser.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 final proposalHistoryProvider =
     FutureProvider.family<List<ProposalModel>, String>((ref, id) async {
@@ -429,7 +430,7 @@ class _TurnBanner extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Icons.bolt_rounded, color: AppColors.primary, size: 20),
+          const WorkinIcon(WorkinIcons.raio, color: AppColors.primary, size: 20),
         ],
       ),
     );
@@ -528,8 +529,8 @@ class _NegoBubble extends StatelessWidget {
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                Icons.check_circle_rounded,
+                              WorkinIcon(
+                                WorkinIcons.check,
                                 size: 14,
                                 color: AppColors.success,
                               ),
@@ -764,7 +765,7 @@ class _CounterSheet extends StatelessWidget {
               const Spacer(),
               IconButton(
                 onPressed: onCancel,
-                icon: const Icon(Icons.close_rounded, size: 20),
+                icon: const WorkinIcon(WorkinIcons.fechar, size: 20),
               ),
             ],
           ),
