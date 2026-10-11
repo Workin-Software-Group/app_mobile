@@ -14,6 +14,8 @@ ACCENT = "#D98CF0"
 MASK = "#FFFFFE"  # trocável via WorkinIcon.maskColor
 STROKE_ILUSTRADO = 3
 STROKE_LINHA = 3.5
+STROKE_NEGRITO = 4
+NEGRITO = ["casa", "prancheta", "recibo", "chat", "usuario"]  # barra de navegação
 
 A = f'fill="{ACCENT}" stroke="none"'  # mancha
 M = f'fill="{MASK}"'                  # máscara (corta traços atrás)
@@ -276,7 +278,12 @@ def main() -> None:
         (dest / "ilustrados" / f"{name}.svg").write_text(svg(sem_mancha(inner), STROKE_ILUSTRADO), encoding="utf-8")
     for name, inner in LINHA.items():
         (dest / "linha" / f"{name}.svg").write_text(svg(inner, STROKE_LINHA), encoding="utf-8")
-    print(f"{len(ilustrados)} ilustrados, {len(LINHA)} linha")
+    (dest / "negrito").mkdir(parents=True, exist_ok=True)
+    for name in NEGRITO:
+        (dest / "negrito" / f"{name}.svg").write_text(
+            svg(sem_mancha(ilustrados[name]), STROKE_NEGRITO), encoding="utf-8"
+        )
+    print(f"{len(ilustrados)} ilustrados, {len(LINHA)} linha, {len(NEGRITO)} negrito")
 
 
 if __name__ == "__main__":

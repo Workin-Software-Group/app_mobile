@@ -67,6 +67,7 @@ flutter:
     - assets/icons/
     - assets/icons/ilustrados/
     - assets/icons/linha/
+    - assets/icons/negrito/
     - assets/icon/
 
 flutter_launcher_icons:
