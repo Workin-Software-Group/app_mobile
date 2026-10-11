@@ -1,8 +1,8 @@
 """Troca Icons.* → WorkinIcons.* e Icon( → WorkinIcon( nos arquivos dados.
 
 Uso: python -I tool/icones/trocar_icones.py <arquivo.dart>...
-Ícones fora do MAP (ex.: pix, g_mobiledata) ficam intocados, e as linhas que
-os usam mantêm Icon(. Confira sempre com `flutter analyze` e revise o diff:
+Ícones fora do MAP (ex.: pix, g_mobiledata) ficam intocados, e as chamadas
+que os usam mantêm Icon( (mesmo quebradas em várias linhas). Confira sempre com `flutter analyze` e revise o diff:
 o script troca TODO IconData do arquivo por WorkinIcons.
 """
 import re
@@ -44,7 +44,9 @@ MAP = {
     "credit_card": "cartao", "phone": "telefone", "add_location_alt": "adicionarLocal",
 }
 
-ICON_RE = re.compile(r"(?<!Workin)Icons\.([a-z0-9_]+)")
+# Só a classe Icons do Material (não WorkinIcons, CupertinoIcons etc.).
+ICON_RE = re.compile(r"(?<![\w.])Icons\.([a-z0-9_]+)")
+CALL_RE = re.compile(r"(?<![\w.])Icon\(")
 
 
 def _novo(m: re.Match) -> str:
@@ -57,15 +59,19 @@ def _import(path: Path) -> str:
     return f"import '{'../' * rel.count('/')}core/widgets/workin_icon.dart';"
 
 
+def _trocar_chamadas(texto: str) -> str:
+    # Decide pela chamada, não pela linha: mantém Icon( se o 1º argumento
+    # (até a primeira vírgula ou parêntese) ainda é um Icons.* não mapeado.
+    def trocar(m: re.Match) -> str:
+        primeiro_arg = re.split(r"[,)]", texto[m.end():], maxsplit=1)[0]
+        return m.group(0) if ICON_RE.search(primeiro_arg) else "WorkinIcon("
+
+    return CALL_RE.sub(trocar, texto)
+
+
 def processar(path: Path) -> None:
     src = path.read_text(encoding="utf-8")
-    out = ICON_RE.sub(_novo, src)
-    linhas = []
-    for linha in out.split("\n"):
-        if not ICON_RE.search(linha):
-            linha = re.sub(r"(?<![\w.])Icon\(", "WorkinIcon(", linha)
-        linhas.append(linha)
-    out = "\n".join(linhas)
+    out = _trocar_chamadas(ICON_RE.sub(_novo, src))
     out = re.sub(r"\bIconData\b", "WorkinIcons", out)
     if out != src and "workin_icon.dart" not in out:
         partes = out.split("\n")
