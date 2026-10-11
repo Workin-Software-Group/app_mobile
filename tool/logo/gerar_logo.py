@@ -51,8 +51,9 @@ def main() -> None:
     icone.alpha_composite(pintar(alpha, PRETO, 1024, 0.22))
     icone.convert("RGB").save("assets/icon/app_icon.png", optimize=True)
 
-    # 0.19 de margem → conteúdo em 62% do lado, dentro da área segura de 66%.
-    pintar(alpha, PRETO, 1024, 0.19).save("assets/icon/app_icon_foreground.png", optimize=True)
+    # O flutter_launcher_icons ainda aplica inset de 16%: com 5% de margem o
+    # símbolo fica visível em ~61% do ícone, dentro da área segura de 66%.
+    pintar(alpha, PRETO, 1024, 0.05).save("assets/icon/app_icon_foreground.png", optimize=True)
     print("logo gerado")
 
 

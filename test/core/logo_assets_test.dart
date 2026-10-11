@@ -35,7 +35,7 @@ void main() {
     expect(i.tipo, 6);
   });
 
-  test('foreground cabe na área segura de 66% do ícone adaptativo', () {
+  test('foreground: tamanho visível entre 55% e 66% (área segura)', () {
     final r = Process.runSync('python', [
       '-I',
       '-c',
@@ -45,6 +45,11 @@ void main() {
     ]);
     expect(r.exitCode, 0, reason: '${r.stderr}');
     final lado = int.parse((r.stdout as String).trim());
-    expect(lado, lessThanOrEqualTo((1024 * 0.66).floor()));
+    // O flutter_launcher_icons aplica inset de 16% (ic_launcher.xml), então o
+    // tamanho visível é lado * 0.68. Deve caber na área segura (66%) sem
+    // ficar pequeno demais (>= 55%).
+    final efetivo = lado * 0.68;
+    expect(efetivo, lessThanOrEqualTo(1024 * 0.66));
+    expect(efetivo, greaterThanOrEqualTo(1024 * 0.55));
   });
 }

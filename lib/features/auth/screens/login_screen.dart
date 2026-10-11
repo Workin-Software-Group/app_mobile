@@ -135,7 +135,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Image.asset(
-                              'assets/images/workin_logo.png',
+                              'assets/images/logo_simbolo.png',
                               width: 56,
                               height: 56,
                             ),

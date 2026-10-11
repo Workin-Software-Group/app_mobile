@@ -83,7 +83,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                     borderRadius: BorderRadius.circular(24),
                   ),
                   child: Image.asset(
-                    'assets/images/workin_logo.png',
+                    'assets/images/logo_simbolo_branco.png',
                     width: 128,
                     height: 128,
                   ),
