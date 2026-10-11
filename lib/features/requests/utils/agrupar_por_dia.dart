@@ -1,4 +1,4 @@
-/// Agrupa itens por dia (hora local) para listas no estilo "Dom, 12/10/2026".
+// Agrupa itens por dia (hora local) para listas no estilo "Dom, 12/10/2026".
 
 const _diasDaSemana = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
