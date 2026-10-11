@@ -1,0 +1,36 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  List<File> svgs(String pasta) =>
+      Directory('assets/icons/$pasta')
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.svg'))
+          .toList();
+
+  test('existem 54 ilustrados e 32 de linha', () {
+    expect(svgs('ilustrados'), hasLength(54));
+    expect(svgs('linha'), hasLength(32));
+  });
+
+  test('ilustrados têm traço 3 e a mancha #D98CF0', () {
+    for (final f in svgs('ilustrados')) {
+      final s = f.readAsStringSync();
+      expect(s, contains('viewBox="0 0 48 48"'), reason: f.path);
+      expect(s, contains('stroke="currentColor"'), reason: f.path);
+      expect(s, contains('stroke-width="3"'), reason: f.path);
+      expect(s, contains('#D98CF0'), reason: f.path);
+    }
+  });
+
+  test('linha tem traço 3.5 e não tem mancha nem máscara', () {
+    for (final f in svgs('linha')) {
+      final s = f.readAsStringSync();
+      expect(s, contains('stroke-width="3.5"'), reason: f.path);
+      expect(s, isNot(contains('#D98CF0')), reason: f.path);
+      expect(s, isNot(contains('#FFFFFF')), reason: f.path);
+    }
+  });
+}
