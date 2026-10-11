@@ -11,6 +11,8 @@ import '../../../core/widgets/voice_input_button.dart';
 import '../../discovery/services/search_ia_service.dart';
 import 'requests_list_screen.dart';
 import '../services/request_response_parser.dart';
+import '../../../core/utils/categoria_icone.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 final categoriesProvider = FutureProvider<List<Map<String, dynamic>>>((
   ref,
@@ -520,8 +522,8 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            _iconForCat(c['nome'] as String? ?? ''),
+                          WorkinIcon(
+                            iconeDaCategoria(c['nome'] as String? ?? ''),
                             size: 14,
                             color: sel
                                 ? AppColors.dark
@@ -811,18 +813,6 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       borderSide: const BorderSide(color: AppColors.primary, width: 2),
     ),
   );
-
-  IconData _iconForCat(String name) {
-    final n = name.toLowerCase();
-    if (n.contains('elétri')) return Icons.bolt_rounded;
-    if (n.contains('encana')) return Icons.plumbing_rounded;
-    if (n.contains('reform')) return Icons.home_repair_service_rounded;
-    if (n.contains('limpez')) return Icons.cleaning_services_rounded;
-    if (n.contains('pintur')) return Icons.format_paint_rounded;
-    if (n.contains('jardin')) return Icons.yard_rounded;
-    if (n.contains('marce')) return Icons.carpenter_rounded;
-    return Icons.construction_rounded;
-  }
 
   void _goBack() {
     voltar(context, fallback: '/client/requests');
