@@ -52,7 +52,7 @@ test/core/widgets/
 - **Espessura do traço:** `stroke-width="3"` nos ilustrados e `"3.5"` nos de linha. O site usa 2 porque mostra os ícones a 48–56px; no app eles aparecem a 18–24px, e com 2 o traço ficava com ~1px (validado em protótipo).
 - **Fonte dos desenhos:** `tool/icones/gerar_icones.py` gera todos os SVGs. Ele converte os 24 ícones do site (lendo os `.tsx` da landing page) e contém os desenhos novos. Para criar ou ajustar um ícone, edite o script e rode de novo; não edite os `.svg` à mão.
 - **Mancha:** elemento(s) com `fill="#D98CF0"` e `stroke="none"`, desenhados antes do traço. É um lilás médio derivado do `AppColors.primary` (`#8A05BE`), com contraste suficiente sobre `AppColors.background` (`#F6F6F4`) e sobre `surface` branco. O valor final é validado na galeria.
-- **Máscaras** (como o relógio sobre o calendário): `fill="#FFFFFF"`. Isso pressupõe fundo branco ou claro, o que é verdade no tema atual.
+- **Máscaras** (como o relógio sobre o calendário): `fill="#FFFFFE"`, que vira branco por padrão. Sobre superfícies escuras, passe `maskColor` com a cor do fundo; o widget troca essa cor via `ColorMapper`.
 - Os ícones do nível linha não têm mancha nem máscara.
 
 ### Widget `WorkinIcon`
@@ -78,15 +78,16 @@ class WorkinIcon extends StatelessWidget {
   final double? size;          // padrão: IconTheme.of(context).size ?? 24
   final Color? color;          // traço; padrão: IconTheme.of(context).color
   final Color? accentColor;    // mancha; padrão: a cor do arquivo
+  final Color? maskColor;      // recorte (#FFFFFE); padrão: branco
   final String? semanticLabel; // acessibilidade; null = decorativo
 }
 ```
 
-- O tamanho e a cor padrão vêm do `IconTheme`, como o `Icon` do Flutter. Assim o widget funciona sem ajuste dentro de `IconButton`, `ListTile`, `NavigationBar`, `InputDecoration.prefixIcon` etc.
+- O tamanho e a cor padrão vêm do `IconTheme`, como o `Icon` do Flutter. Como no `Icon`, o desenho fica numa caixa do tamanho pedido e centralizado, então não estica quando o pai força uma caixa maior (por exemplo, `prefixIcon`). Assim o widget funciona sem ajuste dentro de `IconButton`, `ListTile`, `NavigationBar`, `InputDecoration.prefixIcon` etc.
 - O traço é aplicado via `SvgTheme(currentColor: color)`.
 - O `accentColor` troca a mancha via `ColorMapper` do `flutter_svg` 2.x, mapeando `#D98CF0` para a cor pedida. É usado em cards escuros e em estados de sucesso (mancha verde).
 - Com `semanticLabel` nulo, o widget é envolvido em `ExcludeSemantics`. Com label, recebe `Semantics(label: ...)`.
-- Opacidade: respeita `IconTheme.of(context).opacity` quando presente.
+- Opacidade: respeita `IconTheme.of(context).opacity` quando presente, no traço e na mancha.
 
 ### Pontos que hoje dependem de `IconData`
 
