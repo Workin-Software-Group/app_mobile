@@ -59,7 +59,6 @@ void main() {
         isSelected: true,
         hasSelectedState: true,
         hasTapAction: true,
-        tooltip: 'Home',
       ),
     );
     expect(
@@ -70,7 +69,6 @@ void main() {
         isSelected: false,
         hasSelectedState: true,
         hasTapAction: true,
-        tooltip: 'Chat',
       ),
     );
     handle.dispose();
@@ -93,5 +91,16 @@ void main() {
       AppColors.textSecondary,
     });
     expect(icones.first.size, 26);
+  });
+
+  testWidgets('nome da aba é anunciado uma vez só (sem tooltip duplicado)', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _montar(tester);
+    final no = tester.getSemantics(find.bySemanticsLabel('Home').first);
+    expect(no.label, 'Home');
+    expect(no.tooltip, isEmpty);
+    handle.dispose();
   });
 }

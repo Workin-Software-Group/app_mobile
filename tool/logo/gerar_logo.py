@@ -51,9 +51,10 @@ def main() -> None:
     icone.alpha_composite(pintar(alpha, PRETO, 1024, 0.22))
     icone.convert("RGB").save("assets/icon/app_icon.png", optimize=True)
 
-    # O flutter_launcher_icons ainda aplica inset de 16%: com 5% de margem o
-    # símbolo fica visível em ~61% do ícone, dentro da área segura de 66%.
-    pintar(alpha, PRETO, 1024, 0.05).save("assets/icon/app_icon_foreground.png", optimize=True)
+    # Área segura do ícone adaptativo: círculo de 66dp numa tela de 108dp. Com o
+    # inset de 16% do flutter_launcher_icons, 10% de margem deixa o símbolo
+    # com raio de ~31dp (limite: 33dp).
+    pintar(alpha, PRETO, 1024, 0.10).save("assets/icon/app_icon_foreground.png", optimize=True)
     print("logo gerado")
 
 

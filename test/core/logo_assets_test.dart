@@ -1,5 +1,7 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 
@@ -35,21 +37,43 @@ void main() {
     expect(i.tipo, 6);
   });
 
-  test('foreground: tamanho visível entre 55% e 66% (área segura)', () {
-    final r = Process.runSync('python', [
-      '-I',
-      '-c',
-      "from PIL import Image;"
-          "b=Image.open('assets/icon/app_icon_foreground.png').getchannel('A').getbbox();"
-          "print(max(b[2]-b[0], b[3]-b[1]))",
-    ]);
-    expect(r.exitCode, 0, reason: '${r.stderr}');
-    final lado = int.parse((r.stdout as String).trim());
-    // O flutter_launcher_icons aplica inset de 16% (ic_launcher.xml), então o
-    // tamanho visível é lado * 0.68. Deve caber na área segura (66%) sem
-    // ficar pequeno demais (>= 55%).
-    final efetivo = lado * 0.68;
-    expect(efetivo, lessThanOrEqualTo(1024 * 0.66));
-    expect(efetivo, greaterThanOrEqualTo(1024 * 0.55));
+  testWidgets('foreground: símbolo dentro do círculo seguro de 66dp', (
+    tester,
+  ) async {
+    // Ícone adaptativo: tela de 108dp, área segura = círculo de 66dp de
+    // diâmetro (raio 33dp). O flutter_launcher_icons ainda aplica um inset
+    // (lido do ic_launcher.xml) em volta do foreground.
+    final xml = File(
+      'android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml',
+    ).readAsStringSync();
+    final inset =
+        int.parse(
+          RegExp(r'android:inset="(\d+)%"').firstMatch(xml)!.group(1)!,
+        ) /
+        100;
+
+    final bytes = File('assets/icon/app_icon_foreground.png').readAsBytesSync();
+    final raioMax = await tester.runAsync(() async {
+      final codec = await ui.instantiateImageCodec(bytes);
+      final img = (await codec.getNextFrame()).image;
+      final rgba = (await img.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+      final w = img.width, h = img.height;
+      var maior = 0.0;
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          if (rgba.getUint8((y * w + x) * 4 + 3) > 16) {
+            final r = math.sqrt(
+              math.pow(x + 0.5 - w / 2, 2) + math.pow(y + 0.5 - h / 2, 2),
+            );
+            if (r > maior) maior = r;
+          }
+        }
+      }
+      return maior / w; // fração do lado do foreground
+    });
+
+    final raioDp = raioMax! * (1 - 2 * inset) * 108;
+    expect(raioDp, lessThanOrEqualTo(33), reason: 'passa da área segura');
+    expect(raioDp, greaterThanOrEqualTo(27), reason: 'símbolo pequeno demais');
   });
 }

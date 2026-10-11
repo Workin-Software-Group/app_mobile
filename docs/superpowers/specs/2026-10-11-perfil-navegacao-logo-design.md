@@ -47,7 +47,7 @@ A Fase 3 dos ícones (Chat, Notificações, Avaliações, Prestadores, Busca) se
 | `assets/images/logo_simbolo.png` | Login (fundo claro) | Símbolo preto, fundo transparente, recortado e centralizado em 512×512 |
 | `assets/images/logo_simbolo_branco.png` | Splash (fundo escuro) | Mesmo símbolo em branco, transparente |
 | `assets/icon/app_icon.png` | Ícone do app (iOS e Android legado) | Símbolo preto centralizado em fundo branco 1024×1024, com ~22% de margem (o sistema aplica a máscara arredondada) |
-| `assets/icon/app_icon_foreground.png` | Ícone adaptativo do Android | Símbolo preto em 1024×1024 transparente, dentro da área segura (66%) |
+| `assets/icon/app_icon_foreground.png` | Ícone adaptativo do Android | Símbolo preto em 1024×1024 transparente, dentro da área segura (círculo de 66dp numa tela de 108dp, considerando o inset de 16% do plugin) |
 
 `pubspec.yaml` → `flutter_launcher_icons`: adicionar `adaptive_icon_background: "#FFFFFF"` e `adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"`. Os ícones nativos (`android/app/src/main/res/mipmap-*`, `ios/Runner/Assets.xcassets/AppIcon.appiconset`) são gerados com `dart run flutter_launcher_icons` e commitados.
 
@@ -65,7 +65,7 @@ O fundo transparente se obtém a partir da luminância da imagem: traço escuro 
 - **Sem texto:** some o `AnimatedDefaultTextStyle` com o rótulo, e o botão fica só com o ícone, centralizado verticalmente.
 - **Ícones em negrito:** `_NavItem.icon` passa a usar os novos valores `WorkinIcons.casaNegrito`, `pranchetaNegrito`, `reciboNegrito`, `chatNegrito` e `usuarioNegrito`, gerados em `assets/icons/negrito/` a partir dos mesmos desenhos com `stroke-width="4"`. Tamanho do ícone: 26.
 - **Cores:** ativo em `AppColors.primary`; inativo em `AppColors.textSecondary` (`#6B6B6B`), mais escuro que o `textTertiary` atual para compensar a falta do texto.
-- **Acessibilidade:** cada botão ganha `Tooltip(message: label)` e `Semantics(label: label, selected: selected, button: true)`. O `_NavItem.label` continua existindo, só não é desenhado.
+- **Acessibilidade:** cada botão ganha `Tooltip(message: label)` e `Semantics(label: label, selected: selected, button: true)` — sem `tooltip:` na semântica, para o leitor de tela não repetir o nome. O `_NavItem.label` continua existindo, só não é desenhado.
 - **Altura:** a altura e o formato flutuante da barra continuam como estão.
 
 **Testes:**

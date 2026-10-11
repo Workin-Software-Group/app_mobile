@@ -193,7 +193,6 @@ class _NavButtonState extends State<_NavButton> {
     // Sem rótulo visível: o nome fica no tooltip (toque longo) e na semântica.
     return Semantics(
       label: widget.item.label,
-      tooltip: widget.item.label,
       button: true,
       selected: widget.selected,
       excludeSemantics: true,
