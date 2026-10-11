@@ -16,6 +16,8 @@ import '../../discovery/services/search_ia_session.dart';
 import '../../profile/screens/addresses_screen.dart';
 import '../providers/home_provider.dart';
 import '../services/platform_settings_service.dart';
+import '../../../core/utils/categoria_icone.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 final _homeSettingsProvider = FutureProvider.autoDispose<PlatformSettings>(
   (ref) => PlatformSettingsService().load(),
@@ -293,8 +295,8 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                         ),
                         child: Row(
                           children: [
-                            const Icon(
-                              Icons.location_on_outlined,
+                            const WorkinIcon(
+                              WorkinIcons.localizacao,
                               size: 17,
                               color: AppColors.primary,
                             ),
@@ -313,8 +315,8 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                                 ),
                               ),
                             ),
-                            const Icon(
-                              Icons.keyboard_arrow_down_rounded,
+                            const WorkinIcon(
+                              WorkinIcons.chevronBaixo,
                               size: 18,
                               color: AppColors.textTertiary,
                             ),
@@ -353,7 +355,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                           tooltip: 'Filtrar prestadores',
                           onPressed: () => _search(filters: true),
                           style: searchBarIconStyle(),
-                          icon: const Icon(Icons.tune_rounded, size: 22),
+                          icon: const WorkinIcon(WorkinIcons.filtros, size: 22),
                         ),
                       ],
                     ),
@@ -393,7 +395,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                         label:
                             orders.asData!.value.first.servicoTitulo ??
                             'Serviço em andamento',
-                        icon: Icons.event_available_outlined,
+                        icon: WorkinIcons.agendaConfirmada,
                         onTap: () => context.push(
                           '/client/orders/${Uri.encodeComponent(orders.asData!.value.first.id)}',
                         ),
@@ -402,14 +404,14 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                       HomeNotice(
                         label:
                             '${proposals.asData!.value.length} proposta(s) aguardando resposta',
-                        icon: Icons.mark_email_unread_outlined,
+                        icon: WorkinIcons.emailNovo,
                         onTap: () => context.push('/client/requests'),
                       ),
                     if (orders.hasError || proposals.hasError)
                       HomeNotice(
                         label:
                             'Não foi possível atualizar seus pedidos. Tentar novamente',
-                        icon: Icons.refresh,
+                        icon: WorkinIcons.atualizar,
                         onTap: () {
                           ref.invalidate(homeOrdersProvider);
                           ref.invalidate(homeProposalsProvider);
@@ -449,7 +451,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                   child: HomeNotice(
                     label:
                         'Não foi possível carregar os prestadores. Tentar novamente',
-                    icon: Icons.refresh,
+                    icon: WorkinIcons.atualizar,
                     onTap: () => ref.invalidate(homeProvidersProvider),
                   ),
                 ),
@@ -461,7 +463,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                         child: HomeNotice(
                           label:
                               'Nenhum prestador disponível no momento. Buscar serviços',
-                          icon: Icons.search,
+                          icon: WorkinIcons.buscar,
                           onTap: _search,
                         ),
                       ),
@@ -535,7 +537,7 @@ class _SearchField extends StatelessWidget {
                 tooltip: 'Buscar com IA',
                 onPressed: onSearch,
                 style: searchBarIconStyle(color: AppColors.primary),
-                icon: const Icon(Icons.auto_awesome_rounded, size: 20),
+                icon: const WorkinIcon(WorkinIcons.ia, size: 20),
               ),
               Expanded(
                 child: TextField(
@@ -573,7 +575,7 @@ class _SearchField extends StatelessWidget {
                 tooltip: 'Buscar serviço',
                 onPressed: onSearch,
                 style: searchBarIconStyle(),
-                icon: const Icon(Icons.arrow_forward_rounded, size: 20),
+                icon: const WorkinIcon(WorkinIcons.avancar, size: 20),
               ),
               const SizedBox(width: 4),
             ],
@@ -632,8 +634,8 @@ class _AiSearchBubble extends StatelessWidget {
                   color: AppColors.primary,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
-                  Icons.auto_awesome_rounded,
+                child: const WorkinIcon(
+                  WorkinIcons.ia,
                   color: Colors.white,
                   size: 16,
                 ),
@@ -649,8 +651,8 @@ class _AiSearchBubble extends StatelessWidget {
                 tooltip: 'Fechar resposta da IA',
                 onPressed: onClose,
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(
-                  Icons.close_rounded,
+                icon: const WorkinIcon(
+                  WorkinIcons.fechar,
                   size: 19,
                   color: AppColors.textSecondary,
                 ),
@@ -834,8 +836,8 @@ class _AiSearchAnswer extends StatelessWidget {
                                 ),
                               ),
                               SizedBox(width: 2),
-                              Icon(
-                                Icons.arrow_forward_rounded,
+                              WorkinIcon(
+                                WorkinIcons.avancar,
                                 size: 15,
                                 color: AppColors.primary,
                               ),
@@ -913,7 +915,7 @@ class _AiProviderSuggestions extends StatelessWidget {
                 ).toString(),
                 extra: providers,
               ),
-              icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+              icon: const WorkinIcon(WorkinIcons.avancar, size: 16),
               label: Text('Ver mais ($restantes)'),
             ),
           ),
@@ -1066,8 +1068,8 @@ class _CategoryTile extends StatelessWidget {
                         color: Color(0xFFF0EAF4),
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(
-                        _categoryIcon(category.name),
+                      child: WorkinIcon(
+                        iconeDaCategoria(category.name),
                         color: Color(0xFF593669),
                         size: 28,
                       ),
@@ -1094,30 +1096,6 @@ class _CategoryTile extends StatelessWidget {
       ),
     );
   }
-
-  static IconData _categoryIcon(String name) {
-    final normalized = name.toLowerCase();
-    if (normalized.contains('eletri')) return Icons.electrical_services_rounded;
-    if (normalized.contains('encan') || normalized.contains('hidra')) {
-      return Icons.plumbing_rounded;
-    }
-    if (normalized.contains('limp')) return Icons.cleaning_services_rounded;
-    if (normalized.contains('pint')) return Icons.format_paint_rounded;
-    if (normalized.contains('marcen') || normalized.contains('mont')) {
-      return Icons.chair_rounded;
-    }
-    if (normalized.contains('jardin')) return Icons.grass_rounded;
-    if (normalized.contains('ar-cond') || normalized.contains('ar cond')) {
-      return Icons.ac_unit_rounded;
-    }
-    if (normalized.contains('chave')) return Icons.key_rounded;
-    if (normalized.contains('inform')) return Icons.computer_rounded;
-    if (normalized.contains('dedet')) return Icons.pest_control_rounded;
-    if (normalized.contains('reform') || normalized.contains('obra')) {
-      return Icons.handyman_rounded;
-    }
-    return Icons.home_repair_service_rounded;
-  }
 }
 
 class _PremiumOfferCard extends StatelessWidget {
@@ -1136,8 +1114,8 @@ class _PremiumOfferCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.workspace_premium_outlined,
+              const WorkinIcon(
+                WorkinIcons.premio,
                 size: 36,
                 color: Color(0xFF593669),
               ),
@@ -1192,8 +1170,8 @@ class _PremiumOfferCard extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           child: Row(
             children: [
-              Icon(
-                Icons.workspace_premium_outlined,
+              WorkinIcon(
+                WorkinIcons.premio,
                 size: 32,
                 color: Color(0xFFE3C999),
               ),
@@ -1220,8 +1198,8 @@ class _PremiumOfferCard extends StatelessWidget {
                 ),
               ),
               SizedBox(width: 8),
-              Icon(
-                Icons.arrow_forward_rounded,
+              WorkinIcon(
+                WorkinIcons.avancar,
                 size: 19,
                 color: Color(0xFFE3C999),
               ),

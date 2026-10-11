@@ -11,6 +11,7 @@ import '../../requests/models/request_model.dart';
 import '../../schedule/providers/schedule_provider.dart';
 import '../../schedule/widgets/agenda_home_card.dart';
 import '../providers/home_provider.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 class ProviderHomeScreen extends ConsumerStatefulWidget {
   const ProviderHomeScreen({super.key});
@@ -196,7 +197,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                       error: (_, _) => Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                         child: HomeNotice(
-                          icon: Icons.refresh_rounded,
+                          icon: WorkinIcons.atualizar,
                           label:
                               'Não foi possível carregar as solicitações. Tentar novamente',
                           onTap: () => ref.invalidate(providerHomeProvider),
@@ -241,7 +242,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 20),
                                 child: HomeNotice(
-                                  icon: Icons.inbox_outlined,
+                                  icon: WorkinIcons.propostas,
                                   label:
                                       'Nenhuma solicitação em aberto no momento',
                                   onTap: () => context.go('/provider/requests'),
@@ -458,10 +459,10 @@ class _RequestCard extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(
+                    WorkinIcon(
                       bairro != null
-                          ? Icons.location_on_outlined
-                          : Icons.person_outline_rounded,
+                          ? WorkinIcons.localizacao
+                          : WorkinIcons.usuario,
                       size: 15,
                       color: AppColors.textTertiary,
                     ),
@@ -513,8 +514,8 @@ class _HomeErrorBanner extends StatelessWidget {
               color: AppColors.error.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(
-              Icons.wifi_off_rounded,
+            child: const WorkinIcon(
+              WorkinIcons.semConexao,
               color: AppColors.error,
               size: 18,
             ),
@@ -591,10 +592,10 @@ class _KycBanner extends StatelessWidget {
                   .withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(
+            child: WorkinIcon(
               isPendente
-                  ? Icons.hourglass_top_rounded
-                  : Icons.verified_user_outlined,
+                  ? WorkinIcons.ampulheta
+                  : WorkinIcons.escudo,
               color: isPendente ? AppColors.warning : AppColors.primary,
               size: 18,
             ),
