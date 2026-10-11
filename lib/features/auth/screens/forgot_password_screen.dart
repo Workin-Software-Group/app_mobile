@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../providers/auth_provider.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -245,8 +246,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                         context.pop();
                       }
                     },
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
+                    icon: const WorkinIcon(
+                      WorkinIcons.voltar,
                       size: 20,
                     ),
                   ),
@@ -351,7 +352,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       children: [
         Center(
           child: _IconCircle(
-            icon: Icons.mail_outline_rounded,
+            icon: WorkinIcons.email,
             color: AppColors.primary,
           ),
         ),
@@ -391,8 +392,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           onSubmitted: (_) => _sendCode(),
           decoration: InputDecoration(
             hintText: 'seu@email.com',
-            prefixIcon: const Icon(
-              Icons.mail_outline_rounded,
+            prefixIcon: const WorkinIcon(
+              WorkinIcons.email,
               size: 20,
               color: AppColors.textTertiary,
             ),
@@ -426,8 +427,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           child: const Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.lock_outline_rounded,
+              WorkinIcon(
+                WorkinIcons.cadeado,
                 size: 16,
                 color: AppColors.textTertiary,
               ),
@@ -457,7 +458,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       children: [
         Center(
           child: _IconCircle(
-            icon: Icons.pin_outlined,
+            icon: WorkinIcons.codigo,
             color: AppColors.primary,
           ),
         ),
@@ -585,7 +586,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       children: [
         Center(
           child: _IconCircle(
-            icon: Icons.lock_reset_rounded,
+            icon: WorkinIcons.redefinirSenha,
             color: AppColors.success,
           ),
         ),
@@ -626,17 +627,17 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
             hintText: '••••••••',
-            prefixIcon: const Icon(
-              Icons.lock_outline_rounded,
+            prefixIcon: const WorkinIcon(
+              WorkinIcons.cadeado,
               size: 20,
               color: AppColors.textTertiary,
             ),
             suffixIcon: IconButton(
               onPressed: () => setState(() => _passVisible = !_passVisible),
-              icon: Icon(
+              icon: WorkinIcon(
                 _passVisible
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
+                    ? WorkinIcons.ocultar
+                    : WorkinIcons.mostrar,
                 size: 20,
                 color: AppColors.textTertiary,
               ),
@@ -683,18 +684,18 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           onSubmitted: (_) => _resetPassword(),
           decoration: InputDecoration(
             hintText: '••••••••',
-            prefixIcon: const Icon(
-              Icons.lock_outline_rounded,
+            prefixIcon: const WorkinIcon(
+              WorkinIcons.cadeado,
               size: 20,
               color: AppColors.textTertiary,
             ),
             suffixIcon: IconButton(
               onPressed: () =>
                   setState(() => _confirmVisible = !_confirmVisible),
-              icon: Icon(
+              icon: WorkinIcon(
                 _confirmVisible
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
+                    ? WorkinIcons.ocultar
+                    : WorkinIcons.mostrar,
                 size: 20,
                 color: AppColors.textTertiary,
               ),
@@ -747,7 +748,7 @@ class _StepDot extends StatelessWidget {
 }
 
 class _IconCircle extends StatelessWidget {
-  final IconData icon;
+  final WorkinIcons icon;
   final Color color;
   const _IconCircle({required this.icon, required this.color});
 
@@ -761,7 +762,7 @@ class _IconCircle extends StatelessWidget {
         color: color.withValues(alpha: 0.10),
         border: Border.all(color: color.withValues(alpha: 0.25), width: 1.5),
       ),
-      child: Icon(icon, size: 36, color: color),
+      child: WorkinIcon(icon, size: 36, color: color),
     );
   }
 }

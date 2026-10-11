@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
 import '../providers/auth_provider.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 class RoleSelectionScreen extends ConsumerStatefulWidget {
   const RoleSelectionScreen({super.key});
@@ -63,8 +64,8 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                 children: [
                   GestureDetector(
                     onTap: () => context.pop(),
-                    child: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
+                    child: const WorkinIcon(
+                      WorkinIcons.voltar,
                       size: 20,
                     ),
                   ),
@@ -105,7 +106,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                 title: 'Quero contratar serviços',
                 subtitle:
                     'Encontre profissionais perto de você, peça orçamentos e contrate em poucos toques.',
-                icon: Icons.search_rounded,
+                icon: WorkinIcons.buscar,
                 value: 'CLIENTE',
                 groupValue: _selectedRole,
                 badge: 'MAIS USADO',
@@ -116,7 +117,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                 title: 'Quero oferecer serviços',
                 subtitle:
                     'Crie seu perfil profissional, receba pedidos na sua área e ganhe avaliações.',
-                icon: Icons.handyman_rounded,
+                icon: WorkinIcons.reparos,
                 value: 'PRESTADOR',
                 groupValue: _selectedRole,
                 onTap: () => setState(() => _selectedRole = 'PRESTADOR'),
@@ -135,7 +136,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
 class _RoleCard extends StatelessWidget {
   final String title;
   final String subtitle;
-  final IconData icon;
+  final WorkinIcons icon;
   final String value;
   final String groupValue;
   final String? badge;
@@ -176,7 +177,7 @@ class _RoleCard extends StatelessWidget {
                 color: selected ? AppColors.primary : AppColors.surfaceVariant,
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(
+              child: WorkinIcon(
                 icon,
                 color: selected ? AppColors.dark : AppColors.textSecondary,
                 size: 26,
