@@ -9,6 +9,7 @@ import '../../../core/widgets/option_filter_sheet.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../models/request_model.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 final clientRequestsProvider = FutureProvider.autoDispose<List<RequestModel>>((
   ref,
@@ -328,7 +329,7 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen> {
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         tooltip: 'Nova solicitação',
-        child: const Icon(Icons.add_rounded),
+        child: const WorkinIcon(WorkinIcons.mais),
       ),
     );
   }
@@ -590,8 +591,8 @@ class _RequestCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   UrgencyChip(urgency: request.urgencia),
                   const Spacer(),
-                  const Icon(
-                    Icons.chevron_right_rounded,
+                  const WorkinIcon(
+                    WorkinIcons.chevronDireita,
                     color: AppColors.textTertiary,
                     size: 20,
                   ),
@@ -628,8 +629,8 @@ class _RequestCard extends StatelessWidget {
               Row(
                 children: [
                   if (request.categoriaNome != null) ...[
-                    const Icon(
-                      Icons.category_outlined,
+                    const WorkinIcon(
+                      WorkinIcons.categoria,
                       size: 14,
                       color: AppColors.textTertiary,
                     ),
@@ -649,8 +650,8 @@ class _RequestCard extends StatelessWidget {
                     const SizedBox(width: 10),
                   ],
                   const Spacer(),
-                  const Icon(
-                    Icons.schedule_rounded,
+                  const WorkinIcon(
+                    WorkinIcons.relogio,
                     size: 14,
                     color: AppColors.textTertiary,
                   ),

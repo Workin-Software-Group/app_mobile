@@ -13,6 +13,7 @@ import '../../../core/widgets/solicitante_info.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../models/request_model.dart';
 import '../services/request_response_parser.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 final _providerRequestDetailProvider =
     FutureProvider.family<RequestModel, String>((ref, id) async {
@@ -57,8 +58,8 @@ class ProviderRequestDetailScreen extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.error_outline_rounded,
+                const WorkinIcon(
+                  WorkinIcons.erro,
                   color: AppColors.error,
                   size: 40,
                 ),
@@ -152,13 +153,13 @@ class _DetailBody extends StatelessWidget {
                     children: [
                       if (request.categoriaNome != null)
                         _InfoRow(
-                          icon: Icons.category_outlined,
+                          icon: WorkinIcons.categoria,
                           label: 'Categoria',
                           value: request.categoriaNome!,
                         ),
                       if (request.enderecoBairro != null)
                         _InfoRow(
-                          icon: Icons.location_on_outlined,
+                          icon: WorkinIcons.localizacao,
                           label: 'Localização',
                           value: request.enderecoCidade != null
                               ? '${request.enderecoBairro} · ${request.enderecoCidade}'
@@ -166,7 +167,7 @@ class _DetailBody extends StatelessWidget {
                         ),
                       if (request.criadoEm != null)
                         _InfoRow(
-                          icon: Icons.schedule_outlined,
+                          icon: WorkinIcons.relogio,
                           label: 'Publicada',
                           value: AppFormatters.dateTime(request.criadoEm!),
                           isLast: true,
@@ -189,8 +190,8 @@ class _DetailBody extends StatelessWidget {
                   child: const Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        Icons.info_outline_rounded,
+                      WorkinIcon(
+                        WorkinIcons.info,
                         color: AppColors.primary,
                         size: 18,
                       ),
@@ -234,7 +235,7 @@ class _DetailBody extends StatelessWidget {
                         '/proposals/${request.minhaPropostaId}/negotiate'
                         '?title=${Uri.encodeComponent(request.titulo)}&role=provider',
                       ),
-                      icon: const Icon(Icons.visibility_rounded, size: 18),
+                      icon: const WorkinIcon(WorkinIcons.mostrar, size: 18),
                       label: const Text(
                         'Ver minha proposta',
                         style: TextStyle(
@@ -251,7 +252,7 @@ class _DetailBody extends StatelessWidget {
                     )
                   : ElevatedButton.icon(
                       onPressed: () => _showProposalSheet(context, request),
-                      icon: const Icon(Icons.send_rounded, size: 18),
+                      icon: const WorkinIcon(WorkinIcons.enviar, size: 18),
                       label: const Text(
                         'Enviar proposta',
                         style: TextStyle(
@@ -314,7 +315,7 @@ class _RequesterCard extends StatelessWidget {
 
 // ── Info row ──────────────────────────────────────────────
 class _InfoRow extends StatelessWidget {
-  final IconData icon;
+  final WorkinIcons icon;
   final String label;
   final String value;
   final bool isLast;
@@ -332,7 +333,7 @@ class _InfoRow extends StatelessWidget {
       padding: EdgeInsets.only(bottom: isLast ? 0 : 12),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: AppColors.textSecondary),
+          WorkinIcon(icon, size: 18, color: AppColors.textSecondary),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -502,7 +503,7 @@ class _ProposalSheetState extends ConsumerState<_ProposalSheet> {
               ],
               decoration: InputDecoration(
                 labelText: 'Valor (R\$)',
-                prefixIcon: const Icon(Icons.payments_outlined),
+                prefixIcon: const WorkinIcon(WorkinIcons.dinheiro),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -521,7 +522,7 @@ class _ProposalSheetState extends ConsumerState<_ProposalSheet> {
               initialValue: _prazoDias,
               decoration: InputDecoration(
                 labelText: 'Prazo',
-                prefixIcon: const Icon(Icons.calendar_today_outlined),
+                prefixIcon: const WorkinIcon(WorkinIcons.agenda),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),

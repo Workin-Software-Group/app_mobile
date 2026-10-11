@@ -393,7 +393,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.close_rounded, color: AppColors.textPrimary),
+            icon: const WorkinIcon(WorkinIcons.fechar, color: AppColors.textPrimary),
             onPressed: () => context.go('/client'),
           ),
         ],
@@ -434,8 +434,8 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(
-                      Icons.verified_user_outlined,
+                    const WorkinIcon(
+                      WorkinIcons.escudo,
                       color: AppColors.warning,
                       size: 20,
                     ),
@@ -687,8 +687,8 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                                       : AppColors.background,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
-                                child: Icon(
-                                  Icons.location_on_rounded,
+                                child: WorkinIcon(
+                                  WorkinIcons.localizacao,
                                   size: 18,
                                   color: sel
                                       ? AppColors.primary
@@ -719,8 +719,8 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                                   ],
                                 ),
                               ),
-                              Icon(
-                                Icons.chevron_right_rounded,
+                              WorkinIcon(
+                                WorkinIcons.chevronDireita,
                                 color: sel
                                     ? AppColors.textPrimary
                                     : AppColors.textTertiary,
@@ -788,7 +788,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
         backgroundColor: AppColors.dark,
         foregroundColor: AppColors.primary,
         elevation: 3,
-        icon: const Icon(Icons.auto_awesome_rounded),
+        icon: const WorkinIcon(WorkinIcons.ia),
         label: const Text('IA', style: TextStyle(fontWeight: FontWeight.w800)),
       ),
     );
@@ -835,7 +835,7 @@ class _PrestadorSelecionadoCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.person_rounded, color: AppColors.primary),
+          const WorkinIcon(WorkinIcons.usuario, color: AppColors.primary),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -1152,8 +1152,8 @@ class _AiSheetAvatar extends StatelessWidget {
         color: AppColors.primaryLight,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: const Icon(
-        Icons.auto_awesome_rounded,
+      child: const WorkinIcon(
+        WorkinIcons.ia,
         color: AppColors.primary,
         size: 20,
       ),
@@ -1231,8 +1231,8 @@ class _SendIaButton extends StatelessWidget {
                         color: Colors.white,
                       ),
                     )
-                  : Icon(
-                      Icons.send_rounded,
+                  : WorkinIcon(
+                      WorkinIcons.enviar,
                       color: active ? Colors.white : AppColors.textTertiary,
                       size: 22,
                     ),
@@ -1271,8 +1271,8 @@ class _AiDraftPreview extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(
-                isLocal ? Icons.edit_note_rounded : Icons.auto_awesome_rounded,
+              WorkinIcon(
+                isLocal ? WorkinIcons.anotacao : WorkinIcons.ia,
                 size: 16,
                 color: isLocal ? AppColors.warning : AppColors.primary,
               ),
@@ -1353,8 +1353,8 @@ class _LoadInlineError extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.error_outline_rounded,
+          const WorkinIcon(
+            WorkinIcons.erro,
             size: 18,
             color: AppColors.error,
           ),
@@ -1463,8 +1463,8 @@ class _AddAddressCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const Icon(
-              Icons.add_location_alt_outlined,
+            const WorkinIcon(
+              WorkinIcons.adicionarLocal,
               color: AppColors.primary,
             ),
             const SizedBox(width: 12),

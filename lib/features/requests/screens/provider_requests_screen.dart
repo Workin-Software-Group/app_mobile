@@ -13,6 +13,7 @@ import '../../../core/widgets/status_chip.dart';
 import '../../proposals/models/proposal_model.dart';
 import '../models/request_model.dart';
 import '../services/request_response_parser.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 final providerAvailableRequestsProvider =
     FutureProvider.family<List<RequestModel>, String>((
@@ -424,8 +425,8 @@ class _RequestCard extends StatelessWidget {
                     ),
                   ],
                   const Spacer(),
-                  const Icon(
-                    Icons.chevron_right_rounded,
+                  const WorkinIcon(
+                    WorkinIcons.chevronDireita,
                     color: AppColors.textTertiary,
                     size: 20,
                   ),
@@ -464,8 +465,8 @@ class _RequestCard extends StatelessWidget {
                   ),
                   if (request.enderecoBairro != null) ...[
                     const SizedBox(width: 10),
-                    const Icon(
-                      Icons.location_on_outlined,
+                    const WorkinIcon(
+                      WorkinIcons.localizacao,
                       size: 14,
                       color: AppColors.textTertiary,
                     ),
@@ -556,8 +557,8 @@ class _MyProposalCard extends StatelessWidget {
                     ),
                   ),
                   const Spacer(),
-                  const Icon(
-                    Icons.chevron_right_rounded,
+                  const WorkinIcon(
+                    WorkinIcons.chevronDireita,
                     color: AppColors.textTertiary,
                     size: 20,
                   ),
