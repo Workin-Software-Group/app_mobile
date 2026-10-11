@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-/// Cor da "mancha" gravada nos SVGs ilustrados (ver tool/icones/gerar_icones.py).
-const Color kWorkinIconAccent = Color(0xFFD98CF0);
-
 /// Cor do "recorte" gravada nos SVGs (círculo/retângulo que esconde traços
 /// atrás de um selo). Padrão: branco; troque com [WorkinIcon.maskColor].
 const Color kWorkinIconMask = Color(0xFFFFFFFE);
 
-/// Ícones Workin. Ilustrados = traço + mancha; linha = só traço (controles).
+/// Ícones Workin, só traço (a mancha lilás do site não é usada no app).
+/// Ilustrados = conteúdo (traço 3); linha = controles (traço 3.5).
+/// Com recorte (precisam de maskColor em fundo escuro): agenda, anotacao,
+/// documentoVerificado, emailNovo, prancheta.
 /// Para criar um ícone: adicione-o em tool/icones/gerar_icones.py, rode o
 /// script e inclua o valor aqui.
 enum WorkinIcons {
@@ -121,16 +121,12 @@ enum WorkinIcons {
   String get asset => 'assets/icons/$path.svg';
 }
 
-/// Substitui a mancha ([kWorkinIconAccent]) por [accent]. Igualdade por cor,
+/// Troca o recorte ([kWorkinIconMask]) por [mask]. Igualdade por cor,
 /// porque o flutter_svg faz cache pelo loader (que inclui o mapper).
-ColorMapper workinAccentMapper(Color accent) =>
-    _WorkinColorMapper(accent: accent);
+class _MaskMapper extends ColorMapper {
+  const _MaskMapper(this.mask);
 
-class _WorkinColorMapper extends ColorMapper {
-  const _WorkinColorMapper({this.accent, this.mask});
-
-  final Color? accent;
-  final Color? mask;
+  final Color mask;
 
   @override
   Color substitute(
@@ -138,21 +134,14 @@ class _WorkinColorMapper extends ColorMapper {
     String elementName,
     String attributeName,
     Color color,
-  ) {
-    final argb = color.toARGB32();
-    if (accent != null && argb == kWorkinIconAccent.toARGB32()) return accent!;
-    if (mask != null && argb == kWorkinIconMask.toARGB32()) return mask!;
-    return color;
-  }
+  ) => color.toARGB32() == kWorkinIconMask.toARGB32() ? mask : color;
 
   @override
   bool operator ==(Object other) =>
-      other is _WorkinColorMapper &&
-      other.accent?.toARGB32() == accent?.toARGB32() &&
-      other.mask?.toARGB32() == mask?.toARGB32();
+      other is _MaskMapper && other.mask.toARGB32() == mask.toARGB32();
 
   @override
-  int get hashCode => Object.hash(accent?.toARGB32(), mask?.toARGB32());
+  int get hashCode => mask.toARGB32().hashCode;
 }
 
 /// Equivalente ao [Icon] para os [WorkinIcons]: herda tamanho, cor e
@@ -163,7 +152,6 @@ class WorkinIcon extends StatelessWidget {
     super.key,
     this.size,
     this.color,
-    this.accentColor,
     this.maskColor,
     this.semanticLabel,
   });
@@ -175,10 +163,6 @@ class WorkinIcon extends StatelessWidget {
 
   /// Cor do traço. Padrão: `IconTheme.of(context).color`.
   final Color? color;
-
-  /// Cor da mancha (só nos ilustrados). Padrão: a do arquivo.
-  /// Use `Colors.transparent` para esconder a mancha.
-  final Color? accentColor;
 
   /// Cor do recorte (só em alguns ilustrados). Padrão: branco. Use a cor do
   /// fundo ao desenhar sobre superfícies escuras.
@@ -195,14 +179,7 @@ class WorkinIcon extends StatelessWidget {
     final opacidade = theme.opacity ?? 1.0;
     if (opacidade != 1.0) cor = cor.withValues(alpha: cor.a * opacidade);
 
-    var accent = accentColor;
-    if (opacidade != 1.0) {
-      final base = accent ?? kWorkinIconAccent;
-      accent = base.withValues(alpha: base.a * opacidade);
-    }
-    final mapper = accent == null && maskColor == null
-        ? null
-        : _WorkinColorMapper(accent: accent, mask: maskColor);
+    final mapper = maskColor == null ? null : _MaskMapper(maskColor!);
 
     // Igual ao Icon: caixa do tamanho pedido com o desenho centralizado, para
     // não esticar quando o pai força uma caixa maior (ex.: prefixIcon).

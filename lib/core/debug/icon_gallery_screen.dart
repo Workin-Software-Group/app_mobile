@@ -28,12 +28,7 @@ class IconGalleryScreen extends StatelessWidget {
                   cor: AppColors.textPrimary,
                 ),
                 const SizedBox(width: 8),
-                _Amostra(
-                  icon: icon,
-                  fundo: AppColors.dark,
-                  cor: Colors.white,
-                  accent: AppColors.primary,
-                ),
+                _Amostra(icon: icon, fundo: AppColors.dark, cor: Colors.white),
               ],
             ),
           );
@@ -44,17 +39,11 @@ class IconGalleryScreen extends StatelessWidget {
 }
 
 class _Amostra extends StatelessWidget {
-  const _Amostra({
-    required this.icon,
-    required this.fundo,
-    required this.cor,
-    this.accent,
-  });
+  const _Amostra({required this.icon, required this.fundo, required this.cor});
 
   final WorkinIcons icon;
   final Color fundo;
   final Color cor;
-  final Color? accent;
 
   @override
   Widget build(BuildContext context) {
@@ -67,21 +56,9 @@ class _Amostra extends StatelessWidget {
       ),
       child: Row(
         children: [
-          WorkinIcon(
-            icon,
-            size: 24,
-            color: cor,
-            accentColor: accent,
-            maskColor: fundo,
-          ),
+          WorkinIcon(icon, size: 24, color: cor, maskColor: fundo),
           const SizedBox(width: 8),
-          WorkinIcon(
-            icon,
-            size: 48,
-            color: cor,
-            accentColor: accent,
-            maskColor: fundo,
-          ),
+          WorkinIcon(icon, size: 48, color: cor, maskColor: fundo),
         ],
       ),
     );

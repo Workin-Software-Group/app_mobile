@@ -614,11 +614,10 @@ class _PendingOrderCard extends StatelessWidget {
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: () => context.push('/client/requests'),
-              // Botão roxo: mancha translúcida e recorte na cor do botão.
+              // Botão roxo: recorte na cor do botão.
               icon: WorkinIcon(
                 WorkinIcons.prancheta,
                 size: 18,
-                accentColor: Colors.white.withValues(alpha: 0.25),
                 maskColor: AppColors.primary,
               ),
               label: const Text('Ver solicitações'),

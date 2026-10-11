@@ -12,13 +12,13 @@ void main() {
     expect(svgs('linha'), hasLength(32));
   });
 
-  test('ilustrados têm traço 3 e a mancha #D98CF0', () {
+  test('ilustrados têm traço 3 e não têm a mancha (app só usa traço)', () {
     for (final f in svgs('ilustrados')) {
       final s = f.readAsStringSync();
       expect(s, contains('viewBox="0 0 48 48"'), reason: f.path);
       expect(s, contains('stroke="currentColor"'), reason: f.path);
       expect(s, contains('stroke-width="3"'), reason: f.path);
-      expect(s, contains('#D98CF0'), reason: f.path);
+      expect(s, isNot(contains('#D98CF0')), reason: f.path);
       // recorte usa #FFFFFE (trocável por WorkinIcon.maskColor), nunca branco puro
       expect(s, isNot(contains('#FFFFFF')), reason: f.path);
     }

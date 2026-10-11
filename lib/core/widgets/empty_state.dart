@@ -146,12 +146,7 @@ class _EmptyIllustration extends StatelessWidget {
               shape: BoxShape.circle,
               color: AppColors.primary,
             ),
-            child: WorkinIcon(
-              _centerIcon,
-              size: 36,
-              color: Colors.white,
-              accentColor: Colors.white.withValues(alpha: 0.3),
-            ),
+            child: WorkinIcon(_centerIcon, size: 36, color: Colors.white),
           ),
 
           // Secondary icon (magnifying glass floating top-right)
