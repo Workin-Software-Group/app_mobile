@@ -8,6 +8,7 @@ import '../../orders/services/order_schedule_service.dart';
 import '../models/schedule_event.dart';
 import '../providers/schedule_provider.dart';
 import 'schedule_sheet.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 Future<bool?> showAgendarServicoSheet(
   BuildContext context, {
@@ -64,7 +65,7 @@ class _AgendarServicoSheetState extends ConsumerState<AgendarServicoSheet> {
                 ),
                 IconButton(
                   tooltip: 'Fechar',
-                  icon: const Icon(Icons.close_rounded),
+                  icon: const WorkinIcon(WorkinIcons.fechar),
                   onPressed: _saving ? null : () => Navigator.of(context).pop(),
                 ),
               ],
@@ -141,14 +142,14 @@ class _AgendarServicoSheetState extends ConsumerState<AgendarServicoSheet> {
             const SizedBox(height: 12),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.calendar_today_outlined),
+              leading: const WorkinIcon(WorkinIcons.agenda),
               title: const Text('Data'),
               subtitle: Text(AppFormatters.date(_date)),
               onTap: _saving ? null : _pickDate,
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.schedule_outlined),
+              leading: const WorkinIcon(WorkinIcons.relogio),
               title: const Text('Horário'),
               subtitle: Text(_time.format(context)),
               onTap: _saving ? null : _pickTime,

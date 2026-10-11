@@ -77,7 +77,7 @@ class _AgendaHomeCardState extends ConsumerState<AgendaHomeCard> {
                         const Duration(days: 7),
                       ),
                     ),
-                    icon: const Icon(Icons.chevron_left_rounded),
+                    icon: const WorkinIcon(WorkinIcons.chevronEsquerda),
                   ),
                   Expanded(
                     child: Text(
@@ -94,7 +94,7 @@ class _AgendaHomeCardState extends ConsumerState<AgendaHomeCard> {
                     onPressed: () => setState(
                       () => _selected = _selected.add(const Duration(days: 7)),
                     ),
-                    icon: const Icon(Icons.chevron_right_rounded),
+                    icon: const WorkinIcon(WorkinIcons.chevronDireita),
                   ),
                 ],
               ),
@@ -248,7 +248,7 @@ class _AgendaHomeCardState extends ConsumerState<AgendaHomeCard> {
                       context,
                       initialDate: _selected,
                     ),
-                    icon: const Icon(Icons.add_rounded, size: 18),
+                    icon: const WorkinIcon(WorkinIcons.mais, size: 18),
                     label: const Text('Agendar'),
                   ),
                 ),

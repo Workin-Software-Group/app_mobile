@@ -10,6 +10,7 @@ import '../widgets/agendar_servico_sheet.dart';
 import '../widgets/schedule_event_tile.dart';
 import '../widgets/schedule_refresh_errors.dart';
 import '../widgets/schedule_sheet.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 class ScheduleScreen extends ConsumerStatefulWidget {
   final bool isProvider;
@@ -98,18 +99,18 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
           if (_tab.index < 3) ...[
             IconButton(
               tooltip: 'Anterior',
-              icon: const Icon(Icons.chevron_left_rounded),
+              icon: const WorkinIcon(WorkinIcons.chevronEsquerda),
               onPressed: _goPrevious,
             ),
             IconButton(
               tooltip: 'Próximo',
-              icon: const Icon(Icons.chevron_right_rounded),
+              icon: const WorkinIcon(WorkinIcons.chevronDireita),
               onPressed: _goNext,
             ),
           ],
           IconButton(
             tooltip: 'Hoje',
-            icon: const Icon(Icons.today_outlined),
+            icon: const WorkinIcon(WorkinIcons.agenda),
             onPressed: () =>
                 setState(() => _selectedDate = startOfDay(DateTime.now())),
           ),
@@ -131,7 +132,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
           ? FloatingActionButton(
               onPressed: _showAddMenu,
               backgroundColor: AppColors.primary,
-              child: const Icon(Icons.add_rounded, color: AppColors.dark),
+              child: const WorkinIcon(WorkinIcons.mais, color: AppColors.dark),
             )
           : null,
       body: TabBarView(
@@ -225,17 +226,17 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen>
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.event_available_outlined),
+              leading: const WorkinIcon(WorkinIcons.agendaConfirmada),
               title: const Text('Agendar serviço (OS paga)'),
               onTap: () => Navigator.pop(ctx, 'schedule'),
             ),
             ListTile(
-              leading: const Icon(Icons.description_outlined),
+              leading: const WorkinIcon(WorkinIcons.documento),
               title: const Text('Agendar a partir de solicitação'),
               onTap: () => Navigator.pop(ctx, 'request'),
             ),
             ListTile(
-              leading: const Icon(Icons.block_outlined),
+              leading: const WorkinIcon(WorkinIcons.bloqueado),
               title: const Text('Bloquear horário'),
               onTap: () => Navigator.pop(ctx, 'block'),
             ),
@@ -641,7 +642,7 @@ class _DayView extends StatelessWidget {
               IconButton(
                 tooltip: 'Dia anterior',
                 onPressed: onPreviousDay,
-                icon: const Icon(Icons.chevron_left_rounded),
+                icon: const WorkinIcon(WorkinIcons.chevronEsquerda),
               ),
               Expanded(
                 child: Text(
@@ -653,7 +654,7 @@ class _DayView extends StatelessWidget {
               IconButton(
                 tooltip: 'Próximo dia',
                 onPressed: onNextDay,
-                icon: const Icon(Icons.chevron_right_rounded),
+                icon: const WorkinIcon(WorkinIcons.chevronDireita),
               ),
             ],
           ),
@@ -682,8 +683,8 @@ class _DayView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.calendar_today_outlined,
+            WorkinIcon(
+              WorkinIcons.agenda,
               size: 56,
               color: AppColors.border,
             ),
@@ -744,7 +745,7 @@ class _MonthView extends StatelessWidget {
               children: [
                 IconButton(
                   tooltip: 'Mês anterior',
-                  icon: const Icon(Icons.chevron_left_rounded),
+                  icon: const WorkinIcon(WorkinIcons.chevronEsquerda),
                   onPressed: onPreviousMonth,
                 ),
                 Expanded(
@@ -759,7 +760,7 @@ class _MonthView extends StatelessWidget {
                 ),
                 IconButton(
                   tooltip: 'Próximo mês',
-                  icon: const Icon(Icons.chevron_right_rounded),
+                  icon: const WorkinIcon(WorkinIcons.chevronDireita),
                   onPressed: onNextMonth,
                 ),
               ],
@@ -933,14 +934,14 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
               ),
               IconButton(
                 tooltip: 'Fechar',
-                icon: const Icon(Icons.close_rounded),
+                icon: const WorkinIcon(WorkinIcons.fechar),
                 onPressed: _saving ? null : () => Navigator.of(context).pop(),
               ),
             ],
           ),
           const SizedBox(height: 12),
           _PickerTile(
-            icon: Icons.calendar_today_outlined,
+            icon: WorkinIcons.agenda,
             label: 'Data',
             value: AppFormatters.date(_date),
             onTap: _saving ? null : _pickDate,
@@ -950,7 +951,7 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
             children: [
               Expanded(
                 child: _PickerTile(
-                  icon: Icons.schedule_outlined,
+                  icon: WorkinIcons.relogio,
                   label: 'Início',
                   value: _start.format(context),
                   onTap: _saving ? null : () => _pickTime(isStart: true),
@@ -959,7 +960,7 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
               const SizedBox(width: 10),
               Expanded(
                 child: _PickerTile(
-                  icon: Icons.schedule_outlined,
+                  icon: WorkinIcons.relogio,
                   label: 'Fim',
                   value: _end.format(context),
                   onTap: _saving ? null : () => _pickTime(isStart: false),
@@ -975,7 +976,7 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.block_rounded),
+                : const WorkinIcon(WorkinIcons.bloqueado),
             label: Text(_saving ? 'Salvando...' : 'Criar bloqueio'),
             onPressed: _saving ? null : _save,
           ),
@@ -1058,7 +1059,7 @@ class _AddBlockSheetState extends State<_AddBlockSheet> {
 }
 
 class _PickerTile extends StatelessWidget {
-  final IconData icon;
+  final WorkinIcons icon;
   final String label;
   final String value;
   final VoidCallback? onTap;
@@ -1084,7 +1085,7 @@ class _PickerTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: AppColors.textSecondary),
+            WorkinIcon(icon, size: 18, color: AppColors.textSecondary),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -1132,7 +1133,7 @@ class _BlocksView extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.block_outlined, size: 56, color: AppColors.border),
+                WorkinIcon(WorkinIcons.bloqueado, size: 56, color: AppColors.border),
                 SizedBox(height: 12),
                 Text(
                   'Nenhum bloqueio cadastrado',
@@ -1169,8 +1170,8 @@ class _BlocksView extends ConsumerWidget {
                       color: AppColors.surfaceVariant,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(
-                      Icons.block_rounded,
+                    child: const WorkinIcon(
+                      WorkinIcons.bloqueado,
                       color: AppColors.textSecondary,
                       size: 20,
                     ),
@@ -1198,8 +1199,8 @@ class _BlocksView extends ConsumerWidget {
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(
-                      Icons.delete_outline_rounded,
+                    icon: const WorkinIcon(
+                      WorkinIcons.excluir,
                       color: AppColors.error,
                       size: 20,
                     ),
