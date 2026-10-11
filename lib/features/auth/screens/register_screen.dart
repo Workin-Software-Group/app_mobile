@@ -8,6 +8,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../providers/auth_provider.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   final String? nomePreenchido;
@@ -275,8 +276,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 textInputAction: TextInputAction.next,
                 readOnly: widget.cadastroGoogle,
                 suffixIcon: widget.cadastroGoogle
-                    ? const Icon(
-                        Icons.verified_rounded,
+                    ? const WorkinIcon(
+                        WorkinIcons.seloVerificado,
                         color: Colors.green,
                         size: 18,
                       )
@@ -455,8 +456,8 @@ class _ItemRequisito extends StatelessWidget {
         children: [
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 200),
-            child: Icon(
-              ok ? Icons.check_circle_rounded : Icons.cancel_rounded,
+            child: WorkinIcon(
+              ok ? WorkinIcons.check : WorkinIcons.cancelado,
               key: ValueKey(ok),
               size: 18,
               color: ok ? AppColors.success : AppColors.textTertiary,
@@ -491,7 +492,7 @@ class _SeletorTipoConta extends StatelessWidget {
           title: 'Quero contratar serviços',
           subtitle:
               'Encontre profissionais perto de você, peça orçamentos e contrate em poucos toques.',
-          icon: Icons.search_rounded,
+          icon: WorkinIcons.buscar,
           valor: 'CLIENTE',
           valorSelecionado: valor,
           aoTocar: () => aoAlterar('CLIENTE'),
@@ -501,7 +502,7 @@ class _SeletorTipoConta extends StatelessWidget {
           title: 'Quero oferecer serviços',
           subtitle:
               'Crie seu perfil profissional, receba pedidos na sua área e ganhe avaliações.',
-          icon: Icons.handyman_rounded,
+          icon: WorkinIcons.reparos,
           valor: 'PRESTADOR',
           valorSelecionado: valor,
           aoTocar: () => aoAlterar('PRESTADOR'),
@@ -514,7 +515,7 @@ class _SeletorTipoConta extends StatelessWidget {
 class _CartaoTipoConta extends StatelessWidget {
   final String title;
   final String subtitle;
-  final IconData icon;
+  final WorkinIcons icon;
   final String valor;
   final String valorSelecionado;
   final VoidCallback aoTocar;
@@ -555,7 +556,7 @@ class _CartaoTipoConta extends StatelessWidget {
                     : AppColors.surfaceVariant,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(
+              child: WorkinIcon(
                 icon,
                 color: selecionado ? AppColors.dark : AppColors.textSecondary,
                 size: 22,

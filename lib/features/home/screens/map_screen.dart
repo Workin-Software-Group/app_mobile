@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/utils/formatters.dart';
 import '../../discovery/models/provider_model.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 class MapItem {
   final String id;
@@ -320,7 +321,7 @@ class _MapMarker extends StatelessWidget {
           Positioned(
             left: 24,
             top: 26,
-            child: Icon(Icons.location_on, color: item.color, size: 18),
+            child: WorkinIcon(WorkinIcons.localizacao, color: item.color, size: 18),
           ),
         ],
       ),
@@ -359,8 +360,8 @@ class _UserLocationMarker extends StatelessWidget {
               ),
             ],
           ),
-          child: const Icon(
-            Icons.my_location_rounded,
+          child: const WorkinIcon(
+            WorkinIcons.minhaLocalizacao,
             color: Color(0xFF8A05BE),
             size: 22,
           ),

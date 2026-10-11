@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'workin_icon.dart';
 
 class HomeNotice extends StatelessWidget {
   final String label;
-  final IconData icon;
+  final WorkinIcons icon;
   final VoidCallback onTap;
 
   const HomeNotice({
@@ -16,9 +17,9 @@ class HomeNotice extends StatelessWidget {
   Widget build(BuildContext context) => Card(
     margin: const EdgeInsets.only(bottom: 8),
     child: ListTile(
-      leading: Icon(icon),
+      leading: WorkinIcon(icon),
       title: Text(label, style: const TextStyle(fontSize: 13)),
-      trailing: const Icon(Icons.chevron_right_rounded),
+      trailing: const WorkinIcon(WorkinIcons.chevronDireita),
       onTap: onTap,
     ),
   );

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../providers/auth_provider.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 class VerifyEmailScreen extends ConsumerStatefulWidget {
   final String email;
@@ -150,8 +151,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                 children: [
                   IconButton(
                     onPressed: () => context.go('/login'),
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
+                    icon: const WorkinIcon(
+                      WorkinIcons.voltar,
                       size: 20,
                     ),
                   ),
@@ -176,8 +177,8 @@ class _VerifyEmailScreenState extends ConsumerState<VerifyEmailScreen> {
                             width: 1.5,
                           ),
                         ),
-                        child: const Icon(
-                          Icons.mark_email_read_outlined,
+                        child: const WorkinIcon(
+                          WorkinIcons.emailLido,
                           size: 36,
                           color: AppColors.primary,
                         ),

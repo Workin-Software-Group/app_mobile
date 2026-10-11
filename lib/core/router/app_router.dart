@@ -44,6 +44,7 @@ import '../utils/navegacao.dart';
 import '../widgets/success_animation.dart';
 import '../widgets/app_shell.dart';
 import '../../features/discovery/screens/search_screen.dart';
+import '../debug/icon_gallery_screen.dart';
 import '_kyc_screen_placeholder.dart';
 import '../../features/schedule/screens/schedule_screen.dart' as sched;
 
@@ -54,6 +55,11 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+      if (kDebugMode)
+        GoRoute(
+          path: '/debug/icones',
+          builder: (_, _) => const IconGalleryScreen(),
+        ),
       GoRoute(
         path: '/register',
         builder: (_, state) => RegisterScreen(

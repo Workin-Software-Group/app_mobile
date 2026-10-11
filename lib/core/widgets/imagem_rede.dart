@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
 import '../storage/secure_storage.dart';
 import '../utils/midia_url.dart';
+import 'workin_icon.dart';
 
 class ImagemRede extends StatefulWidget {
   final String url;
@@ -91,7 +92,7 @@ class _PlaceholderMidia extends StatelessWidget {
     return const ColoredBox(
       color: AppColors.surfaceVariant,
       child: Center(
-        child: Icon(Icons.image_outlined, color: AppColors.textSecondary),
+        child: WorkinIcon(WorkinIcons.imagem, color: AppColors.textSecondary),
       ),
     );
   }
@@ -105,8 +106,8 @@ class _ErroMidia extends StatelessWidget {
     return const ColoredBox(
       color: AppColors.surfaceVariant,
       child: Center(
-        child: Icon(
-          Icons.broken_image_outlined,
+        child: WorkinIcon(
+          WorkinIcons.imagemQuebrada,
           color: AppColors.textSecondary,
         ),
       ),

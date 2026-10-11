@@ -6,6 +6,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../providers/auth_provider.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -177,8 +178,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         controller: _emailCtrl,
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.next,
-                        prefixIcon: const Icon(
-                          Icons.email_outlined,
+                        prefixIcon: const WorkinIcon(
+                          WorkinIcons.email,
                           color: AppColors.textTertiary,
                           size: 20,
                         ),
@@ -200,8 +201,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         controller: _senhaCtrl,
                         obscureText: true,
                         textInputAction: TextInputAction.done,
-                        prefixIcon: const Icon(
-                          Icons.lock_outline,
+                        prefixIcon: const WorkinIcon(
+                          WorkinIcons.cadeado,
                           color: AppColors.textTertiary,
                           size: 20,
                         ),

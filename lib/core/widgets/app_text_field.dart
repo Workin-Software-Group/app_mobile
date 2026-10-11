@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../constants/app_colors.dart';
+import 'workin_icon.dart';
 
 class AppTextField extends StatefulWidget {
   final AutovalidateMode? autovalidateMode;
@@ -131,10 +132,10 @@ class _AppTextFieldState extends State<AppTextField> {
             prefixIcon: widget.prefixIcon,
             suffixIcon: widget.obscureText
                 ? IconButton(
-                    icon: Icon(
+                    icon: WorkinIcon(
                       _obscure
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
+                          ? WorkinIcons.ocultar
+                          : WorkinIcons.mostrar,
                       color: AppColors.textTertiary,
                     ),
                     onPressed: () => setState(() => _obscure = !_obscure),

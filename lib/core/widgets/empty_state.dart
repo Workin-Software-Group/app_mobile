@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
+import 'workin_icon.dart';
 
 enum EmptyStateType { orders, search, chat, notifications, proposals }
 
@@ -65,7 +66,7 @@ class EmptyState extends StatelessWidget {
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: onButton,
-                icon: const Icon(Icons.search_rounded, size: 18),
+                icon: const WorkinIcon(WorkinIcons.buscar, size: 18),
                 label: Text(buttonLabel!),
                 style: ElevatedButton.styleFrom(
                   minimumSize: const Size.fromHeight(52),
@@ -101,12 +102,12 @@ class _EmptyIllustration extends StatelessWidget {
   final EmptyStateType type;
   const _EmptyIllustration({required this.type});
 
-  IconData get _centerIcon => switch (type) {
-    EmptyStateType.search => Icons.inbox_rounded,
-    EmptyStateType.chat => Icons.chat_bubble_rounded,
-    EmptyStateType.notifications => Icons.notifications_rounded,
-    EmptyStateType.proposals => Icons.description_rounded,
-    _ => Icons.receipt_long_rounded,
+  WorkinIcons get _centerIcon => switch (type) {
+    EmptyStateType.search => WorkinIcons.propostas,
+    EmptyStateType.chat => WorkinIcons.chat,
+    EmptyStateType.notifications => WorkinIcons.sino,
+    EmptyStateType.proposals => WorkinIcons.documento,
+    _ => WorkinIcons.recibo,
   };
 
   @override
@@ -145,7 +146,12 @@ class _EmptyIllustration extends StatelessWidget {
               shape: BoxShape.circle,
               color: AppColors.primary,
             ),
-            child: Icon(_centerIcon, size: 36, color: Colors.white),
+            child: WorkinIcon(
+              _centerIcon,
+              size: 36,
+              color: Colors.white,
+              accentColor: Colors.white.withValues(alpha: 0.3),
+            ),
           ),
 
           // Secondary icon (magnifying glass floating top-right)
@@ -167,8 +173,8 @@ class _EmptyIllustration extends StatelessWidget {
                   ),
                 ],
               ),
-              child: const Icon(
-                Icons.search_rounded,
+              child: const WorkinIcon(
+                WorkinIcons.buscar,
                 size: 22,
                 color: Color(0xFF555555),
               ),
