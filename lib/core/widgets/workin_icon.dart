@@ -110,7 +110,14 @@ enum WorkinIcons {
   setaBaixo('linha/seta_baixo'),
   setaCima('linha/seta_cima'),
   upload('linha/upload'),
-  voltar('linha/voltar');
+  voltar('linha/voltar'),
+
+  // ── Negrito (só barra de navegação) ───────────────────────────────────────
+  casaNegrito('negrito/casa'),
+  chatNegrito('negrito/chat'),
+  pranchetaNegrito('negrito/prancheta'),
+  reciboNegrito('negrito/recibo'),
+  usuarioNegrito('negrito/usuario');
 
   const WorkinIcons(this.path);
 

@@ -32,4 +32,20 @@ void main() {
       expect(s, isNot(contains('#FFFFFE')), reason: f.path);
     }
   });
+
+  test('negrito: os 5 ícones da barra com traço 4', () {
+    final nomes = svgs('negrito').map((f) => f.uri.pathSegments.last).toSet();
+    expect(nomes, {
+      'casa.svg',
+      'prancheta.svg',
+      'recibo.svg',
+      'chat.svg',
+      'usuario.svg',
+    });
+    for (final f in svgs('negrito')) {
+      final s = f.readAsStringSync();
+      expect(s, contains('stroke-width="4"'), reason: f.path);
+      expect(s, isNot(contains('#D98CF0')), reason: f.path);
+    }
+  });
 }
