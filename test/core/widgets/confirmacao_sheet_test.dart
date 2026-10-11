@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:workin/core/widgets/confirmacao_sheet.dart';
 import 'package:workin/core/widgets/workin_icon.dart';
@@ -84,5 +85,59 @@ void main() {
 
   testWidgets('tocar fora da folha retorna false', (tester) async {
     expect(await escolher(tester, find.byType(ModalBarrier).last), isFalse);
+  });
+
+  testWidgets('cobre a tela toda, inclusive a barra de navegação do shell', (
+    tester,
+  ) async {
+    // Simula o ShellRoute: navegador interno no corpo e barra fora dele.
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Navigator(
+            onGenerateRoute: (_) => MaterialPageRoute(
+              builder: (context) => TextButton(
+                onPressed: () =>
+                    mostrarConfirmacao(context, titulo: 'T', mensagem: 'M'),
+                child: const Text('abrir'),
+              ),
+            ),
+          ),
+          bottomNavigationBar: const SizedBox(key: Key('barra'), height: 64),
+        ),
+      ),
+    );
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    final barra = tester.getRect(find.byKey(const Key('barra')));
+    final barreira = tester.getRect(find.byType(ModalBarrier).last);
+    expect(barreira.bottom, greaterThanOrEqualTo(barra.bottom));
+  });
+
+  testWidgets('botões usam a fonte do tema do app', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          textTheme: const TextTheme(
+            labelLarge: TextStyle(fontFamily: 'FonteDoApp'),
+          ),
+        ),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () =>
+                  mostrarConfirmacao(context, titulo: 'T', mensagem: 'M'),
+              child: const Text('abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    for (final rotulo in ['Confirmar', 'Cancelar']) {
+      final p = tester.renderObject<RenderParagraph>(find.text(rotulo));
+      expect(p.text.style?.fontFamily, 'FonteDoApp', reason: rotulo);
+    }
   });
 }

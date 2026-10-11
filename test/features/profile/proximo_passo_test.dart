@@ -69,9 +69,13 @@ void main() {
     expect(p.icone, WorkinIcons.localizacao);
   });
 
-  test('endereços ainda carregando (null) conta como sem endereço', () {
-    final p = proximoPassoDoPerfil(_user(), isProvider: false)!;
-    expect(p.rota, '/profile/addresses');
+  test('cliente com endereços carregando ou com erro (null) → sem card', () {
+    // Evita mostrar "Cadastre um endereço" para quem já tem, enquanto carrega.
+    expect(proximoPassoDoPerfil(_user(), isProvider: false), isNull);
+    expect(
+      proximoPassoDoPerfil(_user(telefone: null), isProvider: false),
+      isNull,
+    );
   });
 
   test('prestador não verificado → verificar identidade', () {

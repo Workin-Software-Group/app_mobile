@@ -130,4 +130,42 @@ void main() {
     final sub = tester.widget<Text>(find.textContaining('texto'));
     expect(sub.maxLines, 2);
   });
+
+  testWidgets('card não estoura em tela estreita com fonte grande', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 900),
+            textScaler: TextScaler.linear(2.0),
+          ),
+          child: Scaffold(
+            body: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: ProximoPassoCard(
+                passo: const ProximoPasso(
+                  percentual: 80,
+                  texto: 'Verifique sua identidade',
+                  rota: '/onboarding/kyc',
+                  icone: WorkinIcons.documentoVerificado,
+                ),
+                onTap: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    // O título precisa de espaço útil, não uma coluna espremida.
+    expect(
+      tester.getSize(find.text('Perfil 80% completo')).width,
+      greaterThan(120),
+    );
+  });
 }

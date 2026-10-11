@@ -25,6 +25,9 @@ ProximoPasso? proximoPassoDoPerfil(
   required bool isProvider,
   int? addressesCount,
 }) {
+  // Cliente com endereços ainda carregando (ou com erro): sem card, para não
+  // pedir um endereço que a pessoa talvez já tenha.
+  if (!isProvider && addressesCount == null) return null;
   final temEndereco = (addressesCount ?? 0) > 0;
   var pontos = 0;
   if (!_vazio(user.nome)) pontos += 20;

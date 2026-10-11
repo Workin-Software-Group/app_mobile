@@ -136,13 +136,35 @@ class ProximoPassoCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'Completar',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
+                ],
+              ),
+              const SizedBox(height: 14),
+              // "Completar" fica na linha da barra para o título ter a largura
+              // toda (telas estreitas e fonte grande).
+              Row(
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: LinearProgressIndicator(
+                        value: passo.percentual / 100,
+                        minHeight: 4,
+                        backgroundColor: AppColors.divider,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Flexible(
+                    child: Text(
+                      'Completar',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
                     ),
                   ),
                   const WorkinIcon(
@@ -151,16 +173,6 @@ class ProximoPassoCard extends StatelessWidget {
                     color: AppColors.primary,
                   ),
                 ],
-              ),
-              const SizedBox(height: 14),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(2),
-                child: LinearProgressIndicator(
-                  value: passo.percentual / 100,
-                  minHeight: 4,
-                  backgroundColor: AppColors.divider,
-                  color: AppColors.primary,
-                ),
               ),
             ],
           ),
