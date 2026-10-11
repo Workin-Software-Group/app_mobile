@@ -176,7 +176,8 @@ class _ClientBasicProfileScreenState
           'apelido': 'Principal',
           'rua': _ruaCtrl.text.trim(),
           'numero': _numeroCtrl.text.trim(),
-          if (_complementoCtrl.text.trim().isNotEmpty) 'complemento': _complementoCtrl.text.trim(),
+          if (_complementoCtrl.text.trim().isNotEmpty)
+            'complemento': _complementoCtrl.text.trim(),
           'bairro': _bairroCtrl.text.trim(),
           'cidade': _cidadeCtrl.text.trim(),
           'estado': _estadoCtrl.text.trim().toUpperCase(),
