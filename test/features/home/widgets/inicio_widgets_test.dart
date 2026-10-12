@@ -1,0 +1,163 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:workin/core/widgets/workin_icon.dart';
+import 'package:workin/features/home/widgets/inicio_widgets.dart';
+
+Widget _app(Widget w) => MaterialApp(home: Scaffold(body: w));
+
+void main() {
+  test('saudação pelo horário', () {
+    expect(saudacaoDoHorario(DateTime(2026, 1, 1, 6)), 'Bom dia');
+    expect(saudacaoDoHorario(DateTime(2026, 1, 1, 11, 59)), 'Bom dia');
+    expect(saudacaoDoHorario(DateTime(2026, 1, 1, 12)), 'Boa tarde');
+    expect(saudacaoDoHorario(DateTime(2026, 1, 1, 17, 59)), 'Boa tarde');
+    expect(saudacaoDoHorario(DateTime(2026, 1, 1, 18)), 'Boa noite');
+    expect(saudacaoDoHorario(DateTime(2026, 1, 1, 2)), 'Boa noite');
+  });
+
+  testWidgets('topo: saudação, linha principal, perfil e notificações', (
+    tester,
+  ) async {
+    final toques = <String>[];
+    await tester.pumpWidget(
+      _app(
+        TopoInicio(
+          nome: 'Fabricio Trova',
+          linha1: 'Boa noite, Fabricio',
+          linha2: 'R. Blair Belão, 172',
+          onPerfil: () => toques.add('perfil'),
+          onLinha2: () => toques.add('endereco'),
+          onNotificacoes: () => toques.add('notificacoes'),
+          sino: const SizedBox(width: 20, height: 20),
+        ),
+      ),
+    );
+    expect(find.text('Boa noite, Fabricio'), findsOneWidget);
+    expect(find.text('R. Blair Belão, 172'), findsOneWidget);
+    expect(
+      tester.widgetList<WorkinIcon>(find.byType(WorkinIcon)).map((w) => w.icon),
+      contains(WorkinIcons.chevronBaixo),
+    );
+    await tester.tap(find.byTooltip('Meu perfil'));
+    await tester.tap(find.text('R. Blair Belão, 172'));
+    await tester.tap(find.byTooltip('Notificações'));
+    expect(toques, ['perfil', 'endereco', 'notificacoes']);
+  });
+
+  testWidgets('topo sem ação na linha principal não mostra a seta', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        TopoInicio(
+          nome: 'Paula',
+          linha1: 'Boa tarde',
+          linha2: 'Olá, Paula',
+          onPerfil: () {},
+          onNotificacoes: () {},
+          sino: const SizedBox(),
+        ),
+      ),
+    );
+    expect(find.text('Olá, Paula'), findsOneWidget);
+    expect(
+      tester.widgetList<WorkinIcon>(find.byType(WorkinIcon)).map((w) => w.icon),
+      isNot(contains(WorkinIcons.chevronBaixo)),
+    );
+  });
+
+  testWidgets('título de seção com ação', (tester) async {
+    var tocou = false;
+    await tester.pumpWidget(
+      _app(
+        TituloSecao('Categorias', acao: 'Ver todas', onAcao: () => tocou = true),
+      ),
+    );
+    expect(find.text('Categorias'), findsOneWidget);
+    await tester.tap(find.text('Ver todas'));
+    expect(tocou, isTrue);
+  });
+
+  testWidgets('faixa de destaque é tocável e mostra o texto', (tester) async {
+    var tocou = false;
+    await tester.pumpWidget(
+      _app(
+        FaixaDestaque(
+          icone: WorkinIcons.premio,
+          texto: 'Workin Premium · oferta especial em breve',
+          onTap: () => tocou = true,
+        ),
+      ),
+    );
+    await tester.tap(find.text('Workin Premium · oferta especial em breve'));
+    expect(tocou, isTrue);
+  });
+
+  testWidgets('card de indicador: rótulo, valor e complemento', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        const CardIndicador(
+          icone: WorkinIcons.estrela,
+          rotulo: 'Nota',
+          valor: '4,9',
+          complemento: '12 avaliações',
+        ),
+      ),
+    );
+    expect(find.text('Nota'), findsOneWidget);
+    expect(find.text('4,9'), findsOneWidget);
+    expect(find.text('12 avaliações'), findsOneWidget);
+  });
+
+  testWidgets('topo e faixa não estouram em tela estreita com fonte grande', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 900),
+            textScaler: TextScaler.linear(2.0),
+          ),
+          child: Scaffold(
+            body: Column(
+              children: [
+                TopoInicio(
+                  nome: 'Fabricio Henrique Trova',
+                  linha1: 'Boa noite, Fabricio',
+                  linha2: 'Rua Blair Belão de Almeida Prado, 172 - Centro',
+                  onPerfil: () {},
+                  onLinha2: () {},
+                  onNotificacoes: () {},
+                  sino: const SizedBox(width: 20, height: 20),
+                ),
+                FaixaDestaque(
+                  icone: WorkinIcons.premio,
+                  texto: 'Workin Premium · oferta especial em breve',
+                  onTap: () {},
+                ),
+                const Row(
+                  children: [
+                    Expanded(
+                      child: CardIndicador(
+                        icone: WorkinIcons.trofeu,
+                        rotulo: 'Serviços',
+                        valor: '27',
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
+}
