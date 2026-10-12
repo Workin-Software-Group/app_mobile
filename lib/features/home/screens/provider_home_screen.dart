@@ -2,19 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/utils/categoria_icone.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/home_notice.dart';
-import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/workin_icon.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../notifications/widgets/notification_bell_icon.dart';
 import '../../requests/models/request_model.dart';
 import '../../schedule/providers/schedule_provider.dart';
 import '../../schedule/widgets/agenda_home_card.dart';
+import '../../wallet/screens/wallet_screen.dart';
 import '../providers/home_provider.dart';
+import '../widgets/inicio_prestador_widgets.dart';
 import '../widgets/inicio_widgets.dart';
-import '../../../core/utils/categoria_icone.dart';
-import '../../requests/widgets/solicitacoes_widgets.dart';
-import '../../../core/widgets/workin_icon.dart';
 
 class ProviderHomeScreen extends ConsumerStatefulWidget {
   const ProviderHomeScreen({super.key});
@@ -24,12 +25,20 @@ class ProviderHomeScreen extends ConsumerStatefulWidget {
 }
 
 class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
+  /// Botão de olho: esconde o saldo e os números do desempenho.
+  bool _ocultarValores = false;
+
+  static const _oculto = '•••';
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final nome = (user?.nome ?? '').trim();
     final homeAsync = ref.watch(providerHomeProvider);
+    final saldo = ref.watch(walletProvider).valueOrNull?.saldo;
     final topPad = MediaQuery.of(context).padding.top;
+
+    String valor(String texto) => _ocultarValores ? _oculto : texto;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -38,38 +47,98 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
         displacement: 120,
         onRefresh: () async {
           invalidateSchedule(ref);
+          ref.invalidate(walletProvider);
           ref.invalidate(providerHomeProvider);
           await ref.read(providerHomeProvider.future);
         },
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(20, topPad + 16, 12, 0),
-                child: TopoInicio(
-                  nome: nome,
-                  fotoUrl: user?.fotoPerfil,
-                  linha1: saudacaoDoHorario(DateTime.now()),
-                  linha2: nome.isEmpty
-                      ? 'Olá!'
-                      : 'Olá, ${nome.split(' ').first}',
-                  onPerfil: () => context.push('/profile'),
-                  onNotificacoes: () => context.push('/notifications'),
-                  sino: const NotificationBellIcon(
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-            ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+              padding: EdgeInsets.fromLTRB(16, topPad + 12, 16, 0),
               sliver: SliverToBoxAdapter(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const TituloSecao('Seu desempenho'),
-                    const SizedBox(height: 10),
+                    // ── Topo: foto, saldo, olho e sino ──────────────────
+                    Row(
+                      children: [
+                        AvatarPerfil(
+                          nome: nome,
+                          fotoUrl: user?.fotoPerfil,
+                          onTap: () => context.push('/profile'),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: PilulaSaldo(
+                              texto: saldo == null
+                                  ? 'Carteira'
+                                  : _ocultarValores
+                                  ? 'R\$ ••••'
+                                  : AppFormatters.currency(saldo),
+                              onTap: () => context.push('/wallet'),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          tooltip: _ocultarValores
+                              ? 'Mostrar valores'
+                              : 'Ocultar valores',
+                          onPressed: () => setState(
+                            () => _ocultarValores = !_ocultarValores,
+                          ),
+                          style: _estiloRedondo,
+                          icon: WorkinIcon(
+                            _ocultarValores
+                                ? WorkinIcons.mostrar
+                                : WorkinIcons.ocultar,
+                            size: 20,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          tooltip: 'Notificações',
+                          onPressed: () => context.push('/notifications'),
+                          style: _estiloRedondo,
+                          icon: const NotificationBellIcon(
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      saudacaoDoHorario(DateTime.now()),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    Text(
+                      nome.isEmpty ? 'Olá!' : 'Olá, ${nome.split(' ').first}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // ── Desempenho ──────────────────────────────────────
+                    TituloSecao(
+                      'Seu desempenho',
+                      acao: 'Avaliações',
+                      onAcao: () => context.push(
+                        '/provider/professional-profile/reviews',
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     homeAsync.when(
                       loading: () => const SizedBox(height: 110),
                       error: (_, _) => const SizedBox.shrink(),
@@ -81,7 +150,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                               child: CardIndicador(
                                 icone: WorkinIcons.reparos,
                                 rotulo: 'Serviços',
-                                valor: '${d.totalServicos}',
+                                valor: valor('${d.totalServicos}'),
                                 complemento: d.totalAvaliacoes > 0
                                     ? '${d.totalAvaliacoes} avaliações'
                                     : 'sem avaliações',
@@ -92,9 +161,11 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                               child: CardIndicador(
                                 icone: WorkinIcons.estrela,
                                 rotulo: 'Nota',
-                                valor: d.avaliacao > 0
-                                    ? d.avaliacao.toStringAsFixed(1)
-                                    : '–',
+                                valor: valor(
+                                  d.avaliacao > 0
+                                      ? d.avaliacao.toStringAsFixed(1)
+                                      : '–',
+                                ),
                                 complemento: d.totalAvaliacoes > 0
                                     ? '${d.totalAvaliacoes} reviews'
                                     : 'sem reviews',
@@ -105,8 +176,9 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                               child: CardIndicador(
                                 icone: WorkinIcons.check,
                                 rotulo: 'Aceite',
-                                valor:
-                                    '${(100 - d.taxaCancelamento).clamp(0, 100).toInt()}%',
+                                valor: valor(
+                                  '${(100 - d.taxaCancelamento).clamp(0, 100).toInt()}%',
+                                ),
                                 complemento: d.tempoRespostaMinutos > 0
                                     ? 'resposta em ${d.tempoRespostaMinutos} min'
                                     : 'resposta –',
@@ -116,16 +188,43 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                         ),
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+                    const SizedBox(height: 12),
+
+                    // ── Atalhos ─────────────────────────────────────────
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: AtalhoBloco(
+                              icone: WorkinIcons.prancheta,
+                              rotulo: 'Solicitações',
+                              onTap: () => context.go('/provider/requests'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: AtalhoBloco(
+                              icone: WorkinIcons.agenda,
+                              rotulo: 'Agenda',
+                              onTap: () => context.push('/provider/schedule'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: AtalhoBloco(
+                              icone: WorkinIcons.seloVerificado,
+                              rotulo: 'Perfil profissional',
+                              onTap: () => context.push(
+                                '/provider/professional-profile',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+
                     if (homeAsync.hasError)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 16),
@@ -133,7 +232,28 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                           onRetry: () => ref.invalidate(providerHomeProvider),
                         ),
                       ),
-                    const SizedBox(height: 4),
+
+                    // ── Verificação (KYC) ───────────────────────────────
+                    if (homeAsync.valueOrNull case final d?
+                        when d.kycStatus != 'APROVADO')
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 24),
+                        child: d.kycStatus == 'PENDENTE'
+                            ? const BannerDestaque(
+                                icone: WorkinIcons.ampulheta,
+                                titulo: 'Verificação em análise',
+                                texto: 'Aprovação em até 2 dias úteis',
+                              )
+                            : BannerDestaque(
+                                titulo: 'Complete sua verificação',
+                                texto:
+                                    'Envie seus documentos para receber pagamentos.',
+                                acao: 'Verificar agora',
+                                onAcao: () => context.push('/onboarding/kyc'),
+                              ),
+                      ),
+
+                    // ── Solicitações em aberto ──────────────────────────
                     homeAsync.when(
                       loading: () => const Padding(
                         padding: EdgeInsets.all(32),
@@ -145,7 +265,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                         ),
                       ),
                       error: (_, _) => Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                        padding: const EdgeInsets.only(bottom: 20),
                         child: HomeNotice(
                           icon: WorkinIcons.atualizar,
                           label:
@@ -153,53 +273,9 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                           onTap: () => ref.invalidate(providerHomeProvider),
                         ),
                       ),
-                      data: (d) {
-                        final reqs = d.openRequests;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            TituloSecao(
-                              reqs.isEmpty
-                                  ? 'Solicitações em aberto'
-                                  : 'Solicitações em aberto (${reqs.length})',
-                              acao: 'Ver todas',
-                              onAcao: () => context.go('/provider/requests'),
-                            ),
-                            const SizedBox(height: 4),
-                            if (reqs.isEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 20),
-                                child: HomeNotice(
-                                  icon: WorkinIcons.propostas,
-                                  label:
-                                      'Nenhuma solicitação em aberto no momento',
-                                  onTap: () => context.go('/provider/requests'),
-                                ),
-                              )
-                            else
-                              for (final request in reqs.take(3))
-                                Padding(
-                                  key: ValueKey(request.id),
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: _cardSolicitacaoAberta(
-                                    context,
-                                    request,
-                                  ),
-                                ),
-                            const SizedBox(height: 20),
-                          ],
-                        );
-                      },
+                      data: (d) => _SolicitacoesEmAberto(d.openRequests),
                     ),
                     const AgendaHomeCard(),
-                    const SizedBox(height: 16),
-                    homeAsync.when(
-                      loading: () => const SizedBox(),
-                      error: (_, _) => const SizedBox(),
-                      data: (d) => d.kycStatus == 'APROVADO'
-                          ? const SizedBox()
-                          : _KycBanner(status: d.kycStatus),
-                    ),
                     const SizedBox(height: 120),
                   ],
                 ),
@@ -212,43 +288,90 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
   }
 }
 
-// ── Indicadores ───────────────────────────────────────────────────────────
-/// Card de solicitação em aberto (mesmo card da tela de Solicitações), com a
-/// foto do cliente no lugar do ícone da categoria.
-Widget _cardSolicitacaoAberta(BuildContext context, RequestModel request) {
+final _estiloRedondo = IconButton.styleFrom(
+  backgroundColor: AppColors.surfaceVariant,
+  fixedSize: const Size(44, 44),
+);
+
+/// Carrossel "Explore mais" com as solicitações abertas perto do prestador.
+class _SolicitacoesEmAberto extends StatelessWidget {
+  const _SolicitacoesEmAberto(this.reqs);
+
+  final List<RequestModel> reqs;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TituloSecao(
+          reqs.isEmpty
+              ? 'Solicitações em aberto'
+              : 'Solicitações em aberto (${reqs.length})',
+          acao: 'Ver todas',
+          onAcao: () => context.go('/provider/requests'),
+        ),
+        const Text(
+          'Pedidos perto de você esperando proposta',
+          style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: 12),
+        if (reqs.isEmpty)
+          HomeNotice(
+            icon: WorkinIcons.propostas,
+            label: 'Nenhuma solicitação em aberto no momento',
+            onTap: () => context.go('/provider/requests'),
+          )
+        else
+          SingleChildScrollView(
+            key: const Key('carrossel-solicitacoes'),
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final (i, request) in reqs.indexed) ...[
+                  if (i > 0) const SizedBox(width: 12),
+                  SizedBox(
+                    key: ValueKey(request.id),
+                    width: 232,
+                    child: _cardSolicitacao(context, request),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        const SizedBox(height: 24),
+      ],
+    );
+  }
+}
+
+Widget _cardSolicitacao(BuildContext context, RequestModel request) {
   void abrir() =>
       context.push('/provider/requests/${Uri.encodeComponent(request.id)}');
   final cliente = request.clienteNome ?? 'Cliente';
   final categoria = request.categoriaNome?.trim();
-  // A foto do cliente ocupa o lugar do ícone; a categoria vai no texto.
-  final quem = categoria == null || categoria.isEmpty
-      ? cliente
-      : '$categoria · $cliente';
-  final local = [
-    request.enderecoBairro,
-    request.enderecoCidade,
-  ].whereType<String>().where((t) => t.trim().isNotEmpty).join(' · ');
-  return CardSolicitacao(
-    icone: iconeDaCategoria(request.categoriaNome ?? ''),
-    avatar: AppAvatar(name: cliente, imageUrl: request.clienteFoto, radius: 22),
+  String juntar(List<String?> partes) =>
+      partes.whereType<String>().where((t) => t.trim().isNotEmpty).join(' · ');
+  return CardExplorar(
+    icone: iconeDaCategoria(categoria ?? ''),
+    etiqueta: juntar([
+      categoria == null || categoria.isEmpty ? 'Serviço' : categoria,
+      if (request.criadoEm != null) AppFormatters.timeAgo(request.criadoEm!),
+    ]),
     titulo: request.titulo.trim().isEmpty
         ? 'Solicitação sem título'
         : request.titulo,
-    status: StatusVisual(
-      request.criadoEm == null
-          ? quem
-          : '$quem · ${AppFormatters.timeAgo(request.criadoEm!)}',
-      AppColors.textSecondary,
-      WorkinIcons.usuario,
-    ),
-    descricao: request.descricao.isEmpty ? null : request.descricao,
-    local: local.isEmpty ? null : local,
-    urgencia: request.urgencia,
+    avatar: AppAvatar(name: cliente, imageUrl: request.clienteFoto, radius: 10),
+    subtitulo: juntar([
+      cliente,
+      request.enderecoBairro,
+      request.enderecoCidade,
+    ]),
+    acao: 'Enviar proposta',
+    onAcao: abrir,
     onTap: abrir,
-    acoes: [
-      AcaoCard('Ver detalhes', abrir),
-      AcaoCard('Enviar proposta', abrir),
-    ],
   );
 }
 
@@ -317,95 +440,6 @@ class _HomeErrorBanner extends StatelessWidget {
               ),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── KYC banner ────────────────────────────────────────────────────────────────
-class _KycBanner extends StatelessWidget {
-  final String status;
-  const _KycBanner({required this.status});
-
-  @override
-  Widget build(BuildContext context) {
-    final isPendente = status == 'PENDENTE';
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: AppColors.primaryLight,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Center(
-              child: WorkinIcon(
-                isPendente
-                    ? WorkinIcons.ampulheta
-                    : WorkinIcons.documentoVerificado,
-                color: AppColors.primary,
-                maskColor: AppColors.primaryLight,
-                size: 30,
-              ),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isPendente
-                      ? 'Verificação em análise'
-                      : 'Complete sua verificação',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  isPendente
-                      ? 'Aprovação em até 2 dias úteis'
-                      : 'Envie documentos para receber pagamentos',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (!isPendente)
-            TextButton(
-              onPressed: () => context.push('/onboarding/kyc'),
-              style: TextButton.styleFrom(foregroundColor: AppColors.primary),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Verificar',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  WorkinIcon(
-                    WorkinIcons.chevronDireita,
-                    size: 16,
-                    color: AppColors.primary,
-                  ),
-                ],
-              ),
-            ),
         ],
       ),
     );
