@@ -10,6 +10,7 @@ import 'package:workin/features/auth/providers/auth_provider.dart';
 import 'package:workin/features/home/providers/home_provider.dart';
 import 'package:workin/features/home/screens/provider_home_screen.dart';
 import 'package:workin/features/home/widgets/inicio_prestador_widgets.dart';
+import 'package:workin/features/home/widgets/inicio_widgets.dart';
 import 'package:workin/features/notifications/widgets/notification_bell_icon.dart';
 import 'package:workin/features/orders/models/order_model.dart';
 import 'package:workin/features/requests/models/request_model.dart';
@@ -71,7 +72,15 @@ void main() {
           path: '/provider',
           builder: (_, _) => const ProviderHomeScreen(),
         ),
-        GoRoute(path: '/profile', builder: (_, _) => pagina('Perfil aberto')),
+        // Perfil do cliente: o prestador nunca deve cair aqui.
+        GoRoute(
+          path: '/profile',
+          builder: (_, _) => pagina('Perfil de cliente'),
+        ),
+        GoRoute(
+          path: '/provider/profile',
+          builder: (_, _) => pagina('Perfil aberto'),
+        ),
         GoRoute(path: '/wallet', builder: (_, _) => pagina('Carteira aberta')),
         GoRoute(
           path: '/notifications',
@@ -270,18 +279,21 @@ void main() {
   });
 
   testWidgets('olho esconde e mostra saldo e números', (tester) async {
+    // Só nos cards: a agenda também mostra números de dias (ex.: "18").
+    Finder noDesempenho(String t) =>
+        find.descendant(of: find.byType(CardIndicador), matching: find.text(t));
     telaAlta(tester);
     await montar(tester, dados: _dadosHome());
 
     final saldo = AppFormatters.currency(1240.5);
-    expect(find.text('18'), findsOneWidget);
+    expect(noDesempenho('18'), findsOneWidget);
     expect(find.text('4.9'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Ocultar valores'));
     await tester.pump();
     expect(find.text(saldo), findsNothing);
     expect(find.text('R\$ ••••'), findsOneWidget);
-    expect(find.text('18'), findsNothing);
+    expect(noDesempenho('18'), findsNothing);
     expect(find.text('4.9'), findsNothing);
     expect(find.text('98%'), findsNothing);
     expect(find.textContaining('avaliações'), findsNothing);
@@ -291,7 +303,7 @@ void main() {
     await tester.tap(find.byTooltip('Mostrar valores'));
     await tester.pump();
     expect(find.text(saldo), findsOneWidget);
-    expect(find.text('18'), findsOneWidget);
+    expect(noDesempenho('18'), findsOneWidget);
   });
 
   testWidgets('sino abre as notificações', (tester) async {

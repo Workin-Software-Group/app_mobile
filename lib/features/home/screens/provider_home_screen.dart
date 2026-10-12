@@ -68,7 +68,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                         AvatarPerfil(
                           nome: nome,
                           fotoUrl: user?.fotoPerfil,
-                          onTap: () => context.push('/profile'),
+                          // '/profile' é o perfil do shell de cliente.
+                          onTap: () => context.go('/provider/profile'),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
