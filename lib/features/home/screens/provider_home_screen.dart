@@ -93,8 +93,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                           style: _estiloRedondo,
                           icon: WorkinIcon(
                             _ocultarValores
-                                ? WorkinIcons.mostrar
-                                : WorkinIcons.ocultar,
+                                ? WorkinIcons.ocultar
+                                : WorkinIcons.mostrar,
                             size: 20,
                             color: AppColors.textPrimary,
                           ),

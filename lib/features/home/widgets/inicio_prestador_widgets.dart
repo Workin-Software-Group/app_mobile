@@ -195,7 +195,7 @@ class BannerDestaque extends StatelessWidget {
                       foregroundColor: AppColors.textPrimary,
                       shape: const StadiumBorder(),
                       padding: const EdgeInsets.symmetric(horizontal: 18),
-                      textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                      textStyle: _rotuloBotao(context),
                     ),
                     child: Text(acao!),
                   ),
@@ -321,7 +321,7 @@ class CardExplorar extends StatelessWidget {
                         foregroundColor: AppColors.textPrimary,
                         side: const BorderSide(color: AppColors.textPrimary),
                         shape: const StadiumBorder(),
-                        textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                        textStyle: _rotuloBotao(context),
                       ),
                       child: Text(acao),
                     ),
@@ -335,3 +335,8 @@ class CardExplorar extends StatelessWidget {
     );
   }
 }
+
+/// Rótulo dos botões: parte do tema (fonte Inter) em vez de trocá-lo.
+TextStyle? _rotuloBotao(BuildContext context) => Theme.of(
+  context,
+).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700);
