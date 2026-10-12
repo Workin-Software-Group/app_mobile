@@ -215,6 +215,7 @@ class CardSolicitacao extends StatelessWidget {
     this.local,
     this.urgencia,
     this.acoes = const [],
+    this.avatar,
   });
 
   final WorkinIcons icone;
@@ -225,6 +226,9 @@ class CardSolicitacao extends StatelessWidget {
   final String? urgencia;
   final List<AcaoCard> acoes;
   final VoidCallback onTap;
+
+  /// Substitui o ícone da categoria (ex.: foto do cliente).
+  final Widget? avatar;
 
   @override
   Widget build(BuildContext context) {
@@ -254,22 +258,23 @@ class CardSolicitacao extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryLight,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Center(
-                          child: WorkinIcon(
-                            icone,
-                            size: 26,
-                            color: AppColors.primary,
-                            maskColor: AppColors.primaryLight,
+                      avatar ??
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryLight,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Center(
+                              child: WorkinIcon(
+                                icone,
+                                size: 26,
+                                color: AppColors.primary,
+                                maskColor: AppColors.primaryLight,
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(

@@ -233,4 +233,23 @@ void main() {
       expect(contraste(c), greaterThanOrEqualTo(4.5), reason: '$c');
     }
   });
+
+  testWidgets('card com avatar no lugar do ícone da categoria', (tester) async {
+    await tester.pumpWidget(
+      _app(
+        CardSolicitacao(
+          icone: WorkinIcons.eletricista,
+          avatar: const SizedBox(key: Key('avatar'), width: 44, height: 44),
+          titulo: 'Trocar tomadas',
+          status: statusDaSolicitacao('ABERTA'),
+          onTap: () {},
+        ),
+      ),
+    );
+    expect(find.byKey(const Key('avatar')), findsOneWidget);
+    expect(
+      tester.widgetList<WorkinIcon>(find.byType(WorkinIcon)).map((w) => w.icon),
+      isNot(contains(WorkinIcons.eletricista)),
+    );
+  });
 }
