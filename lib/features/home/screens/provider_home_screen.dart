@@ -4,13 +4,16 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/home_notice.dart';
-import '../../../core/widgets/solicitante_info.dart';
+import '../../../core/utils/formatters.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../notifications/widgets/notification_bell_icon.dart';
 import '../../requests/models/request_model.dart';
 import '../../schedule/providers/schedule_provider.dart';
 import '../../schedule/widgets/agenda_home_card.dart';
 import '../providers/home_provider.dart';
+import '../widgets/inicio_widgets.dart';
+import '../../../core/utils/categoria_icone.dart';
+import '../../requests/widgets/solicitacoes_widgets.dart';
 import '../../../core/widgets/workin_icon.dart';
 
 class ProviderHomeScreen extends ConsumerStatefulWidget {
@@ -21,13 +24,6 @@ class ProviderHomeScreen extends ConsumerStatefulWidget {
 }
 
 class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
-  String get _greeting {
-    final h = DateTime.now().hour;
-    if (h < 12) return 'BOM DIA ✨';
-    if (h < 18) return 'BOA TARDE ✨';
-    return 'BOA NOITE ✨';
-  }
-
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
@@ -36,7 +32,7 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
     final topPad = MediaQuery.of(context).padding.top;
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.surface,
       body: RefreshIndicator(
         color: AppColors.primary,
         displacement: 120,
@@ -49,118 +45,72 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverToBoxAdapter(
-              child: Container(
-                width: double.infinity,
-                padding: EdgeInsets.fromLTRB(20, topPad + 20, 20, 26),
-                decoration: const BoxDecoration(
-                  color: Color(0xFF1C0B2E),
-                  borderRadius: BorderRadius.only(
-                    bottomLeft: Radius.circular(28),
-                    bottomRight: Radius.circular(28),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(20, topPad + 16, 12, 0),
+                child: TopoInicio(
+                  nome: nome,
+                  fotoUrl: user?.fotoPerfil,
+                  linha1: saudacaoDoHorario(DateTime.now()),
+                  linha2: nome.isEmpty
+                      ? 'Olá!'
+                      : 'Olá, ${nome.split(' ').first}',
+                  onPerfil: () => context.push('/profile'),
+                  onNotificacoes: () => context.push('/notifications'),
+                  sino: const NotificationBellIcon(
+                    color: AppColors.textPrimary,
                   ),
                 ),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+              sliver: SliverToBoxAdapter(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Tooltip(
-                          message: 'Meu perfil',
-                          child: GestureDetector(
-                            onTap: () => context.push('/profile'),
-                            child: AppAvatar(
-                              name: nome.isEmpty ? 'Perfil' : nome,
-                              imageUrl: user?.fotoPerfil,
-                              radius: 26,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _greeting,
-                                style: const TextStyle(
-                                  color: Colors.white54,
-                                  fontSize: 11,
-                                  letterSpacing: 0.2,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                nome.isEmpty
-                                    ? 'Olá!'
-                                    : 'Olá, ${nome.split(' ').first}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 20,
-                                  height: 1.1,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Tooltip(
-                          message: 'Notificações',
-                          child: GestureDetector(
-                            onTap: () => context.push('/notifications'),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.primary,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const NotificationBellIcon(),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
+                    const TituloSecao('Seu desempenho'),
+                    const SizedBox(height: 10),
                     homeAsync.when(
-                      loading: () => const SizedBox(height: 70),
-                      error: (_, _) => const SizedBox(height: 70),
+                      loading: () => const SizedBox(height: 110),
+                      error: (_, _) => const SizedBox.shrink(),
                       data: (d) => IntrinsicHeight(
                         child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            _StatBox(
-                              label: 'SERVIÇOS',
-                              value: '${d.totalServicos}',
-                              sub: d.totalAvaliacoes > 0
-                                  ? '${d.totalAvaliacoes} avaliações'
-                                  : 'sem avaliações',
-                              subColor: AppColors.success,
+                            Expanded(
+                              child: CardIndicador(
+                                icone: WorkinIcons.reparos,
+                                rotulo: 'Serviços',
+                                valor: '${d.totalServicos}',
+                                complemento: d.totalAvaliacoes > 0
+                                    ? '${d.totalAvaliacoes} avaliações'
+                                    : 'sem avaliações',
+                              ),
                             ),
                             const SizedBox(width: 8),
-                            _StatBox(
-                              label: 'NOTA',
-                              value: d.avaliacao > 0
-                                  ? d.avaliacao.toStringAsFixed(1)
-                                  : '–',
-                              valueSuffix: d.avaliacao > 0 ? ' ★' : '',
-                              sub: d.totalAvaliacoes > 0
-                                  ? '${d.totalAvaliacoes} reviews'
-                                  : 'sem reviews',
-                              subColor: AppColors.warning,
+                            Expanded(
+                              child: CardIndicador(
+                                icone: WorkinIcons.estrela,
+                                rotulo: 'Nota',
+                                valor: d.avaliacao > 0
+                                    ? d.avaliacao.toStringAsFixed(1)
+                                    : '–',
+                                complemento: d.totalAvaliacoes > 0
+                                    ? '${d.totalAvaliacoes} reviews'
+                                    : 'sem reviews',
+                              ),
                             ),
                             const SizedBox(width: 8),
-                            _StatBox(
-                              label: 'ACEITE',
-                              value:
-                                  '${(100 - d.taxaCancelamento).clamp(0, 100).toInt()}%',
-                              sub: d.tempoRespostaMinutos > 0
-                                  ? 'resposta\n·${d.tempoRespostaMinutos}min'
-                                  : 'resposta\n·–',
-                              subColor: Colors.white38,
+                            Expanded(
+                              child: CardIndicador(
+                                icone: WorkinIcons.check,
+                                rotulo: 'Aceite',
+                                valor:
+                                    '${(100 - d.taxaCancelamento).clamp(0, 100).toInt()}%',
+                                complemento: d.tempoRespostaMinutos > 0
+                                    ? 'resposta em ${d.tempoRespostaMinutos} min'
+                                    : 'resposta –',
+                              ),
                             ),
                           ],
                         ),
@@ -208,36 +158,14 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: Row(
-                                children: [
-                                  const Expanded(
-                                    child: Text(
-                                      'Solicitações em aberto',
-                                      style: TextStyle(
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    '${reqs.length}',
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.primary,
-                                    ),
-                                  ),
-                                  TextButton(
-                                    onPressed: () =>
-                                        context.go('/provider/requests'),
-                                    child: const Text('Ver todas'),
-                                  ),
-                                ],
-                              ),
+                            TituloSecao(
+                              reqs.isEmpty
+                                  ? 'Solicitações em aberto'
+                                  : 'Solicitações em aberto (${reqs.length})',
+                              acao: 'Ver todas',
+                              onAcao: () => context.go('/provider/requests'),
                             ),
+                            const SizedBox(height: 4),
                             if (reqs.isEmpty)
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 20),
@@ -249,20 +177,15 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                                 ),
                               )
                             else
-                              SizedBox(
-                                height:
-                                    148 +
-                                    MediaQuery.textScalerOf(context).scale(64),
-                                child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  padding: const EdgeInsets.only(bottom: 4),
-                                  itemCount: reqs.take(6).length,
-                                  separatorBuilder: (_, _) =>
-                                      const SizedBox(width: 12),
-                                  itemBuilder: (_, index) =>
-                                      _RequestCard(request: reqs[index]),
+                              for (final request in reqs.take(3))
+                                Padding(
+                                  key: ValueKey(request.id),
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: _cardSolicitacaoAberta(
+                                    context,
+                                    request,
+                                  ),
                                 ),
-                              ),
                             const SizedBox(height: 20),
                           ],
                         );
@@ -290,208 +213,40 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
 }
 
 // ── Indicadores ───────────────────────────────────────────────────────────
-class _StatBox extends StatelessWidget {
-  final String label;
-  final String value;
-  final String? valueSuffix;
-  final String sub;
-  final Color subColor;
-
-  const _StatBox({
-    required this.label,
-    required this.value,
-    this.valueSuffix,
-    required this.sub,
-    required this.subColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 8,
-                color: Colors.white54,
-                letterSpacing: 0.4,
-                height: 1.3,
-              ),
-            ),
-            const SizedBox(height: 3),
-            RichText(
-              text: TextSpan(
-                children: [
-                  TextSpan(
-                    text: value,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
-                  ),
-                  if (valueSuffix != null)
-                    TextSpan(
-                      text: valueSuffix,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: Colors.white70,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Text(
-              sub,
-              style: TextStyle(
-                fontSize: 10,
-                color: subColor,
-                fontWeight: FontWeight.w600,
-                height: 1.3,
-              ),
-              maxLines: 2,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Request card ──────────────────────────────────────────────────────────────
-class _RequestCard extends StatelessWidget {
-  final RequestModel request;
-
-  const _RequestCard({required this.request});
-
-  @override
-  Widget build(BuildContext context) {
-    final isUrgente = request.urgencia == 'ALTA';
-    final clienteName = request.clienteNome ?? 'Cliente';
-    final bairro = request.enderecoBairro;
-    final categoria = request.categoriaNome ?? 'Serviço';
-    final titulo = request.titulo.trim().isEmpty
+/// Card de solicitação em aberto (mesmo card da tela de Solicitações), com a
+/// foto do cliente no lugar do ícone da categoria.
+Widget _cardSolicitacaoAberta(BuildContext context, RequestModel request) {
+  void abrir() =>
+      context.push('/provider/requests/${Uri.encodeComponent(request.id)}');
+  final cliente = request.clienteNome ?? 'Cliente';
+  final local = [
+    request.enderecoBairro,
+    request.enderecoCidade,
+  ].whereType<String>().where((t) => t.trim().isNotEmpty).join(' · ');
+  return CardSolicitacao(
+    icone: iconeDaCategoria(request.categoriaNome ?? ''),
+    avatar: AppAvatar(name: cliente, imageUrl: request.clienteFoto, radius: 22),
+    titulo: request.titulo.trim().isEmpty
         ? 'Solicitação sem título'
-        : request.titulo;
-
-    return SizedBox(
-      width: 132,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () => context.push(
-            '/provider/requests/${Uri.encodeComponent(request.id)}',
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-            child: Column(
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    SolicitanteAvatar(
-                      name: clienteName,
-                      photoUrl: request.clienteFoto,
-                      radius: 40,
-                    ),
-                    if (isUrgente)
-                      Positioned(
-                        top: 0,
-                        right: 0,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.error,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: AppColors.background),
-                          ),
-                          child: const Text(
-                            'URGENTE',
-                            style: TextStyle(
-                              fontSize: 8,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                              letterSpacing: 0.2,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  titulo,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    height: 1.2,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  categoria,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    WorkinIcon(
-                      bairro != null
-                          ? WorkinIcons.localizacao
-                          : WorkinIcons.usuario,
-                      size: 15,
-                      color: AppColors.textTertiary,
-                    ),
-                    const SizedBox(width: 3),
-                    Flexible(
-                      child: Text(
-                        bairro ?? clienteName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+        : request.titulo,
+    status: StatusVisual(
+      request.criadoEm == null
+          ? cliente
+          : '$cliente · ${AppFormatters.timeAgo(request.criadoEm!)}',
+      AppColors.textSecondary,
+      WorkinIcons.usuario,
+    ),
+    descricao: request.descricao.isEmpty ? null : request.descricao,
+    local: local.isEmpty ? null : local,
+    urgencia: request.urgencia,
+    onTap: abrir,
+    acoes: [
+      AcaoCard('Ver detalhes', abrir),
+      AcaoCard('Enviar proposta', abrir),
+    ],
+  );
 }
 
-// ── Home error banner ────────────────────────────────────────────────────────
 class _HomeErrorBanner extends StatelessWidget {
   final VoidCallback onRetry;
   const _HomeErrorBanner({required this.onRetry});
@@ -573,34 +328,33 @@ class _KycBanner extends StatelessWidget {
     final isPendente = status == 'PENDENTE';
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isPendente ? AppColors.warningLight : AppColors.primaryLight,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: (isPendente ? AppColors.warning : AppColors.primary)
-              .withValues(alpha: 0.3),
-        ),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: [
           Container(
-            width: 36,
-            height: 36,
+            width: 52,
+            height: 52,
             decoration: BoxDecoration(
-              color: (isPendente ? AppColors.warning : AppColors.primary)
-                  .withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(10),
+              color: AppColors.primaryLight,
+              borderRadius: BorderRadius.circular(12),
             ),
-            child: WorkinIcon(
-              isPendente
-                  ? WorkinIcons.ampulheta
-                  : WorkinIcons.escudo,
-              color: isPendente ? AppColors.warning : AppColors.primary,
-              size: 18,
+            child: Center(
+              child: WorkinIcon(
+                isPendente
+                    ? WorkinIcons.ampulheta
+                    : WorkinIcons.documentoVerificado,
+                color: AppColors.primary,
+                maskColor: AppColors.primaryLight,
+                size: 30,
+              ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -611,15 +365,17 @@ class _KycBanner extends StatelessWidget {
                       : 'Complete sua verificação',
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: 13,
+                    fontSize: 15,
+                    color: AppColors.textPrimary,
                   ),
                 ),
+                const SizedBox(height: 2),
                 Text(
                   isPendente
                       ? 'Aprovação em até 2 dias úteis'
                       : 'Envie documentos para receber pagamentos',
                   style: const TextStyle(
-                    fontSize: 11,
+                    fontSize: 13,
                     color: AppColors.textSecondary,
                   ),
                 ),
@@ -627,25 +383,22 @@ class _KycBanner extends StatelessWidget {
             ),
           ),
           if (!isPendente)
-            GestureDetector(
-              onTap: () => context.push('/onboarding/kyc'),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Text(
-                  'Verificar',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
+            TextButton(
+              onPressed: () => context.push('/onboarding/kyc'),
+              style: TextButton.styleFrom(foregroundColor: AppColors.primary),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Verificar',
+                    style: TextStyle(fontWeight: FontWeight.w600),
                   ),
-                ),
+                  WorkinIcon(
+                    WorkinIcons.chevronDireita,
+                    size: 16,
+                    color: AppColors.primary,
+                  ),
+                ],
               ),
             ),
         ],

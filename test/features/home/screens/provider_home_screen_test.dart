@@ -166,4 +166,20 @@ void main() {
     expect(find.text('Solicitação encerrada'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('desempenho em cards com borda, no padrão do Perfil', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await montar(tester, dados: _dadosHome());
+
+    expect(find.text('Seu desempenho'), findsOneWidget);
+    expect(find.text('Serviços'), findsOneWidget);
+    expect(find.text('Nota'), findsOneWidget);
+    expect(find.text('Aceite'), findsOneWidget);
+    expect(find.text('SERVIÇOS'), findsNothing);
+    expect(find.textContaining('✨'), findsNothing);
+  });
 }
