@@ -4,10 +4,13 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../models/wallet_model.dart';
 import '../services/wallet_response_parser.dart';
 
 final walletProvider = FutureProvider<WalletModel>((ref) async {
+  // Recarrega ao trocar de conta, para não mostrar o saldo de outra pessoa.
+  ref.watch(authProvider.select((state) => state.user?.id));
   final res = await ApiClient.dio.get('/wallet');
   return WalletModel.fromJson(parseWalletMap(res.data));
 });
