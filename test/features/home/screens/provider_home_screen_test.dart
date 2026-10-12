@@ -161,6 +161,7 @@ void main() {
       }),
     );
     expect(find.text('Instalação de luminária'), findsOneWidget);
+    expect(find.textContaining('Elétrica · Ana Cliente'), findsOneWidget);
     expect(find.text('Reparo elétrico'), findsOneWidget);
     expect(find.text('SOLICITANTE'), findsNothing);
     expect(find.text('Solicitação encerrada'), findsNothing);

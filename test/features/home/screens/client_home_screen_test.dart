@@ -389,6 +389,18 @@ void main() {
     expect(find.textContaining('✨'), findsNothing);
     expect(find.text('Seja Premium'), findsNothing);
     expect(find.text('Mais'), findsOneWidget);
+    // Grade: categorias visíveis (configuração da plataforma) + "Mais",
+    // todas na mesma linha.
+    final tiles = find.descendant(
+      of: find.byKey(const Key('grade-categorias')),
+      matching: find.byType(Tooltip),
+    );
+    final topos = tester
+        .widgetList<Tooltip>(tiles)
+        .map((t) => tester.getRect(find.byWidget(t)).top)
+        .toSet();
+    expect(tester.widgetList(tiles).length, greaterThanOrEqualTo(2));
+    expect(topos, hasLength(1), reason: 'tudo numa linha só');
     expect(find.bySemanticsLabel('Ver todas as categorias'), findsOneWidget);
 
     await tester.tap(find.text('Workin Premium · oferta especial em breve'));

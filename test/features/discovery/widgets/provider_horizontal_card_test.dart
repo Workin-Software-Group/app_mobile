@@ -4,7 +4,9 @@ import 'package:workin/core/widgets/workin_icon.dart';
 import 'package:workin/features/discovery/models/provider_model.dart';
 import 'package:workin/features/discovery/widgets/provider_horizontal_card.dart';
 
-Widget _app(Widget w) => MaterialApp(home: Scaffold(body: Center(child: w)));
+Widget _app(Widget w) => MaterialApp(
+  home: Scaffold(body: Center(child: w)),
+);
 
 void main() {
   testWidgets('sem categoria e sem avaliação: textos com acento corretos', (
@@ -43,8 +45,14 @@ void main() {
     final icones = tester
         .widgetList<WorkinIcon>(find.byType(WorkinIcon))
         .map((w) => w.icon);
-    expect(icones, containsAll([WorkinIcons.seloVerificado, WorkinIcons.estrelaCheia]));
-    expect(find.bySemanticsLabel(RegExp('Prestador verificado')), findsOneWidget);
+    expect(
+      icones,
+      containsAll([WorkinIcons.seloVerificado, WorkinIcons.estrelaCheia]),
+    );
+    expect(
+      find.bySemanticsLabel(RegExp('Prestador verificado')),
+      findsOneWidget,
+    );
     handle.dispose();
   });
 }

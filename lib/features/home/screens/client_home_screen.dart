@@ -358,7 +358,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                   : SliverToBoxAdapter(
                       child: SizedBox(
                         height:
-                            148 + MediaQuery.textScalerOf(context).scale(64),
+                            124 + MediaQuery.textScalerOf(context).scale(68),
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
@@ -880,12 +880,13 @@ class _CategorySection extends StatelessWidget {
 
   const _CategorySection({required this.categories});
 
-  /// 2 linhas de 4: até 7 categorias + "Ver mais".
-  static const _maxVisiveis = 7;
+  /// Uma linha de 5: as categorias visíveis (configuração da plataforma,
+  /// no máximo 4) + "Mais".
+  static const _colunas = 5;
 
   @override
   Widget build(BuildContext context) {
-    final visiveis = categories.take(_maxVisiveis).toList(growable: false);
+    final visiveis = categories.take(_colunas - 1).toList(growable: false);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -898,8 +899,10 @@ class _CategorySection extends StatelessWidget {
         LayoutBuilder(
           builder: (context, constraints) {
             const espaco = 8.0;
-            final largura = (constraints.maxWidth - espaco * 3) / 4;
+            final largura =
+                (constraints.maxWidth - espaco * (_colunas - 1)) / _colunas;
             return Wrap(
+              key: const Key('grade-categorias'),
               spacing: espaco,
               runSpacing: 14,
               children: [
@@ -964,8 +967,8 @@ class _CategoryTile extends StatelessWidget {
                 child: Column(
                   children: [
                     Ink(
-                      width: 60,
-                      height: 60,
+                      width: width < 60 ? width : 60,
+                      height: width < 60 ? width : 60,
                       decoration: BoxDecoration(
                         color: AppColors.surfaceVariant,
                         borderRadius: BorderRadius.circular(18),

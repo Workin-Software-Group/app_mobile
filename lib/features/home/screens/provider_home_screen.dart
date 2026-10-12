@@ -219,6 +219,11 @@ Widget _cardSolicitacaoAberta(BuildContext context, RequestModel request) {
   void abrir() =>
       context.push('/provider/requests/${Uri.encodeComponent(request.id)}');
   final cliente = request.clienteNome ?? 'Cliente';
+  final categoria = request.categoriaNome?.trim();
+  // A foto do cliente ocupa o lugar do ícone; a categoria vai no texto.
+  final quem = categoria == null || categoria.isEmpty
+      ? cliente
+      : '$categoria · $cliente';
   final local = [
     request.enderecoBairro,
     request.enderecoCidade,
@@ -231,8 +236,8 @@ Widget _cardSolicitacaoAberta(BuildContext context, RequestModel request) {
         : request.titulo,
     status: StatusVisual(
       request.criadoEm == null
-          ? cliente
-          : '$cliente · ${AppFormatters.timeAgo(request.criadoEm!)}',
+          ? quem
+          : '$quem · ${AppFormatters.timeAgo(request.criadoEm!)}',
       AppColors.textSecondary,
       WorkinIcons.usuario,
     ),

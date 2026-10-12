@@ -4,7 +4,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/workin_icon.dart';
 
-/// "Bom dia" (até 11h59), "Boa tarde" (até 17h59) ou "Boa noite".
+/// "Bom dia" (5h–11h59), "Boa tarde" (12h–17h59) ou "Boa noite".
 String saudacaoDoHorario(DateTime agora) {
   if (agora.hour >= 5 && agora.hour < 12) return 'Bom dia';
   if (agora.hour >= 12 && agora.hour < 18) return 'Boa tarde';
@@ -248,14 +248,18 @@ class CardIndicador extends StatelessWidget {
               color: AppColors.textSecondary,
             ),
           ),
-          Text(
-            valor,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textPrimary,
+          // Diminui para caber em vez de cortar ("10…") em telas estreitas.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              valor,
+              maxLines: 1,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
             ),
           ),
           if (complemento != null)

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:workin/core/widgets/workin_icon.dart';
 import 'package:workin/features/home/widgets/inicio_widgets.dart';
@@ -70,7 +71,11 @@ void main() {
     var tocou = false;
     await tester.pumpWidget(
       _app(
-        TituloSecao('Categorias', acao: 'Ver todas', onAcao: () => tocou = true),
+        TituloSecao(
+          'Categorias',
+          acao: 'Ver todas',
+          onAcao: () => tocou = true,
+        ),
       ),
     );
     expect(find.text('Categorias'), findsOneWidget);
@@ -93,9 +98,7 @@ void main() {
     expect(tocou, isTrue);
   });
 
-  testWidgets('card de indicador: rótulo, valor e complemento', (
-    tester,
-  ) async {
+  testWidgets('card de indicador: rótulo, valor e complemento', (tester) async {
     await tester.pumpWidget(
       _app(
         const CardIndicador(
@@ -160,4 +163,65 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    '3 indicadores lado a lado em 320px com fonte 2x não cortam o valor',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: Size(320, 900),
+              textScaler: TextScaler.linear(2.0),
+            ),
+            child: Scaffold(
+              body: Padding(
+                padding: EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: CardIndicador(
+                        icone: WorkinIcons.reparos,
+                        rotulo: 'Serviços',
+                        valor: '1234',
+                      ),
+                    ),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: CardIndicador(
+                        icone: WorkinIcons.estrela,
+                        rotulo: 'Nota',
+                        valor: '4.9',
+                      ),
+                    ),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: CardIndicador(
+                        icone: WorkinIcons.check,
+                        rotulo: 'Aceite',
+                        valor: '100%',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      for (final v in ['1234', '4.9', '100%']) {
+        final p = tester.renderObject<RenderParagraph>(find.text(v));
+        expect(p.didExceedMaxLines, isFalse, reason: v);
+        expect(
+          p.size.width,
+          greaterThanOrEqualTo(p.getMaxIntrinsicWidth(1e6) - 0.5),
+          reason: v,
+        );
+      }
+    },
+  );
 }
