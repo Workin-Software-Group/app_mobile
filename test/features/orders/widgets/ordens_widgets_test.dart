@@ -25,6 +25,18 @@ void main() {
       expect(s.icone, WorkinIcons.agendaConfirmada);
     });
 
+    test('outros status também mostram a data do serviço', () {
+      final quando = DateTime(2026, 10, 14, 9, 5);
+      expect(
+        statusDaOrdem(_os('EM_ANDAMENTO', agendada: quando)).texto,
+        'Em andamento · 14/10 às 09:05',
+      );
+      expect(
+        statusDaOrdem(_os('FINALIZADO', agendada: quando)).texto,
+        'Finalizado · 14/10 às 09:05',
+      );
+    });
+
     test('agendado sem data mostra só o status', () {
       expect(statusDaOrdem(_os('AGENDADO')).texto, 'Agendado');
     });

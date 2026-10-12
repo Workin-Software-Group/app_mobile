@@ -185,10 +185,8 @@ double? _asNullableDouble(Object? value) => switch (value) {
 
 DateTime? _asDateTime(Object? value) {
   if (value is DateTime) return value;
-  if (value is String) {
-    final texto = value.trim();
-    return texto.isEmpty ? null : DateTime.tryParse(texto);
-  }
+  // O backend manda datas em UTC sem fuso; dataDaApi trata isso.
+  if (value is String) return dataDaApi(value);
   if (value is num) {
     final epoch = value.toInt();
     if (epoch >= 1000000000000) {
