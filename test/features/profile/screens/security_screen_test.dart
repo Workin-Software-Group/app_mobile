@@ -12,11 +12,15 @@ Future<void> _montar(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final router = GoRouter(
-    initialLocation: '/security',
+    initialLocation: '/profile/security',
     routes: [
-      GoRoute(path: '/security', builder: (_, _) => const SecurityScreen()),
+      GoRoute(
+        path: '/profile/security',
+        builder: (_, _) => const SecurityScreen(),
+      ),
     ],
   );
+  addTearDown(router.dispose);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -30,6 +34,47 @@ Future<void> _montar(
 }
 
 void main() {
+  testWidgets('"Alterar senha" abre a tela de troca de senha', (tester) async {
+    final router = GoRouter(
+      initialLocation: '/profile/security',
+      routes: [
+        GoRoute(
+          path: '/profile/security',
+          builder: (_, _) => const SecurityScreen(),
+        ),
+        GoRoute(
+          path: '/profile/security/password',
+          builder: (_, _) => const Scaffold(body: Text('Tela de senha')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          securityScoreProvider.overrideWith((_) async => 80),
+          sessionsProvider.overrideWith(
+            (_) async => const [
+              SessionModel(
+                id: '1',
+                device: 'Este dispositivo',
+                location: 'Araras',
+                timeAgo: 'Agora',
+                isCurrent: true,
+                deviceType: 'phone',
+              ),
+            ],
+          ),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alterar senha'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tela de senha'), findsOneWidget);
+  });
+
   testWidgets('sem sessões, a tela monta e esconde o bloco de sessões', (
     tester,
   ) async {
