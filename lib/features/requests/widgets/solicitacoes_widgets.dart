@@ -216,6 +216,7 @@ class CardSolicitacao extends StatelessWidget {
     this.urgencia,
     this.acoes = const [],
     this.avatar,
+    this.rodape,
   });
 
   final WorkinIcons icone;
@@ -229,6 +230,9 @@ class CardSolicitacao extends StatelessWidget {
 
   /// Substitui o ícone da categoria (ex.: foto do cliente).
   final Widget? avatar;
+
+  /// Linha pequena no fim do conteúdo (ex.: código da OS).
+  final String? rodape;
 
   @override
   Widget build(BuildContext context) {
@@ -382,6 +386,18 @@ class CardSolicitacao extends StatelessWidget {
                             ),
                           ),
                       ],
+                    ),
+                  ],
+                  if (rodape != null && rodape!.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      rodape!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textTertiary,
+                      ),
                     ),
                   ],
                 ],

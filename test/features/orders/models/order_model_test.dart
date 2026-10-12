@@ -25,7 +25,7 @@ void main() {
       expect(order.id, '42');
       expect(order.codigoOs, 'OS-42');
       expect(order.valorFinal, 199.90);
-      expect(order.dataAgendada, DateTime.utc(2026, 7, 29, 10));
+      expect(order.dataAgendada, DateTime.utc(2026, 7, 29, 10).toLocal());
       expect(order.clienteNome, 'Ana');
       expect(order.prestadorId, '7');
       expect(order.enderecoNumero, '10');
@@ -88,6 +88,29 @@ void main() {
       expect(order.enderecoLat, isNull);
       expect(order.clienteAprovou, isFalse);
       expect(order.enderecoCompleto, isEmpty);
+    });
+
+    test('criado_em sem fuso é UTC e sobrevive a comStatus', () {
+      final order = OrderModel.fromJson({
+        'id': 'o1',
+        'status': 'AGUARDANDO_PAGAMENTO',
+        'criado_em': '2026-10-11T01:30:00',
+      });
+      expect(order.criadoEm, DateTime.utc(2026, 10, 11, 1, 30).toLocal());
+      expect(order.comStatus('PAGAMENTO_CONFIRMADO').criadoEm, order.criadoEm);
+    });
+
+    test('datas do serviço sem fuso são UTC', () {
+      final order = OrderModel.fromJson({
+        'id': 'o1',
+        'status': 'AGENDADO',
+        'data_agendada': '2026-10-14T12:00:00',
+        'data_inicio': '2026-10-14T12:30:00',
+        'data_fim': '2026-10-14T13:00:00',
+      });
+      expect(order.dataAgendada, DateTime.utc(2026, 10, 14, 12).toLocal());
+      expect(order.dataInicio, DateTime.utc(2026, 10, 14, 12, 30).toLocal());
+      expect(order.dataFim, DateTime.utc(2026, 10, 14, 13).toLocal());
     });
   });
 }

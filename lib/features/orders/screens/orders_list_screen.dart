@@ -5,14 +5,15 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
-import '../../../core/widgets/solicitante_info.dart';
-import '../../../core/widgets/status_chip.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/option_filter_sheet.dart';
 import '../../requests/models/request_model.dart';
+import '../../requests/utils/agrupar_por_dia.dart';
+import '../../requests/widgets/solicitacoes_widgets.dart';
 import '../models/order_model.dart';
+import '../widgets/ordens_widgets.dart';
 import '../providers/ordens_pagas.dart';
 import '../services/order_response_parser.dart';
 import '../../../core/widgets/workin_icon.dart';
@@ -107,11 +108,12 @@ class OrdersListScreen extends ConsumerStatefulWidget {
 class _OrdersListScreenState extends ConsumerState<OrdersListScreen> {
   static const _tabs = [
     (
-      'Ativos',
+      'Ativas',
       'AGUARDANDO_PAGAMENTO,PAGAMENTO_CONFIRMADO,AGENDADO,EM_ANDAMENTO,CONCLUIDO,EM_DISPUTA',
+      'ativa',
     ),
-    ('Concluídos', 'FINALIZADO'),
-    ('Cancelados', 'CANCELADO'),
+    ('Concluídas', 'FINALIZADO', 'concluída'),
+    ('Canceladas', 'CANCELADO', 'cancelada'),
   ];
   static const _statusOptions = <(String, String)>[
     ('', 'Todos'),
@@ -170,78 +172,71 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        title: const Text(
-          'Ordens de serviço',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-        ),
-        automaticallyImplyLeading: false,
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1),
-        ),
-      ),
-      body: Column(
-        children: [
-          ColoredBox(
-            color: AppColors.surface,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      backgroundColor: AppColors.surface,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Ordens de serviço',
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  ValueListenableBuilder<String>(
+                    valueListenable: _activeStatusFilter,
+                    builder: (context, status, _) => BotaoFiltroRedondo(
+                      ativo: status.isNotEmpty,
+                      tooltip: 'Filtrar ordens',
+                      onPressed: _openStatusFilters,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _selectedTab,
+                  builder: (context, selectedTab, _) => PilulasFiltro<int>(
+                    opcoes: [
+                      for (var i = 0; i < _tabs.length; i++) (i, _tabs[i].$1),
+                    ],
+                    selecionada: selectedTab,
+                    onSelecionar: _selectTab,
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
               child: ValueListenableBuilder<int>(
                 valueListenable: _selectedTab,
                 builder: (context, selectedTab, _) {
-                  return Row(
-                    children: [
-                      for (var index = 0; index < _tabs.length; index++)
-                        Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.only(
-                              right: index == _tabs.length - 1 ? 0 : 8,
-                            ),
-                            child: _OrderSectionTab(
-                              label: _tabs[index].$1,
-                              selected: selectedTab == index,
-                              onTap: () => _selectTab(index),
-                            ),
-                          ),
-                        ),
-                      const SizedBox(width: 8),
-                      ValueListenableBuilder<String>(
-                        valueListenable: _activeStatusFilter,
-                        builder: (context, status, _) {
-                          return FilterTuneButton(
-                            active: status.isNotEmpty,
-                            tooltip: 'Filtrar ordens',
-                            onPressed: _openStatusFilters,
-                          );
-                        },
-                      ),
-                    ],
+                  final tab = _tabs[selectedTab];
+                  return _OrdersBody(
+                    isProvider: widget.isProvider,
+                    filter: (isProvider: widget.isProvider, status: tab.$2),
+                    sectionLabel: tab.$3,
+                    isActiveSection: selectedTab == 0,
+                    statusFilter: _activeStatusFilter,
+                    onClearStatus: () => _selectStatus(''),
                   );
                 },
               ),
             ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: ValueListenableBuilder<int>(
-              valueListenable: _selectedTab,
-              builder: (context, selectedTab, _) {
-                final tab = _tabs[selectedTab];
-                return _OrdersBody(
-                  isProvider: widget.isProvider,
-                  filter: (isProvider: widget.isProvider, status: tab.$2),
-                  sectionLabel: tab.$1,
-                  isActiveSection: selectedTab == 0,
-                  statusFilter: _activeStatusFilter,
-                  onClearStatus: () => _selectStatus(''),
-                );
-              },
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -349,7 +344,7 @@ class _OrdersContent extends ConsumerWidget {
           title: 'Nada por aqui ainda',
           subtitle: isActiveSection
               ? 'Suas OS aparecem aqui quando uma proposta sua for aceita pelo cliente.'
-              : 'Nenhuma OS ${sectionLabel.toLowerCase()} no momento.',
+              : 'Nenhuma OS $sectionLabel no momento.',
           buttonLabel: isActiveSection ? 'Ver solicitações disponíveis' : null,
           onButton: isActiveSection
               ? () => context.go('/provider/requests')
@@ -368,82 +363,63 @@ class _OrdersContent extends ConsumerWidget {
       return EmptyState(
         type: EmptyStateType.orders,
         title: 'Nada por aqui ainda',
-        subtitle: 'Nenhuma OS ${sectionLabel.toLowerCase()} no momento.',
+        subtitle: 'Nenhuma OS $sectionLabel no momento.',
       );
     }
 
-    final countLabel = orders.length == 1
-        ? '1 ordem de serviço'
-        : '${orders.length} ordens de serviço';
+    final grupos = agruparPorDia(orders, (o) => o.criadoEm);
     return RefreshIndicator(
       color: AppColors.primary,
       onRefresh: () => ref.refresh(ordersProvider(filter).future),
-      child: ListView.separated(
+      child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-        itemCount: orders.length + 1,
-        separatorBuilder: (_, index) => index == 0
-            ? const SizedBox(height: 10)
-            : const SizedBox(height: 12),
-        itemBuilder: (_, index) {
-          if (index == 0) {
-            return Text(
-              '$countLabel · ${sectionLabel.toLowerCase()}',
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textSecondary,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+        children: [
+          for (final grupo in grupos) ...[
+            CabecalhoDia(grupo.rotulo),
+            for (final order in grupo.itens)
+              Padding(
+                key: ValueKey(order.id),
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _cardDaOrdem(context, order, isProvider: isProvider),
               ),
-            );
-          }
-          final order = orders[index - 1];
-          return _OrderCard(
-            key: ValueKey(order.id),
-            order: order,
-            isProvider: isProvider,
-          );
-        },
+          ],
+        ],
       ),
     );
   }
 }
 
-class _OrderSectionTab extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _OrderSectionTab({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.dark : AppColors.background,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: selected ? Colors.white : AppColors.textSecondary,
-          ),
-        ),
-      ),
-    );
-  }
+/// Card de OS no mesmo formato do card de Solicitações: foto da outra
+/// pessoa, serviço, status, "Com Fulano · valor", local e código.
+Widget _cardDaOrdem(
+  BuildContext context,
+  OrderModel order, {
+  required bool isProvider,
+}) {
+  final id = Uri.encodeComponent(order.id);
+  void abrir() =>
+      context.push(isProvider ? '/provider/orders/$id' : '/client/orders/$id');
+  final pessoa = isProvider
+      ? (order.clienteNome ?? 'Cliente')
+      : (order.prestadorNome ?? 'Prestador');
+  final foto = isProvider ? order.clienteFoto : order.prestadorFoto;
+  final local = [
+    order.enderecoBairro,
+    order.enderecoCidade,
+  ].whereType<String>().where((t) => t.trim().isNotEmpty).join(' · ');
+  final titulo = order.servicoTitulo?.trim();
+  return CardSolicitacao(
+    icone: WorkinIcons.reparos,
+    avatar: AppAvatar(name: pessoa, imageUrl: foto, radius: 22),
+    titulo: titulo == null || titulo.isEmpty ? 'Serviço' : titulo,
+    status: statusDaOrdem(order),
+    descricao: 'Com $pessoa · ${AppFormatters.currency(order.valorFinal)}',
+    local: local.isEmpty ? null : local,
+    rodape: order.codigoOs.isEmpty ? null : order.codigoOs,
+    onTap: abrir,
+    acoes: [AcaoCard('Ver detalhes', abrir)],
+  );
 }
 
 class _OpenRequestsFallback extends ConsumerWidget {
@@ -631,263 +607,6 @@ class _PendingOrderCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _OrderCard extends StatelessWidget {
-  static final _cardRadius = BorderRadius.circular(18);
-  static final _iconRadius = BorderRadius.circular(12);
-  static final _disputeBorder = AppColors.error.withValues(alpha: 0.35);
-  static final _iconBackground = <String, Color>{
-    'AGUARDANDO_PAGAMENTO': AppColors.statusPendente.withValues(alpha: 0.12),
-    'PAGAMENTO_CONFIRMADO': AppColors.success.withValues(alpha: 0.12),
-    'AGENDADO': AppColors.info.withValues(alpha: 0.12),
-    'EM_ANDAMENTO': AppColors.warning.withValues(alpha: 0.12),
-    'CONCLUIDO': AppColors.success.withValues(alpha: 0.12),
-    'FINALIZADO': AppColors.success.withValues(alpha: 0.12),
-    'CANCELADO': AppColors.error.withValues(alpha: 0.12),
-    'EM_DISPUTA': AppColors.error.withValues(alpha: 0.12),
-  };
-  static final _defaultIconBackground = AppColors.primary.withValues(
-    alpha: 0.12,
-  );
-
-  final OrderModel order;
-  final bool isProvider;
-
-  const _OrderCard({super.key, required this.order, required this.isProvider});
-
-  @override
-  Widget build(BuildContext context) {
-    final route = isProvider
-        ? '/provider/orders/${Uri.encodeComponent(order.id)}'
-        : '/client/orders/${Uri.encodeComponent(order.id)}';
-    final accentColor = _statusColor(order.status);
-    final personName = isProvider
-        ? (order.clienteNome ?? 'Cliente')
-        : (order.prestadorNome ?? 'Prestador');
-    final personPhoto = isProvider ? order.clienteFoto : order.prestadorFoto;
-    return Material(
-      color: AppColors.surface,
-      borderRadius: _cardRadius,
-      child: InkWell(
-        onTap: () => context.push(route),
-        borderRadius: _cardRadius,
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            border: Border.all(
-              color: order.status == 'EM_DISPUTA'
-                  ? _disputeBorder
-                  : AppColors.border,
-            ),
-            borderRadius: _cardRadius,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color:
-                          _iconBackground[order.status] ??
-                          _defaultIconBackground,
-                      borderRadius: _iconRadius,
-                    ),
-                    child: WorkinIcon(
-                      _statusIcon(order.status),
-                      color: accentColor,
-                      size: 21,
-                    ),
-                  ),
-                  const SizedBox(width: 11),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          order.codigoOs.isEmpty
-                              ? 'ORDEM DE SERVIÇO'
-                              : order.codigoOs,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            letterSpacing: 0.3,
-                            color: AppColors.textTertiary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          order.servicoTitulo ?? 'Serviço',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            height: 1.2,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const WorkinIcon(
-                    WorkinIcons.chevronDireita,
-                    color: AppColors.textTertiary,
-                    size: 20,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  StatusChip(status: order.status),
-                  const Spacer(),
-                  Text(
-                    AppFormatters.currency(order.valorFinal),
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Divider(height: 1),
-              ),
-              Row(
-                children: [
-                  if (isProvider)
-                    Expanded(
-                      child: SolicitanteInfo(
-                        name: personName,
-                        photoUrl: personPhoto,
-                      ),
-                    )
-                  else ...[
-                    AppAvatar(
-                      name: personName,
-                      imageUrl: personPhoto,
-                      radius: 16,
-                    ),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Prestador',
-                            style: TextStyle(
-                              fontSize: 10,
-                              color: AppColors.textTertiary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            personName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  if (order.dataAgendada != null)
-                    _OrderMeta(
-                      icon: WorkinIcons.relogio,
-                      label: AppFormatters.dateTime(order.dataAgendada!),
-                    ),
-                ],
-              ),
-              if (order.enderecoCompleto.isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    const WorkinIcon(
-                      WorkinIcons.localizacao,
-                      size: 14,
-                      color: AppColors.textTertiary,
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        order.enderecoCompleto,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textTertiary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Color _statusColor(String status) => switch (status) {
-    'AGUARDANDO_PAGAMENTO' => AppColors.statusPendente,
-    'PAGAMENTO_CONFIRMADO' => AppColors.success,
-    'AGENDADO' => AppColors.info,
-    'EM_ANDAMENTO' => AppColors.warning,
-    'CONCLUIDO' || 'FINALIZADO' => AppColors.success,
-    'CANCELADO' || 'EM_DISPUTA' => AppColors.error,
-    _ => AppColors.primary,
-  };
-
-  WorkinIcons _statusIcon(String status) => switch (status) {
-    'AGUARDANDO_PAGAMENTO' => WorkinIcons.dinheiro,
-    'PAGAMENTO_CONFIRMADO' => WorkinIcons.seloVerificado,
-    'AGENDADO' => WorkinIcons.agendaConfirmada,
-    'EM_ANDAMENTO' => WorkinIcons.reparos,
-    'CONCLUIDO' || 'FINALIZADO' => WorkinIcons.check,
-    'CANCELADO' => WorkinIcons.cancelado,
-    'EM_DISPUTA' => WorkinIcons.balanca,
-    _ => WorkinIcons.recibo,
-  };
-}
-
-class _OrderMeta extends StatelessWidget {
-  final WorkinIcons icon;
-  final String label;
-
-  const _OrderMeta({required this.icon, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        WorkinIcon(icon, size: 14, color: AppColors.textTertiary),
-        const SizedBox(width: 4),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 11,
-            color: AppColors.textSecondary,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
     );
   }
 }
