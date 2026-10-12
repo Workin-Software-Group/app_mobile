@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/workin_icon.dart';
+import '../../requests/widgets/solicitacoes_widgets.dart' show corTextoUrgente;
 
 /// Foto do perfil (abre o Perfil).
 class AvatarPerfil extends StatelessWidget {
@@ -65,15 +66,18 @@ class PilulaSaldo extends StatelessWidget {
                     color: AppColors.textPrimary,
                   ),
                   const SizedBox(width: 8),
+                  // Diminui em vez de cortar: um saldo "R\$ 12.3…" engana.
                   Flexible(
-                    child: Text(
-                      texto,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        texto,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                     ),
                   ),
@@ -228,6 +232,7 @@ class CardExplorar extends StatelessWidget {
     required this.onAcao,
     required this.onTap,
     this.avatar,
+    this.urgente = false,
   });
 
   final WorkinIcons icone;
@@ -235,6 +240,7 @@ class CardExplorar extends StatelessWidget {
   final String titulo;
   final String subtitulo;
   final Widget? avatar;
+  final bool urgente;
   final String acao;
   final VoidCallback onAcao;
   final VoidCallback onTap;
@@ -263,7 +269,35 @@ class CardExplorar extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    WorkinIcon(icone, size: 30, color: AppColors.primaryDark),
+                    Row(
+                      children: [
+                        WorkinIcon(
+                          icone,
+                          size: 30,
+                          color: AppColors.primaryDark,
+                        ),
+                        const Spacer(),
+                        if (urgente)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.errorLight,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: const Text(
+                              'Urgente',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: corTextoUrgente,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                     const SizedBox(height: 8),
                     Text(
                       etiqueta,

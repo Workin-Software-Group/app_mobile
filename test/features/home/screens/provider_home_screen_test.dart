@@ -284,6 +284,9 @@ void main() {
     expect(find.text('18'), findsNothing);
     expect(find.text('4.9'), findsNothing);
     expect(find.text('98%'), findsNothing);
+    expect(find.textContaining('avaliações'), findsNothing);
+    expect(find.textContaining('reviews'), findsNothing);
+    expect(find.textContaining('resposta em'), findsNothing);
 
     await tester.tap(find.byTooltip('Mostrar valores'));
     await tester.pump();
@@ -334,9 +337,7 @@ void main() {
     expect(find.text('Verificação aberta'), findsOneWidget);
   });
 
-  testWidgets('verificação em análise não tem botão', (
-    tester,
-  ) async {
+  testWidgets('verificação em análise não tem botão', (tester) async {
     telaAlta(tester);
     await montar(tester, dados: _dadosHome(kycStatus: 'PENDENTE'));
     expect(find.text('Verificação em análise'), findsOneWidget);
@@ -382,6 +383,32 @@ void main() {
     await tester.tap(find.text('Enviar proposta').first);
     await tester.pumpAndSettle();
     expect(find.text('Detalhe solicitacao-1'), findsOneWidget);
+  });
+
+  testWidgets('card mostra a urgência alta', (tester) async {
+    telaAlta(tester);
+    final urgente = RequestModel(
+      id: 'u',
+      titulo: 'Cano estourado',
+      descricao: '',
+      categoriaId: 'c',
+      categoriaNome: 'Encanador',
+      enderecoId: 'e',
+      urgencia: 'ALTA',
+      status: 'ABERTA',
+      clienteId: 'x',
+    );
+    await montar(
+      tester,
+      dados: _dadosHome(solicitacoes: [urgente, _solicitacao(2)]),
+    );
+    expect(
+      find.descendant(
+        of: find.byType(CardExplorar),
+        matching: find.textContaining('Urgente'),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('tela estreita com fonte grande não estoura', (tester) async {

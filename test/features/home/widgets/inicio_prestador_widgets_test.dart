@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:workin/core/widgets/workin_icon.dart';
 import 'package:workin/features/home/widgets/inicio_prestador_widgets.dart';
@@ -28,6 +29,23 @@ void main() {
     expect(find.byTooltip('Abrir carteira'), findsOneWidget);
     await tester.tap(find.text('R\$ 1.240,50'));
     expect(tocou, isTrue);
+  });
+
+  testWidgets('pílula estreita diminui o saldo em vez de cortar', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(
+        SizedBox(
+          width: 110,
+          child: PilulaSaldo(texto: 'R\$ 12.345,67', onTap: () {}),
+        ),
+      ),
+    );
+    final paragrafo = tester.renderObject<RenderParagraph>(
+      find.text('R\$ 12.345,67'),
+    );
+    expect(paragrafo.didExceedMaxLines, isFalse);
   });
 
   testWidgets('atalho em bloco: rótulo, ícone e toque', (tester) async {

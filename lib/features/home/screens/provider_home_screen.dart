@@ -39,6 +39,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
     final topPad = MediaQuery.of(context).padding.top;
 
     String valor(String texto) => _ocultarValores ? _oculto : texto;
+    // Os complementos também têm números; somem junto com os valores.
+    String? complemento(String texto) => _ocultarValores ? null : texto;
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -151,9 +153,11 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                                 icone: WorkinIcons.reparos,
                                 rotulo: 'Serviços',
                                 valor: valor('${d.totalServicos}'),
-                                complemento: d.totalAvaliacoes > 0
-                                    ? '${d.totalAvaliacoes} avaliações'
-                                    : 'sem avaliações',
+                                complemento: complemento(
+                                  d.totalAvaliacoes > 0
+                                      ? '${d.totalAvaliacoes} avaliações'
+                                      : 'sem avaliações',
+                                ),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -166,9 +170,11 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                                       ? d.avaliacao.toStringAsFixed(1)
                                       : '–',
                                 ),
-                                complemento: d.totalAvaliacoes > 0
-                                    ? '${d.totalAvaliacoes} reviews'
-                                    : 'sem reviews',
+                                complemento: complemento(
+                                  d.totalAvaliacoes > 0
+                                      ? '${d.totalAvaliacoes} reviews'
+                                      : 'sem reviews',
+                                ),
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -179,9 +185,11 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                                 valor: valor(
                                   '${(100 - d.taxaCancelamento).clamp(0, 100).toInt()}%',
                                 ),
-                                complemento: d.tempoRespostaMinutos > 0
-                                    ? 'resposta em ${d.tempoRespostaMinutos} min'
-                                    : 'resposta –',
+                                complemento: complemento(
+                                  d.tempoRespostaMinutos > 0
+                                      ? 'resposta em ${d.tempoRespostaMinutos} min'
+                                      : 'resposta –',
+                                ),
                               ),
                             ),
                           ],
@@ -369,6 +377,7 @@ Widget _cardSolicitacao(BuildContext context, RequestModel request) {
       request.enderecoBairro,
       request.enderecoCidade,
     ]),
+    urgente: request.urgencia == 'ALTA',
     acao: 'Enviar proposta',
     onAcao: abrir,
     onTap: abrir,
