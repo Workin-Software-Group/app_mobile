@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +15,7 @@ void main() {
   Future<void> montar(
     WidgetTester tester, {
     Response<dynamic> Function(RequestOptions o)? erro,
+    Future<void>? segurar,
   }) async {
     enviados = [];
     ApiClient.reset();
@@ -21,12 +24,13 @@ void main() {
       ..clear()
       ..add(
         InterceptorsWrapper(
-          onRequest: (o, h) {
+          onRequest: (o, h) async {
             if (o.method != 'PATCH') {
               h.reject(DioException(requestOptions: o));
               return;
             }
             enviados.add(o.data);
+            if (segurar != null) await segurar;
             final r = erro?.call(o);
             if (r == null) {
               h.resolve(Response(requestOptions: o, statusCode: 200));
@@ -221,6 +225,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Crie uma nova senha'), findsOneWidget);
     expect(find.text('Não foi possível alterar a senha.'), findsOneWidget);
+  });
+
+  testWidgets('Enter ou voltar durante o envio não repetem nem mudam a etapa', (
+    tester,
+  ) async {
+    final resposta = Completer<void>();
+    await montar(tester, segurar: resposta.future);
+    await irParaEtapa2(tester);
+    final campos = find.byType(TextField);
+    await tester.enterText(campos.at(0), 'nova12345');
+    await tester.enterText(campos.at(1), 'nova12345');
+    await tester.pump();
+    await tester.tap(find.text('Alterar senha'));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(enviados, hasLength(1));
+
+    await tester.showKeyboard(campos.at(1));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(enviados, hasLength(1));
+    expect(find.text('Crie uma nova senha'), findsOneWidget);
+
+    resposta.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Senha alterada com sucesso!'), findsOneWidget);
   });
 
   testWidgets('tela estreita com fonte grande não estoura', (tester) async {

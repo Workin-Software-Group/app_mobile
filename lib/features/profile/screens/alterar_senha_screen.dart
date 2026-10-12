@@ -65,6 +65,8 @@ class _AlterarSenhaScreenState extends ConsumerState<AlterarSenhaScreen> {
   }
 
   Future<void> _seguir() async {
+    // O Enter do teclado também chama aqui: não repete um envio em andamento.
+    if (_enviando) return;
     if (_etapa == 0) {
       setState(() => _etapa = 1);
       return;
@@ -136,7 +138,7 @@ class _AlterarSenhaScreenState extends ConsumerState<AlterarSenhaScreen> {
     return PopScope(
       canPop: primeira,
       onPopInvokedWithResult: (saiu, _) {
-        if (!saiu) _voltar();
+        if (!saiu && !_enviando) _voltar();
       },
       child: Scaffold(
         backgroundColor: AppColors.surface,

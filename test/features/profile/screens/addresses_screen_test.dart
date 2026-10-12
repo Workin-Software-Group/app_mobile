@@ -51,6 +51,7 @@ void main() {
     Future<void> montar(
       WidgetTester tester, {
       List<AddressModel> enderecos = const [_casa, _trabalho],
+      List<AddressModel> Function()? fonte,
     }) async {
       chamadas = [];
       ApiClient.reset();
@@ -89,7 +90,11 @@ void main() {
       addTearDown(router.dispose);
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [addressesProvider.overrideWith((_) async => enderecos)],
+          overrides: [
+            addressesProvider.overrideWith(
+              (_) async => fonte?.call() ?? enderecos,
+            ),
+          ],
           child: MaterialApp.router(routerConfig: router),
         ),
       );
@@ -184,6 +189,30 @@ void main() {
       expect(find.text('Nenhum endereço'), findsOneWidget);
       expect(find.text('Adicionar novo endereço'), findsOneWidget);
       expect(find.text('Buscar endereço e número'), findsNothing);
+    });
+
+    testWidgets('busca é limpa quando a lista fica vazia', (tester) async {
+      var atual = [_casa];
+      await montar(tester, fonte: () => atual);
+      await tester.enterText(find.byType(TextField), 'casa');
+      await tester.pump();
+
+      atual = [];
+      await tester.tap(find.byTooltip('Opções de R. Blair Belão, 172'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remover'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Remover'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nenhum endereço'), findsOneWidget);
+
+      atual = [_trabalho];
+      ProviderScope.containerOf(
+        tester.element(find.byType(AddressesScreen)),
+      ).invalidate(addressesProvider);
+      await tester.pumpAndSettle();
+      expect(find.text('R. Maria Helena Sorato Ferreira, 173'), findsOneWidget);
+      expect(find.text('Nenhum endereço encontrado'), findsNothing);
     });
 
     testWidgets('tela estreita com fonte grande não estoura', (tester) async {

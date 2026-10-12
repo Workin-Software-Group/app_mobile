@@ -116,11 +116,27 @@ class AddressesScreen extends ConsumerStatefulWidget {
 }
 
 class _AddressesScreenState extends ConsumerState<AddressesScreen> {
+  final _buscaCtrl = TextEditingController();
   String _busca = '';
+
+  @override
+  void dispose() {
+    _buscaCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final addressesAsync = ref.watch(addressesProvider);
+    // A busca some com a lista vazia ou com erro; o termo some junto, para
+    // não filtrar escondido quando a lista voltar.
+    ref.listen(addressesProvider, (_, prox) {
+      final semLista = prox.hasError || (prox.valueOrNull?.isEmpty ?? false);
+      if (semLista && _busca.isNotEmpty) {
+        _buscaCtrl.clear();
+        setState(() => _busca = '');
+      }
+    });
     final temEnderecos = addressesAsync.valueOrNull?.isNotEmpty ?? false;
 
     return Scaffold(
@@ -160,6 +176,7 @@ class _AddressesScreenState extends ConsumerState<AddressesScreen> {
               children: [
                 if (temEnderecos) ...[
                   TextField(
+                    controller: _buscaCtrl,
                     onChanged: (v) => setState(() => _busca = v),
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
