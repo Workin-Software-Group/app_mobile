@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/workin_icon.dart';
 import '../models/provider_model.dart';
 
 class ProviderHorizontalCard extends StatelessWidget {
@@ -14,49 +15,48 @@ class ProviderHorizontalCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final category = provider.categorias.isNotEmpty
         ? provider.categorias.first
-        : 'Servi?o n?o informado';
+        : 'Serviço não informado';
     final temAvaliacao = provider.totalAvaliacoes > 0;
+
     return SizedBox(
-      width: 132,
+      width: 150,
       child: Material(
-        color: Colors.transparent,
+        color: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
           onTap: () =>
               context.push('/providers/${Uri.encodeComponent(provider.id)}'),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            padding: const EdgeInsets.all(12),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: const Color(0xFFE2DAE7)),
-                      ),
-                      child: AppAvatar(
-                        name: provider.nome,
-                        imageUrl: provider.fotoPerfil,
-                        radius: 40,
-                      ),
+                    AppAvatar(
+                      name: provider.nome,
+                      imageUrl: provider.fotoPerfil,
+                      radius: 26,
                     ),
                     if (provider.isVerificado)
                       Positioned(
-                        right: 0,
-                        bottom: 4,
+                        right: -4,
+                        bottom: -2,
                         child: Container(
                           padding: const EdgeInsets.all(2),
                           decoration: const BoxDecoration(
-                            color: AppColors.background,
+                            color: AppColors.surface,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
-                            Icons.verified_rounded,
-                            color: Color(0xFF593669),
-                            size: 20,
+                          child: const WorkinIcon(
+                            WorkinIcons.seloVerificado,
+                            color: AppColors.primary,
+                            size: 18,
                             semanticLabel: 'Prestador verificado',
                           ),
                         ),
@@ -66,11 +66,10 @@ class ProviderHorizontalCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 Text(
                   provider.nome,
-                  textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 13,
+                    fontSize: 14,
                     height: 1.2,
                     fontWeight: FontWeight.w600,
                     color: AppColors.textPrimary,
@@ -79,35 +78,33 @@ class ProviderHorizontalCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   category,
-                  textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     color: AppColors.textSecondary,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(
+                    WorkinIcon(
                       temAvaliacao
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      size: 15,
+                          ? WorkinIcons.estrelaCheia
+                          : WorkinIcons.estrelaVazia,
+                      size: 14,
                       color: const Color(0xFFB57B24),
                     ),
-                    const SizedBox(width: 3),
+                    const SizedBox(width: 4),
                     Flexible(
                       child: Text(
                         temAvaliacao
                             ? '${provider.avaliacao.toStringAsFixed(1)} (${provider.totalAvaliacoes})'
-                            : 'Sem avalia??es',
+                            : 'Sem avaliações',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: AppColors.textSecondary,
                         ),

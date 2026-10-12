@@ -375,4 +375,24 @@ void main() {
     expect(find.textContaining('Nenhum prestador disponível'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
+
+  testWidgets('início no padrão do Perfil: topo claro, faixa Premium e grade', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await mount(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Definir endereço'), findsOneWidget);
+    expect(find.textContaining('✨'), findsNothing);
+    expect(find.text('Seja Premium'), findsNothing);
+    expect(find.text('Mais'), findsOneWidget);
+    expect(find.bySemanticsLabel('Ver todas as categorias'), findsOneWidget);
+
+    await tester.tap(find.text('Workin Premium · oferta especial em breve'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sua assinatura está chegando.'), findsOneWidget);
+  });
 }

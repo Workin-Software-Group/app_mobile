@@ -16,6 +16,7 @@ import '../../discovery/services/search_ia_session.dart';
 import '../../profile/screens/addresses_screen.dart';
 import '../providers/home_provider.dart';
 import '../services/platform_settings_service.dart';
+import '../widgets/inicio_widgets.dart';
 import '../../../core/utils/categoria_icone.dart';
 import '../../../core/widgets/workin_icon.dart';
 
@@ -183,7 +184,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
     }
     final topPadding = MediaQuery.paddingOf(context).top;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.surface,
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(homeOrdersProvider);
@@ -200,139 +201,32 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
             SliverToBoxAdapter(
-              child: Container(
-                width: double.infinity,
-                padding: EdgeInsets.fromLTRB(20, topPadding + 20, 20, 26),
-                decoration: const BoxDecoration(
-                  color: Color(0xFF1C0B2E),
-                  borderRadius: BorderRadius.only(
-                    bottomLeft: Radius.circular(28),
-                    bottomRight: Radius.circular(28),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(20, topPadding + 16, 12, 0),
+                child: TopoInicio(
+                  nome: name,
+                  fotoUrl: user?.fotoPerfil,
+                  linha1: name.isEmpty
+                      ? saudacaoDoHorario(DateTime.now())
+                      : '${saudacaoDoHorario(DateTime.now())}, ${name.split(' ').first}',
+                  linha2: location.isEmpty ? 'Definir endereço' : location,
+                  onPerfil: () => context.push('/profile'),
+                  onLinha2: () => context.push('/profile/addresses'),
+                  onNotificacoes: () => context.push('/notifications'),
+                  sino: const NotificationBellIcon(
+                    color: AppColors.textPrimary,
                   ),
-                ),
-                child: Row(
-                  children: [
-                    Tooltip(
-                      message: 'Meu perfil',
-                      child: GestureDetector(
-                        onTap: () => context.push('/profile'),
-                        child: AppAvatar(
-                          name: name.isEmpty ? 'Perfil' : name,
-                          imageUrl: user?.fotoPerfil,
-                          radius: 26,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            DateTime.now().hour < 12
-                                ? 'BOM DIA ✨'
-                                : DateTime.now().hour < 18
-                                ? 'BOA TARDE ✨'
-                                : 'BOA NOITE ✨',
-                            style: const TextStyle(
-                              color: Colors.white54,
-                              fontSize: 11,
-                              letterSpacing: 0.2,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            name.isEmpty
-                                ? 'Olá!'
-                                : 'Olá, ${name.split(' ').first}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 20,
-                              height: 1.1,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Tooltip(
-                      message: 'Notificações',
-                      child: GestureDetector(
-                        onTap: () => context.push('/notifications'),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const NotificationBellIcon(),
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               sliver: SliverToBoxAdapter(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => context.push('/profile/addresses'),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 10,
-                        ),
-                        child: Row(
-                          children: [
-                            const WorkinIcon(
-                              WorkinIcons.localizacao,
-                              size: 17,
-                              color: AppColors.primary,
-                            ),
-                            const SizedBox(width: 5),
-                            Expanded(
-                              child: Text(
-                                location.isEmpty
-                                    ? 'Definir endereço'
-                                    : location,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            const WorkinIcon(
-                              WorkinIcons.chevronBaixo,
-                              size: 18,
-                              color: AppColors.textTertiary,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    const TituloSecao('Qual serviço você precisa?'),
                     const SizedBox(height: 10),
-                    const Text(
-                      'Qual serviço você precisa?',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
                     Row(
                       children: [
                         Expanded(
@@ -354,7 +248,11 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                         IconButton(
                           tooltip: 'Filtrar prestadores',
                           onPressed: () => _search(filters: true),
-                          style: searchBarIconStyle(),
+                          style: IconButton.styleFrom(
+                            backgroundColor: AppColors.surfaceVariant,
+                            foregroundColor: AppColors.primary,
+                            fixedSize: const Size(48, 48),
+                          ),
                           icon: const WorkinIcon(WorkinIcons.filtros, size: 22),
                         ),
                       ],
@@ -380,16 +278,16 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                             : const SizedBox.shrink(),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                     const _PremiumOfferCard(),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 20),
                     _CategorySection(
                       categories: categories
                           .take(settings.visibleCategories)
                           .map((name) => _HomeCategory(name: name))
                           .toList(growable: false),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     if (orders.asData?.value.isNotEmpty == true)
                       HomeNotice(
                         label:
@@ -417,22 +315,11 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                           ref.invalidate(homeProposalsProvider);
                         },
                       ),
-                    Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'Mais bem avaliados',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => context.push('/search'),
-                          child: const Text('Ver todos'),
-                        ),
-                      ],
+                    const SizedBox(height: 8),
+                    TituloSecao(
+                      'Mais bem avaliados',
+                      acao: 'Ver todos',
+                      onAcao: () => context.push('/search'),
                     ),
                   ],
                 ),
@@ -523,11 +410,11 @@ class _SearchField extends StatelessWidget {
           duration: const Duration(milliseconds: 160),
           height: 48,
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: AppColors.surfaceVariant,
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-              color: active ? AppColors.primary : AppColors.border,
-              width: active ? 1.5 : 1,
+              color: active ? AppColors.primary : Colors.transparent,
+              width: 1.5,
             ),
           ),
           child: Row(
@@ -993,42 +880,49 @@ class _CategorySection extends StatelessWidget {
 
   const _CategorySection({required this.categories});
 
+  /// 2 linhas de 4: até 7 categorias + "Ver mais".
+  static const _maxVisiveis = 7;
+
   @override
   Widget build(BuildContext context) {
+    final visiveis = categories.take(_maxVisiveis).toList(growable: false);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Categorias',
-                style: TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: () => context.push('/search?filters=1'),
-              child: const Text('Ver todas'),
-            ),
-          ],
+        TituloSecao(
+          'Categorias',
+          acao: 'Ver todas',
+          onAcao: () => context.push('/search?filters=1'),
         ),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 82 + MediaQuery.textScalerOf(context).scale(32),
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: EdgeInsets.zero,
-            itemCount: categories.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final category = categories[index];
-              return _CategoryTile(category: category);
-            },
-          ),
+        const SizedBox(height: 4),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const espaco = 8.0;
+            final largura = (constraints.maxWidth - espaco * 3) / 4;
+            return Wrap(
+              spacing: espaco,
+              runSpacing: 14,
+              children: [
+                for (final category in visiveis)
+                  _CategoryTile(
+                    width: largura,
+                    label: category.name,
+                    icon: iconeDaCategoria(category.name),
+                    semanticLabel: 'Buscar ${category.name}',
+                    onTap: () => context.push(
+                      '/search?categoria=${Uri.encodeQueryComponent(category.name)}',
+                    ),
+                  ),
+                _CategoryTile(
+                  width: largura,
+                  label: 'Mais',
+                  icon: WorkinIcons.categoria,
+                  semanticLabel: 'Ver todas as categorias',
+                  onTap: () => context.push('/search?filters=1'),
+                ),
+              ],
+            );
+          },
         ),
       ],
     );
@@ -1036,55 +930,66 @@ class _CategorySection extends StatelessWidget {
 }
 
 class _CategoryTile extends StatelessWidget {
-  final _HomeCategory category;
+  final double width;
+  final String label;
+  final WorkinIcons icon;
+  final String semanticLabel;
+  final VoidCallback onTap;
 
-  const _CategoryTile({required this.category});
+  const _CategoryTile({
+    required this.width,
+    required this.label,
+    required this.icon,
+    required this.semanticLabel,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Buscar ${category.name}',
+      label: semanticLabel,
       excludeSemantics: true,
       child: Tooltip(
-        message: category.name,
+        message: label,
         child: SizedBox(
-          width: 80,
+          width: width,
           child: Material(
             color: Colors.transparent,
             child: InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () => context.push(
-                '/search?categoria=${Uri.encodeQueryComponent(category.name)}',
-              ),
+              borderRadius: BorderRadius.circular(16),
+              onTap: onTap,
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Column(
                   children: [
                     Ink(
-                      width: 64,
-                      height: 64,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFF0EAF4),
-                        shape: BoxShape.circle,
+                      width: 60,
+                      height: 60,
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceVariant,
+                        borderRadius: BorderRadius.circular(18),
                       ),
-                      child: WorkinIcon(
-                        iconeDaCategoria(category.name),
-                        color: Color(0xFF593669),
-                        size: 28,
+                      child: Center(
+                        child: WorkinIcon(
+                          icon,
+                          color: AppColors.textPrimary,
+                          maskColor: AppColors.surfaceVariant,
+                          size: 30,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     Text(
-                      category.name,
+                      label,
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: AppColors.textPrimary,
                         fontSize: 12,
-                        height: 1.3,
-                        fontWeight: FontWeight.w600,
+                        height: 1.25,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],
@@ -1160,53 +1065,10 @@ class _PremiumOfferCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: const Color(0xFF251830),
-      borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => _abrirPremium(context),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-          child: Row(
-            children: [
-              WorkinIcon(
-                WorkinIcons.premio,
-                size: 32,
-                color: Color(0xFFE3C999),
-              ),
-              SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Seja Premium',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
-                      'Oferta especial em breve',
-                      style: TextStyle(fontSize: 11, color: Color(0xFFD3C9DA)),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(width: 8),
-              WorkinIcon(
-                WorkinIcons.avancar,
-                size: 19,
-                color: Color(0xFFE3C999),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return FaixaDestaque(
+      icone: WorkinIcons.premio,
+      texto: 'Workin Premium · oferta especial em breve',
+      onTap: () => _abrirPremium(context),
     );
   }
 }
