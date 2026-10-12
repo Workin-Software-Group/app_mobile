@@ -1,3 +1,5 @@
+import '../../../core/utils/data_api.dart';
+
 class OrderModel {
   final String id;
   final String codigoOs;
@@ -24,6 +26,9 @@ class OrderModel {
   final bool clienteAprovou;
   final int? duracaoMinutos;
 
+  /// Quando a OS foi criada (agrupa a lista por dia).
+  final DateTime? criadoEm;
+
   const OrderModel({
     required this.id,
     required this.codigoOs,
@@ -49,6 +54,7 @@ class OrderModel {
     this.propostaId,
     this.clienteAprovou = false,
     this.duracaoMinutos,
+    this.criadoEm,
   });
 
   factory OrderModel.fromJson(Map<String, dynamic> json) {
@@ -87,6 +93,7 @@ class OrderModel {
       ),
       propostaId: _asNullableString(json['proposta_id']),
       clienteAprovou: _asBool(json['cliente_aprovou']),
+      criadoEm: dataDaApi(json['criado_em']),
     );
   }
 
@@ -124,6 +131,7 @@ class OrderModel {
     propostaId: propostaId,
     clienteAprovou: clienteAprovou,
     duracaoMinutos: duracaoMinutos,
+    criadoEm: criadoEm,
   );
 
   bool get isActive => [

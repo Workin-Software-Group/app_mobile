@@ -89,5 +89,15 @@ void main() {
       expect(order.clienteAprovou, isFalse);
       expect(order.enderecoCompleto, isEmpty);
     });
+
+    test('criado_em sem fuso é UTC e sobrevive a comStatus', () {
+      final order = OrderModel.fromJson({
+        'id': 'o1',
+        'status': 'AGUARDANDO_PAGAMENTO',
+        'criado_em': '2026-10-11T01:30:00',
+      });
+      expect(order.criadoEm, DateTime.utc(2026, 10, 11, 1, 30).toLocal());
+      expect(order.comStatus('PAGAMENTO_CONFIRMADO').criadoEm, order.criadoEm);
+    });
   });
 }
