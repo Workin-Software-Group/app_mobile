@@ -321,7 +321,11 @@ class _MapMarker extends StatelessWidget {
           Positioned(
             left: 24,
             top: 26,
-            child: WorkinIcon(WorkinIcons.localizacao, color: item.color, size: 18),
+            child: WorkinIcon(
+              WorkinIcons.localizacao,
+              color: item.color,
+              size: 18,
+            ),
           ),
         ],
       ),
