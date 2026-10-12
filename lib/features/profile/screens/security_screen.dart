@@ -264,49 +264,53 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                   ),
                 ),
                 error: (_, _) => const SizedBox(),
-                data: (sessions) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        const _SectionLabel('SESSÕES ATIVAS'),
-                        const Spacer(),
-                        if (sessions.length > 1)
-                          GestureDetector(
-                            onTap: _revokeAll,
-                            child: const Text(
-                              'Encerrar todas',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppColors.error,
-                                fontWeight: FontWeight.w600,
-                              ),
+                data: (sessions) => sessions.isEmpty
+                    ? const SizedBox()
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              const _SectionLabel('SESSÕES ATIVAS'),
+                              const Spacer(),
+                              if (sessions.length > 1)
+                                GestureDetector(
+                                  onTap: _revokeAll,
+                                  child: const Text(
+                                    'Encerrar todas',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.error,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Container(
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Column(
+                              children: List.generate(sessions.length * 2 - 1, (
+                                i,
+                              ) {
+                                if (i.isOdd) {
+                                  return const Divider(height: 1, indent: 16);
+                                }
+                                final s = sessions[i ~/ 2];
+                                return _SessionItem(
+                                  session: s,
+                                  onRevoke: () => _revokeSession(s),
+                                );
+                              }),
                             ),
                           ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.border),
+                        ],
                       ),
-                      child: Column(
-                        children: List.generate(sessions.length * 2 - 1, (i) {
-                          if (i.isOdd) {
-                            return const Divider(height: 1, indent: 16);
-                          }
-                          final s = sessions[i ~/ 2];
-                          return _SessionItem(
-                            session: s,
-                            onRevoke: () => _revokeSession(s),
-                          );
-                        }),
-                      ),
-                    ),
-                  ],
-                ),
               ),
               const SizedBox(height: 32),
             ],
