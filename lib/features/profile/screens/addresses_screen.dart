@@ -62,10 +62,15 @@ class AddressModel {
 final addressesProvider = FutureProvider<List<AddressModel>>((ref) async {
   ref.watch(authProvider.select((state) => state.user?.id));
   final res = await ApiClient.dio.get('/addresses');
-  return profileListFromResponse(
+  final lista = profileListFromResponse(
     res.data,
     'addresses',
-  ).map(AddressModel.fromJson).toList(growable: false);
+  ).map(AddressModel.fromJson);
+  // Principal sempre no topo; o resto mantém a ordem do backend.
+  return [
+    ...lista.where((e) => e.isPrincipal),
+    ...lista.where((e) => !e.isPrincipal),
+  ];
 });
 
 // ── Busca ─────────────────────────────────────────────────────────────────────
