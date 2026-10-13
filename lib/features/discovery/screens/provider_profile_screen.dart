@@ -5,12 +5,17 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/kyc_guard.dart';
 import '../../../core/utils/midia_url.dart';
 import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/imagem_rede.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../profile/screens/addresses_screen.dart'
+    show addressesProvider, AddressModel;
 import '../../providers/services/provider_response_parser.dart';
+import '../../requests/screens/requests_list_screen.dart'
+    show clientRequestsProvider;
 import '../../../core/widgets/star_rating.dart';
 import '../models/provider_model.dart';
 
@@ -124,6 +129,7 @@ class _ServicoPerfil {
     required this.descricao,
     required this.precoLabel,
     this.tituloOriginal,
+    this.categoriaId,
   });
 
   factory _ServicoPerfil.fromJson(Map<String, dynamic> service) {
@@ -135,6 +141,7 @@ class _ServicoPerfil {
     return _ServicoPerfil(
       titulo: titulo ?? 'Servico',
       tituloOriginal: titulo,
+      categoriaId: service['categoria_id']?.toString(),
       descricao: service['descricao']?.toString() ?? '',
       precoLabel: maxPrice > minPrice && minPrice > 0
           ? '${AppFormatters.currency(minPrice)} – ${AppFormatters.currency(maxPrice)}'
@@ -144,6 +151,7 @@ class _ServicoPerfil {
 
   final String titulo;
   final String? tituloOriginal;
+  final String? categoriaId;
   final String descricao;
   final String precoLabel;
 }
@@ -801,13 +809,24 @@ class _ServiceCard extends StatelessWidget {
       color: Colors.white,
       borderRadius: _radius,
       child: InkWell(
-        onTap: () => context.push(
-          rotaNovaSolicitacao(
-            prestadorId: prestadorId,
-            prestadorNome: prestadorNome,
-            servicoTitulo: service.tituloOriginal,
-          ),
-        ),
+        // Serviço pronto: só confirma. Sem categoria cai no formulário.
+        onTap: () => service.categoriaId == null
+            ? context.push(
+                rotaNovaSolicitacao(
+                  prestadorId: prestadorId,
+                  prestadorNome: prestadorNome,
+                  servicoTitulo: service.tituloOriginal,
+                ),
+              )
+            : showModalBottomSheet<void>(
+                context: context,
+                showDragHandle: true,
+                builder: (_) => _ConfirmarServicoSheet(
+                  service: service,
+                  prestadorId: prestadorId,
+                  prestadorNome: prestadorNome,
+                ),
+              ),
         borderRadius: _radius,
         child: Container(
           padding: const EdgeInsets.all(14),
@@ -865,6 +884,179 @@ class _ServiceCard extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Confirma um serviço já cadastrado pelo prestador: título, descrição,
+/// categoria e valor vêm do serviço; o endereço é o principal do cliente.
+class _ConfirmarServicoSheet extends ConsumerStatefulWidget {
+  final _ServicoPerfil service;
+  final String prestadorId;
+  final String prestadorNome;
+
+  const _ConfirmarServicoSheet({
+    required this.service,
+    required this.prestadorId,
+    required this.prestadorNome,
+  });
+
+  @override
+  ConsumerState<_ConfirmarServicoSheet> createState() =>
+      _ConfirmarServicoSheetState();
+}
+
+class _ConfirmarServicoSheetState
+    extends ConsumerState<_ConfirmarServicoSheet> {
+  bool _enviando = false;
+  String? _erro;
+
+  Future<void> _confirmar(AddressModel endereco) async {
+    setState(() {
+      _enviando = true;
+      _erro = null;
+    });
+    final s = widget.service;
+    final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ApiClient.dio.post(
+        '/requests',
+        data: {
+          'titulo': s.titulo,
+          'descricao': [
+            if (s.descricao.trim().isNotEmpty) s.descricao.trim(),
+            'Serviço de ${widget.prestadorNome} · ${s.precoLabel}',
+          ].join('\n\n'),
+          'categoria_id': s.categoriaId,
+          'endereco_id': endereco.id,
+          'urgencia': 'MEDIA',
+          'prestador_id': widget.prestadorId,
+        },
+      );
+      if (!mounted) return;
+      ref.invalidate(clientRequestsProvider);
+      Navigator.pop(context);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Solicitação enviada')),
+      );
+      router.go('/client/requests');
+    } on DioException catch (e) {
+      if (!mounted) return;
+      final erro = ApiException.fromDio(e);
+      final kyc = isKycRequiredError(erro);
+      setState(() {
+        _enviando = false;
+        _erro = kyc ? null : erro.message;
+      });
+      if (kyc) await showKycRequiredDialog(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.service;
+    final enderecos = ref.watch(addressesProvider);
+    // A lista já vem com o principal primeiro.
+    final endereco = enderecos.valueOrNull?.firstOrNull;
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              s.titulo,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              widget.prestadorNome,
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+            if (s.descricao.trim().isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(s.descricao, style: const TextStyle(height: 1.4)),
+            ],
+            const SizedBox(height: 16),
+            Text(
+              s.precoLabel,
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 16),
+            enderecos.when(
+              loading: () => const LinearProgressIndicator(
+                color: AppColors.primary,
+              ),
+              error: (_, _) => TextButton(
+                onPressed: () => ref.invalidate(addressesProvider),
+                child: const Text('Erro ao carregar endereço. Tentar de novo'),
+              ),
+              data: (_) => endereco == null
+                  ? OutlinedButton.icon(
+                      onPressed: () async {
+                        await context.push('/profile/addresses');
+                        ref.invalidate(addressesProvider);
+                      },
+                      icon: const Icon(Icons.add_location_alt_outlined),
+                      label: const Text('Cadastrar endereço'),
+                    )
+                  : Row(
+                      children: [
+                        const Icon(
+                          Icons.place_outlined,
+                          size: 18,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '${endereco.logradouro}, ${endereco.numero} · ${endereco.bairro}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+            if (_erro != null) ...[
+              const SizedBox(height: 12),
+              Text(_erro!, style: const TextStyle(color: AppColors.error)),
+            ],
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: endereco == null || _enviando
+                  ? null
+                  : () => _confirmar(endereco),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: _enviando
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text(
+                      'Confirmar solicitação',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+            ),
+          ],
         ),
       ),
     );
