@@ -14,7 +14,7 @@ class ProviderHorizontalCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final category = provider.categorias.isNotEmpty
         ? provider.categorias.first
-        : 'Servi?o n?o informado';
+        : 'Serviço não informado';
     final temAvaliacao = provider.totalAvaliacoes > 0;
     return SizedBox(
       width: 132,
@@ -22,8 +22,11 @@ class ProviderHorizontalCard extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
-          onTap: () =>
-              context.push('/providers/${Uri.encodeComponent(provider.id)}'),
+          onTap: provider.id.trim().isEmpty
+              ? null
+              : () => context.push(
+                  '/providers/${Uri.encodeComponent(provider.id)}',
+                ),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
             child: Column(
@@ -103,7 +106,7 @@ class ProviderHorizontalCard extends StatelessWidget {
                       child: Text(
                         temAvaliacao
                             ? '${provider.avaliacao.toStringAsFixed(1)} (${provider.totalAvaliacoes})'
-                            : 'Sem avalia??es',
+                            : 'Sem avaliações',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
