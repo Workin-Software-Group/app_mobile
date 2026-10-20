@@ -7,8 +7,6 @@ import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/app_avatar.dart';
-import '../../../core/widgets/solicitante_info.dart';
-import '../../../core/widgets/status_chip.dart';
 import '../models/order_model.dart';
 import '../providers/order_detail_provider.dart';
 import '../providers/ordens_pagas.dart';
@@ -249,50 +247,24 @@ class _OrderDetailBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final track = _orderTrack(order, isProvider: isProvider);
     return Column(
       children: [
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // ── Código + status ────────────────────────
-                Row(
-                  children: [
-                    Text(
-                      order.codigoOs,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const Spacer(),
-                    StatusChip(status: order.status),
-                  ],
-                ),
-                const SizedBox(height: 10),
-
-                // ── Título do serviço ─────────────────────
-                Text(
-                  order.servicoTitulo ?? 'Serviço',
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
-                    height: 1.2,
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // ── Card do prestador/cliente ─────────────
+                _StatusHero(codigoOs: order.codigoOs, track: track),
+                const SizedBox(height: 22),
                 _PersonCard(
                   name: isProvider
                       ? (order.clienteNome ?? 'Cliente')
                       : (order.prestadorNome ?? 'Prestador'),
                   photo: isProvider ? order.clienteFoto : order.prestadorFoto,
-                  subtitle: isProvider ? null : '4.9 · Eletricista',
+                  subtitle:
+                      '${order.servicoTitulo ?? 'Serviço'} · ${AppFormatters.currency(order.valorFinal)}',
                   showSolicitanteStyle: isProvider,
                   chatId: order.chatId,
                   otherName: isProvider
@@ -303,20 +275,11 @@ class _OrderDetailBody extends StatelessWidget {
                       : order.prestadorFoto,
                   codigoOs: order.codigoOs,
                 ),
-                const SizedBox(height: 16),
-
-                // ── Métricas ──────────────────────────────
+                const SizedBox(height: 18),
+                _Timeline(track: track),
+                const SizedBox(height: 20),
                 _MetricsRow(order: order),
-                const SizedBox(height: 20),
-
-                // ── Acompanhamento / timeline ─────────────
-                const Text(
-                  'Acompanhamento',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 14),
-                _Timeline(status: order.status, order: order),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
 
                 // ── Endereço ──────────────────────────────
                 if (order.enderecoRua != null) _AddressCard(order: order),
@@ -357,57 +320,42 @@ class _PersonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final chatIdentifier = chatId;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          if (showSolicitanteStyle)
-            Expanded(
-              child: SolicitanteInfo(
-                name: name,
-                photoUrl: photo,
-                radius: SolicitanteAvatarSize.md,
-                nameStyle: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
+    return Row(
+      children: [
+          AppAvatar(name: name, imageUrl: photo, radius: 24),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                  ),
                 ),
-              ),
-            )
-          else ...[
-            AppAvatar(name: name, imageUrl: photo, radius: 22),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+                if (subtitle != null)
                   Text(
-                    name,
+                    subtitle!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
+                      fontSize: 13,
+                      height: 1.3,
+                      color: AppColors.textSecondary,
                     ),
                   ),
-                  if (subtitle != null)
-                    Text(
-                      subtitle!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                ],
-              ),
+              ],
             ),
-          ],
-          // Botão chat
-          if (chatIdentifier != null)
-            GestureDetector(
+          ),
+          const SizedBox(width: 8),
+          if (chatIdentifier != null) ...[
+            _RoundAction(
+              icon: Icons.chat_bubble_outline_rounded,
+              tooltip: 'Mensagem',
               onTap: () => context.push(
                 '/chat/${Uri.encodeComponent(chatIdentifier)}',
                 extra: {
@@ -417,37 +365,43 @@ class _PersonCard extends StatelessWidget {
                   'souPrestador': showSolicitanteStyle,
                 },
               ),
-              child: Container(
-                width: 38,
-                height: 38,
-                margin: const EdgeInsets.only(right: 8),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: const Icon(
-                  Icons.chat_bubble_outline_rounded,
-                  size: 18,
-                  color: AppColors.textSecondary,
-                ),
-              ),
             ),
-          // Botão ligar
-          Container(
-            width: 38,
-            height: 38,
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.phone_rounded,
-              size: 18,
-              color: AppColors.dark,
-            ),
+            const SizedBox(width: 8),
+          ],
+          const _RoundAction(
+            icon: Icons.phone_outlined,
+            tooltip: 'Ligar',
           ),
         ],
+    );
+  }
+}
+
+class _RoundAction extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onTap;
+
+  const _RoundAction({required this.icon, required this.tooltip, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: AppColors.surface,
+        shape: const CircleBorder(
+          side: BorderSide(color: Color(0xFFE0E0DC)),
+        ),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(icon, size: 20, color: AppColors.textPrimary),
+          ),
+        ),
       ),
     );
   }
@@ -522,148 +476,395 @@ class _MetricBox extends StatelessWidget {
   }
 }
 
-// ── Timeline de acompanhamento ────────────────────────────────────────────
-class _Timeline extends StatelessWidget {
-  final String status;
-  final OrderModel order;
+class _OrderTrack {
+  final String pill;
+  final String title;
+  final String subtitle;
+  final int active;
+  final bool alert;
+  final List<String> labels;
+  final List<String?> times;
 
-  const _Timeline({required this.status, required this.order});
+  const _OrderTrack({
+    required this.pill,
+    required this.title,
+    required this.subtitle,
+    required this.active,
+    required this.alert,
+    required this.labels,
+    required this.times,
+  });
+}
 
-  List<(String, String)> get _steps => [
-    status == 'AGUARDANDO_PAGAMENTO'
-        ? ('Aguardando pagamento', 'pendente')
-        : ('Pagamento confirmado', 'confirmado'),
-    (
-      'Serviço agendado',
-      order.dataAgendada == null
-          ? 'aguardando'
-          : AppFormatters.dateTime(order.dataAgendada!),
-    ),
-    (
-      'Prestador chegou ao local',
-      order.dataInicio == null
-          ? 'aguardando'
-          : AppFormatters.dateTime(order.dataInicio!),
-    ),
-    (
-      'Serviço finalizado pelo prestador',
-      order.dataFim == null
-          ? 'aguardando'
-          : AppFormatters.dateTime(order.dataFim!),
-    ),
-    (
-      'Conclusão aprovada pelo cliente',
-      order.clienteAprovou ? 'aprovada' : 'aguardando',
-    ),
-  ];
+bool _mesmoDia(DateTime data, DateTime hoje) {
+  final local = data.toLocal();
+  return local.year == hoje.year &&
+      local.month == hoje.month &&
+      local.day == hoje.day;
+}
 
-  int get _activeIndex => switch (status) {
-    'AGUARDANDO_PAGAMENTO' => 0,
-    'PAGAMENTO_CONFIRMADO' => 1,
-    'AGENDADO' => 2,
-    'EM_ANDAMENTO' => 3,
-    'CONCLUIDO' => 4,
-    'FINALIZADO' => 5,
+_OrderTrack _orderTrack(OrderModel order, {required bool isProvider}) {
+  final nome = (isProvider ? order.clienteNome : order.prestadorNome) ?? '';
+  final partes = nome.trim().split(' ');
+  final primeiro = partes.first;
+  final agendada = order.dataAgendada;
+  final hoje = agendada != null && _mesmoDia(agendada, DateTime.now());
+  final horaAgenda = agendada == null ? null : AppFormatters.time(agendada);
+  final alert = order.status == 'CANCELADO' || order.status == 'EM_DISPUTA';
+
+  final segundo = switch (order.status) {
+    'AGUARDANDO_PAGAMENTO' => 'Aguardando pagamento',
+    'PAGAMENTO_CONFIRMADO' => 'Pagamento confirmado',
+    'AGENDADO' => hoje ? 'A caminho' : 'Agendado',
+    _ => 'A caminho',
+  };
+  final active = switch (order.status) {
+    'AGUARDANDO_PAGAMENTO' || 'PAGAMENTO_CONFIRMADO' || 'AGENDADO' => 1,
+    'EM_ANDAMENTO' => 2,
+    'CONCLUIDO' => 3,
+    'FINALIZADO' => 4,
     _ => 0,
   };
+  final title = switch (order.status) {
+    'AGUARDANDO_PAGAMENTO' =>
+      isProvider ? 'Aguardando o pagamento' : 'Pagamento pendente',
+    'PAGAMENTO_CONFIRMADO' => 'Pagamento confirmado',
+    'AGENDADO' =>
+      hoje && primeiro.isNotEmpty
+          ? '$primeiro está a caminho'
+          : 'Serviço agendado',
+    'EM_ANDAMENTO' => 'Serviço em andamento',
+    'CONCLUIDO' => isProvider ? 'Aguardando a avaliação' : 'Confirme e avalie',
+    'FINALIZADO' => 'Serviço concluído',
+    'CANCELADO' => 'Pedido cancelado',
+    'EM_DISPUTA' => 'Pedido em disputa',
+    _ => order.servicoTitulo ?? 'Acompanhamento',
+  };
+  final subtitle = switch (order.status) {
+    'AGUARDANDO_PAGAMENTO' =>
+      isProvider
+          ? 'O serviço segue assim que o cliente confirmar o pagamento.'
+          : 'Confirme o pagamento para o prestador seguir com o serviço.',
+    'PAGAMENTO_CONFIRMADO' =>
+      isProvider
+          ? 'Combine o horário com o cliente.'
+          : 'Pagamento recebido. O próximo passo é o agendamento.',
+    'AGENDADO' =>
+      agendada == null
+          ? 'Horário ainda não definido.'
+          : hoje
+          ? 'Chegada prevista às ${AppFormatters.time(agendada)}'
+          : 'Marcado para ${AppFormatters.dateTimeCompact(agendada)}',
+    'EM_ANDAMENTO' => 'O atendimento já começou no local.',
+    'CONCLUIDO' =>
+      isProvider
+          ? 'O cliente ainda precisa confirmar a conclusão.'
+          : 'Se estiver tudo certo, confirme para avaliar o serviço.',
+    'FINALIZADO' => 'Este pedido já foi encerrado.',
+    'CANCELADO' => 'Esta ordem de serviço foi cancelada.',
+    'EM_DISPUTA' => 'O pedido está em análise.',
+    _ => order.servicoTitulo ?? '',
+  };
+  final pill = switch (order.status) {
+    'AGUARDANDO_PAGAMENTO' => 'Aguardando pagamento',
+    'AGENDADO' when hoje => 'Ao vivo',
+    'EM_ANDAMENTO' => 'Ao vivo',
+    'CANCELADO' => 'Cancelado',
+    'EM_DISPUTA' => 'Em disputa',
+    _ => AppFormatters.statusLabel(order.status),
+  };
+  final horaDoSegundo = switch (order.status) {
+    'AGENDADO' || 'EM_ANDAMENTO' || 'CONCLUIDO' || 'FINALIZADO' => horaAgenda,
+    _ => null,
+  };
+
+  return _OrderTrack(
+    pill: pill,
+    title: title,
+    subtitle: subtitle,
+    active: active,
+    alert: alert,
+    labels: [
+      'Pedido confirmado',
+      segundo,
+      'Serviço em andamento',
+      'Concluído e avaliação',
+    ],
+    times: [
+      null,
+      horaDoSegundo,
+      order.dataInicio == null ? null : AppFormatters.time(order.dataInicio!),
+      order.dataFim == null ? null : AppFormatters.time(order.dataFim!),
+    ],
+  );
+}
+
+class _StatusHero extends StatelessWidget {
+  final String codigoOs;
+  final _OrderTrack track;
+
+  const _StatusHero({required this.codigoOs, required this.track});
 
   @override
   Widget build(BuildContext context) {
-    final active = _activeIndex;
+    final alert = track.alert;
     return Column(
-      children: List.generate(_steps.length, (i) {
-        final done = i < active;
-        final current = i == active;
-        final pending = i > active;
-        final isLast = i == _steps.length - 1;
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          codigoOs,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 12),
+        _LivePill(label: track.pill, alert: alert),
+        const SizedBox(height: 10),
+        Text(
+          track.title,
+          style: const TextStyle(
+            fontSize: 26,
+            height: 1.2,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.4,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          track.subtitle,
+          style: const TextStyle(
+            fontSize: 15,
+            height: 1.35,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        if (!alert) ...[
+          const SizedBox(height: 16),
+          _ProgressBars(active: track.active),
+        ],
+      ],
+    );
+  }
+}
 
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Linha vertical + círculo
-            SizedBox(
-              width: 24,
-              child: Column(
-                children: [
-                  // Circulo indicador
-                  Container(
-                    width: 22,
-                    height: 22,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: done
-                          ? AppColors.success
-                          : current
-                          ? AppColors.primary
-                          : AppColors.border,
-                    ),
-                    child: done
-                        ? const Icon(
-                            Icons.check_rounded,
-                            size: 13,
-                            color: Colors.white,
-                          )
-                        : current
-                        ? Container(
-                            margin: const EdgeInsets.all(5),
-                            decoration: const BoxDecoration(
-                              color: AppColors.dark,
-                              shape: BoxShape.circle,
-                            ),
-                          )
-                        : null,
-                  ),
-                  // Linha
-                  if (!isLast)
-                    Container(
-                      width: 2,
-                      height: 36,
-                      color: done
-                          ? AppColors.success.withValues(alpha: 0.3)
-                          : AppColors.border,
-                    ),
-                ],
-              ),
+class _LivePill extends StatelessWidget {
+  final String label;
+  final bool alert;
+
+  const _LivePill({required this.label, required this.alert});
+
+  @override
+  Widget build(BuildContext context) {
+    final background = alert ? AppColors.errorLight : AppColors.primaryLight;
+    final foreground = alert ? AppColors.error : AppColors.primaryDark;
+    final dot = alert ? AppColors.error : AppColors.primary;
+    return Container(
+      height: 24,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: dot,
+              shape: BoxShape.circle,
             ),
-            const SizedBox(width: 12),
-            // Texto
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(top: 2, bottom: isLast ? 0 : 28),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _steps[i].$1,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: current
-                              ? FontWeight.w700
-                              : FontWeight.w400,
-                          color: pending
-                              ? AppColors.textTertiary
-                              : AppColors.textPrimary,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      _steps[i].$2,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: current
-                            ? AppColors.primary
-                            : AppColors.textTertiary,
-                        fontWeight: current ? FontWeight.w600 : FontWeight.w400,
-                      ),
-                    ),
-                  ],
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: foreground,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProgressBars extends StatelessWidget {
+  final int active;
+
+  const _ProgressBars({required this.active});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var i = 0; i < 4; i++) ...[
+          if (i > 0) const SizedBox(width: 4),
+          Expanded(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: i < active
+                    ? AppColors.dark
+                    : i == active
+                    ? AppColors.primary
+                    : AppColors.border,
+                borderRadius: BorderRadius.circular(2),
+              ),
+              child: const SizedBox(height: 4),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _Timeline extends StatelessWidget {
+  final _OrderTrack track;
+
+  const _Timeline({required this.track});
+
+  @override
+  Widget build(BuildContext context) {
+    if (track.alert) return const SizedBox.shrink();
+    return Column(
+      children: [
+        for (var i = 0; i < track.labels.length; i++)
+          _TimelineRow(
+            label: track.labels[i],
+            time: i <= track.active ? track.times[i] : null,
+            done: i < track.active,
+            current: i == track.active,
+            last: i == track.labels.length - 1,
+          ),
+      ],
+    );
+  }
+}
+
+class _TimelineRow extends StatelessWidget {
+  final String label;
+  final String? time;
+  final bool done;
+  final bool current;
+  final bool last;
+
+  const _TimelineRow({
+    required this.label,
+    required this.time,
+    required this.done,
+    required this.current,
+    required this.last,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final pending = !done && !current;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 22,
+          child: Column(
+            children: [
+              const SizedBox(height: 3),
+              _TrackDot(done: done, current: current),
+              if (!last)
+                Container(
+                  width: 1.5,
+                  height: 26,
+                  color: done ? AppColors.dark : AppColors.border,
                 ),
-              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(top: 2, bottom: last ? 0 : 16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: current
+                          ? FontWeight.w600
+                          : done
+                          ? FontWeight.w500
+                          : FontWeight.w400,
+                      color: pending
+                          ? const Color(0xFF8A8A85)
+                          : AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                if (time != null)
+                  Text(
+                    time!,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF8A8A85),
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
+              ],
             ),
-          ],
-        );
-      }),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TrackDot extends StatelessWidget {
+  final bool done;
+  final bool current;
+
+  const _TrackDot({required this.done, required this.current});
+
+  @override
+  Widget build(BuildContext context) {
+    if (current) {
+      return Container(
+        width: 22,
+        height: 22,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: AppColors.primary.withValues(alpha: 0.18),
+        ),
+        child: const DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.primary,
+          ),
+          child: SizedBox(width: 14, height: 14),
+        ),
+      );
+    }
+
+    return Container(
+      width: 22,
+      height: 22,
+      alignment: Alignment.center,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: done ? AppColors.dark : AppColors.surface,
+          border: done
+              ? null
+              : Border.all(color: const Color(0xFFC4C4BF), width: 1.5),
+        ),
+        child: const SizedBox(width: 14, height: 14),
+      ),
     );
   }
 }
@@ -723,7 +924,7 @@ class _AddressCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.dark,
+                  color: Colors.white,
                 ),
               ),
             ),
@@ -941,7 +1142,7 @@ class _ActionButtonState extends ConsumerState<_ActionButton> {
                   height: 22,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: AppColors.dark,
+                    color: Colors.white,
                   ),
                 )
               : Text(
