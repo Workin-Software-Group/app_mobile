@@ -101,6 +101,7 @@ class SearchScreen extends ConsumerStatefulWidget {
 class _SearchScreenState extends ConsumerState<SearchScreen> {
   late _Filters _filters;
   late TextEditingController _searchCtrl;
+  late bool _showSearch;
   final _searchIA = const SearchIAService();
   List<ProviderModel> _results = [];
   List<ProviderModel> _aiRecommendedProviders = const [];
@@ -128,6 +129,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       ],
     );
     _searchCtrl = TextEditingController(text: widget.initialQuery ?? '');
+    _showSearch = widget.openAiOnStart || _searchCtrl.text.isNotEmpty;
     _search();
     if (widget.openFiltersOnStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -224,6 +226,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         _aiLoading = false;
       });
     }
+  }
+
+  void _toggleSearchField() {
+    if (_showSearch && _searchCtrl.text.isNotEmpty) {
+      _searchCtrl.clear();
+      setState(() {
+        _showSearch = false;
+        _filters = _filters.copyWith(query: '');
+      });
+      _search();
+      return;
+    }
+    setState(() => _showSearch = !_showSearch);
   }
 
   void _submitSearch(String value) {
@@ -361,88 +376,133 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Container(
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: AppColors.background,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.border),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      'Buscar prestadores',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
                       ),
-                      child: Row(
-                        children: [
-                          const SizedBox(width: 4),
-                          IconButton(
-                            tooltip: 'Buscar',
-                            onPressed: () => _submitSearch(_searchCtrl.text),
-                            style: searchBarIconStyle(
-                              color: Colors.grey.shade500,
-                            ),
-                            icon: const Icon(Icons.search_rounded, size: 20),
-                          ),
-                          Expanded(
-                            child: TextField(
-                              controller: _searchCtrl,
-                              autofocus:
-                                  widget.openAiOnStart ||
-                                  _searchCtrl.text.isEmpty,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              decoration: InputDecoration(
-                                hintText: 'O que você precisa?',
-                                hintStyle: TextStyle(
-                                  fontSize: 14,
-                                  color: Colors.grey.shade400,
-                                ),
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
-                                focusedBorder: InputBorder.none,
-                                isDense: true,
-                                filled: false,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  vertical: 12,
-                                ),
-                              ),
-                              textInputAction: TextInputAction.search,
-                              onSubmitted: _submitSearch,
-                              onChanged: (v) => setState(
-                                () => _filters = _filters.copyWith(query: v),
-                              ),
-                            ),
-                          ),
-                          VoiceInputButton(
-                            controller: _searchCtrl,
-                            onText: (text) => setState(
-                              () => _filters = _filters.copyWith(query: text),
-                            ),
-                            onCompleted: _submitSearch,
-                          ),
-                          if (_searchCtrl.text.isNotEmpty)
-                            IconButton(
-                              tooltip: 'Limpar busca',
-                              onPressed: () {
-                                _searchCtrl.clear();
-                                setState(
-                                  () => _filters = _filters.copyWith(query: ''),
-                                );
-                                _search();
-                              },
-                              style: searchBarIconStyle(
-                                color: Colors.grey.shade500,
-                              ),
-                              icon: const Icon(Icons.close_rounded, size: 20),
-                            )
-                          else
-                            const SizedBox(width: 4),
-                        ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: _showSearch
+                        ? 'Fechar pesquisa'
+                        : 'Pesquisar com IA',
+                    onPressed: _toggleSearchField,
+                    style: IconButton.styleFrom(
+                      backgroundColor: _showSearch
+                          ? AppColors.primaryLight
+                          : AppColors.background,
+                      foregroundColor: AppColors.primary,
+                      side: const BorderSide(color: AppColors.border),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
                       ),
+                      minimumSize: const Size(38, 38),
+                      maximumSize: const Size(38, 38),
+                      padding: EdgeInsets.zero,
+                    ),
+                    icon: Icon(
+                      _showSearch
+                          ? Icons.close_rounded
+                          : Icons.auto_awesome_rounded,
+                      size: 20,
                     ),
                   ),
                 ],
               ),
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              alignment: Alignment.topCenter,
+              child: !_showSearch
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                      child: Container(
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: AppColors.background,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Row(
+                          children: [
+                            const SizedBox(width: 4),
+                            IconButton(
+                              tooltip: 'Buscar com IA',
+                              onPressed: () => _submitSearch(_searchCtrl.text),
+                              style: searchBarIconStyle(
+                                color: AppColors.primary,
+                              ),
+                              icon: const Icon(
+                                Icons.auto_awesome_rounded,
+                                size: 20,
+                              ),
+                            ),
+                            Expanded(
+                              child: TextField(
+                                controller: _searchCtrl,
+                                autofocus: _searchCtrl.text.isEmpty,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                decoration: InputDecoration(
+                                  hintText: 'O que você precisa?',
+                                  hintStyle: TextStyle(
+                                    fontSize: 14,
+                                    color: Colors.grey.shade400,
+                                  ),
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  isDense: true,
+                                  filled: false,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    vertical: 12,
+                                  ),
+                                ),
+                                textInputAction: TextInputAction.search,
+                                onSubmitted: _submitSearch,
+                                onChanged: (v) => setState(
+                                  () => _filters = _filters.copyWith(query: v),
+                                ),
+                              ),
+                            ),
+                            VoiceInputButton(
+                              controller: _searchCtrl,
+                              onText: (text) => setState(
+                                () => _filters = _filters.copyWith(query: text),
+                              ),
+                              onCompleted: _submitSearch,
+                            ),
+                            if (_searchCtrl.text.isNotEmpty)
+                              IconButton(
+                                tooltip: 'Limpar busca',
+                                onPressed: () {
+                                  _searchCtrl.clear();
+                                  setState(
+                                    () =>
+                                        _filters = _filters.copyWith(query: ''),
+                                  );
+                                  _search();
+                                },
+                                style: searchBarIconStyle(
+                                  color: Colors.grey.shade500,
+                                ),
+                                icon: const Icon(Icons.close_rounded, size: 20),
+                              )
+                            else
+                              const SizedBox(width: 4),
+                          ],
+                        ),
+                      ),
+                    ),
             ),
             const SizedBox(height: 10),
 
@@ -1290,10 +1350,7 @@ class _FiltersSheetState extends State<_FiltersSheet> {
                   ),
                   child: const Text(
                     'Aplicar filtros',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                   ),
                 ),
               ),

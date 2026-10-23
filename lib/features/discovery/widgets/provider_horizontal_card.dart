@@ -28,8 +28,12 @@ class ProviderHorizontalCard extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () =>
-              context.push('/providers/${Uri.encodeComponent(provider.id)}'),
+          borderRadius: BorderRadius.circular(16),
+          onTap: provider.id.trim().isEmpty
+              ? null
+              : () => context.push(
+                  '/providers/${Uri.encodeComponent(provider.id)}',
+                ),
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(

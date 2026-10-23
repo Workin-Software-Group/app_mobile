@@ -71,6 +71,7 @@ class _AppShell extends StatelessWidget {
     final location = GoRouterState.of(context).uri.path;
     final index = _indiceParaCaminho(location);
     return Scaffold(
+      extendBody: true,
       body: child,
       bottomNavigationBar: _FloatingNav(
         index: index,
@@ -127,7 +128,7 @@ class _FloatingNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = isProvider ? _providerItems : _clientItems;
-    final bottom = MediaQuery.of(context).padding.bottom;
+    final bottom = MediaQuery.paddingOf(context).bottom;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, (bottom > 0 ? bottom : 16)),

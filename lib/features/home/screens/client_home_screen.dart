@@ -3,11 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/speech/voice_dictation.dart';
-import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/home_notice.dart';
 import '../../../core/widgets/voice_input_button.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../notifications/widgets/notification_bell_icon.dart';
+import '../../discovery/widgets/ai_search_processing_view.dart';
 import '../../discovery/widgets/provider_horizontal_card.dart';
 import '../../discovery/widgets/ai_response_text.dart';
 import '../../discovery/models/provider_model.dart';
@@ -59,7 +59,7 @@ class _AiHomeState {
   });
 
   bool get visible =>
-      loading || response != null || error != null || providers.isNotEmpty;
+      !loading && (response != null || error != null || providers.isNotEmpty);
 }
 
 class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
@@ -259,24 +259,32 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                     ),
                     ValueListenableBuilder<_AiHomeState>(
                       valueListenable: _aiState,
-                      builder: (context, ai, _) => AnimatedSize(
-                        duration: const Duration(milliseconds: 280),
-                        curve: Curves.easeOutCubic,
-                        child: ai.visible
-                            ? Padding(
-                                padding: const EdgeInsets.only(top: 12),
-                                child: _AiSearchBubble(
-                                  query: ai.query,
-                                  loading: ai.loading,
-                                  response: ai.response,
-                                  error: ai.error,
-                                  providers: ai.providers,
-                                  onClose: _closeAiSearch,
-                                  onRetry: () => _searchWithAi(ai.query),
-                                ),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
+                      builder: (context, ai, _) {
+                        if (ai.loading) {
+                          return AiSearchProcessingView(
+                            key: const ValueKey('ai-search-processing'),
+                            onCancel: _closeAiSearch,
+                          );
+                        }
+                        return AnimatedSize(
+                          duration: const Duration(milliseconds: 280),
+                          curve: Curves.easeOutCubic,
+                          alignment: Alignment.topCenter,
+                          child: ai.visible
+                              ? Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: _AiSearchBubble(
+                                    query: ai.query,
+                                    response: ai.response,
+                                    error: ai.error,
+                                    providers: ai.providers,
+                                    onClose: _closeAiSearch,
+                                    onRetry: () => _searchWithAi(ai.query),
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        );
+                      },
                     ),
                     const SizedBox(height: 12),
                     const _PremiumOfferCard(),
@@ -371,6 +379,9 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                         ),
                       ),
                     ),
+            ),
+            SliverToBoxAdapter(
+              child: SizedBox(height: MediaQuery.paddingOf(context).bottom),
             ),
           ],
         ),
@@ -475,7 +486,6 @@ class _SearchField extends StatelessWidget {
 
 class _AiSearchBubble extends StatelessWidget {
   final String query;
-  final bool loading;
   final String? response;
   final String? error;
   final List<ProviderModel> providers;
@@ -484,7 +494,6 @@ class _AiSearchBubble extends StatelessWidget {
 
   const _AiSearchBubble({
     required this.query,
-    required this.loading,
     required this.response,
     required this.error,
     required this.providers,
@@ -548,9 +557,7 @@ class _AiSearchBubble extends StatelessWidget {
           ),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 250),
-            child: loading
-                ? const _AiThinkingLine(key: ValueKey('thinking'))
-                : error != null
+            child: error != null
                 ? _AiSearchError(
                     key: const ValueKey('error'),
                     error: error!,
@@ -562,67 +569,6 @@ class _AiSearchBubble extends StatelessWidget {
                     response: response,
                     providers: providers,
                   ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AiThinkingLine extends StatefulWidget {
-  const _AiThinkingLine({super.key});
-
-  @override
-  State<_AiThinkingLine> createState() => _AiThinkingLineState();
-}
-
-class _AiThinkingLineState extends State<_AiThinkingLine>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _animation;
-
-  @override
-  void initState() {
-    super.initState();
-    _animation = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _animation.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(39, 2, 4, 12),
-      child: Row(
-        children: [
-          const Expanded(
-            child: Text(
-              'A IA está pensando e procurando os melhores prestadores...',
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.35,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          AnimatedBuilder(
-            animation: _animation,
-            builder: (_, _) => SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(
-                value: _animation.value,
-                strokeWidth: 2.2,
-                color: AppColors.primary,
-              ),
-            ),
           ),
         ],
       ),
@@ -652,6 +598,12 @@ class _AiSearchError extends StatelessWidget {
   );
 }
 
+String? _textoDaResposta(String? response) {
+  final bruto = response?.trim() ?? '';
+  if (bruto.isEmpty) return null;
+  return bruto;
+}
+
 class _AiSearchAnswer extends StatelessWidget {
   final String query;
   final String? response;
@@ -665,84 +617,14 @@ class _AiSearchAnswer extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(39, 2, 0, 0),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) {
+    final texto = _textoDaResposta(response);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (providers.isNotEmpty) ...[
-          Material(
-            color: Colors.white.withValues(alpha: .72),
-            borderRadius: BorderRadius.circular(12),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: providers.first.id.isEmpty
-                  ? null
-                  : () => context.push(
-                      '/providers/${Uri.encodeComponent(providers.first.id)}',
-                    ),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AppAvatar(
-                      name: providers.first.nome,
-                      imageUrl: providers.first.fotoPerfil,
-                      radius: 25,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            providers.first.nome,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          AiResponseText(
-                            text: response ?? 'Encontrei opções para “$query”.',
-                          ),
-                          const SizedBox(height: 8),
-                          const Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  'Ver prestador',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                              ),
-                              SizedBox(width: 2),
-                              WorkinIcon(
-                                WorkinIcons.avancar,
-                                size: 15,
-                                color: AppColors.primary,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
         if (providers.isEmpty)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.fromLTRB(39, 2, 4, 10),
             child: AiResponseText(
               text:
                   response ??
@@ -750,120 +632,44 @@ class _AiSearchAnswer extends StatelessWidget {
             ),
           )
         else ...[
-          Text(
-            '${providers.length} prestadores recomendados',
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 4),
-          const SizedBox(height: 8),
-          _AiProviderSuggestions(providers: providers, query: query),
-        ],
-      ],
-    ),
-  );
-}
-
-class _AiProviderSuggestions extends StatelessWidget {
-  static const _limite = 4;
-
-  final List<ProviderModel> providers;
-  final String query;
-
-  const _AiProviderSuggestions({required this.providers, required this.query});
-
-  @override
-  Widget build(BuildContext context) {
-    final sugestoes = providers.take(_limite).toList(growable: false);
-    final restantes = providers.length - sugestoes.length;
-
-    return Column(
-      key: const ValueKey('ai-provider-results'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var i = 0; i < _limite; i++)
-              Expanded(
-                child: i < sugestoes.length
-                    ? _AiProviderSuggestion(provider: sugestoes[i])
-                    : const SizedBox.shrink(),
-              ),
-          ],
-        ),
-        if (restantes > 0)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: () => context.push(
-                Uri(
-                  path: '/ai-recommendations',
-                  queryParameters: {'q': query},
-                ).toString(),
-                extra: providers,
-              ),
-              icon: const WorkinIcon(WorkinIcons.avancar, size: 16),
-              label: Text('Ver mais ($restantes)'),
+          if (texto != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(39, 2, 4, 0),
+              child: AiResponseText(text: texto),
             ),
-          ),
-        const SizedBox(height: 8),
+          const SizedBox(height: 12),
+          _AiProviderSuggestions(providers: providers),
+          const SizedBox(height: 8),
+        ],
       ],
     );
   }
 }
 
-class _AiProviderSuggestion extends StatelessWidget {
-  final ProviderModel provider;
+class _AiProviderSuggestions extends StatelessWidget {
+  final List<ProviderModel> providers;
 
-  const _AiProviderSuggestion({required this.provider});
+  const _AiProviderSuggestions({required this.providers});
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Abrir perfil de ${provider.nome}',
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: provider.id.isEmpty
-            ? null
-            : () => context.push(
-                '/providers/${Uri.encodeComponent(provider.id)}',
-              ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-          child: Column(
-            children: [
-              AppAvatar(
-                name: provider.nome,
-                imageUrl: provider.fotoPerfil,
-                radius: 28,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                provider.nome,
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              if (provider.categorias.isNotEmpty)
-                Text(
-                  provider.categorias.first,
-                  maxLines: 1,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-            ],
-          ),
-        ),
+    return SizedBox(
+      key: const ValueKey('ai-provider-results'),
+      width: double.infinity,
+      height: 160 + MediaQuery.textScalerOf(context).scale(72),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        primary: false,
+        padding: EdgeInsets.zero,
+        itemCount: providers.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (_, index) {
+          final provider = providers[index];
+          return ProviderHorizontalCard(
+            key: ValueKey(provider.id),
+            provider: provider,
+          );
+        },
       ),
     );
   }

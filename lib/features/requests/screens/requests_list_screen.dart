@@ -222,6 +222,14 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen> {
     if (_urgencyFilter.value != urgency) _urgencyFilter.value = urgency;
   }
 
+  double _subidaDoBotao(BuildContext context) {
+    if (MediaQuery.viewInsetsOf(context).bottom > 0) return 0;
+    final menu = MediaQuery.paddingOf(context).bottom;
+    final sistema = MediaQuery.viewPaddingOf(context).bottom;
+    final subida = menu - sistema;
+    return subida > 0 ? subida : 0;
+  }
+
   Future<void> _openUrgencyFilters() async {
     final selected = await showOptionFilterSheet(
       context: context,
@@ -241,6 +249,8 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen> {
   @override
   Widget build(BuildContext context) {
     final requestsAsync = ref.watch(_groupedClientRequestsProvider);
+    final menu = MediaQuery.paddingOf(context).bottom;
+    final subidaBotao = _subidaDoBotao(context);
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -292,7 +302,7 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen> {
             ),
             Expanded(
               child: requestsAsync.when(
-                loading: () => const _RequestsLoadingSkeleton(),
+                loading: () => _RequestsLoadingSkeleton(reservaMenu: menu),
                 error: (error, _) => Center(
                   child: ErrorState(
                     subtitle:
@@ -310,6 +320,7 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen> {
                       tab: _tabs[tabIndex],
                       requests: groups.byIndex(tabIndex).byUrgency(urgency),
                       hasUrgencyFilter: urgency.isNotEmpty,
+                      reservaMenu: menu,
                       onClearFilter: () => _selectUrgency(''),
                       onRefresh: () =>
                           ref.refresh(clientRequestsProvider.future),
@@ -322,6 +333,9 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen> {
           ],
         ),
       ),
+      floatingActionButtonLocation: subidaBotao > 0
+          ? _FabAcimaDoMenu(subidaBotao)
+          : FloatingActionButtonLocation.endFloat,
       floatingActionButton: FloatingActionButton(
         heroTag: 'new-client-request',
         onPressed: _openCreateRequest,
@@ -386,6 +400,7 @@ class _RequestsTabContent extends StatelessWidget {
   final String tab;
   final List<RequestModel> requests;
   final bool hasUrgencyFilter;
+  final double reservaMenu;
   final VoidCallback onClearFilter;
   final Future<void> Function() onRefresh;
   final VoidCallback onCreate;
@@ -394,6 +409,7 @@ class _RequestsTabContent extends StatelessWidget {
     required this.tab,
     required this.requests,
     required this.hasUrgencyFilter,
+    required this.reservaMenu,
     required this.onClearFilter,
     required this.onRefresh,
     required this.onCreate,
@@ -439,7 +455,7 @@ class _RequestsTabContent extends StatelessWidget {
       onRefresh: onRefresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, 96 + reservaMenu),
         children: [
           for (final grupo in grupos) ...[
             CabecalhoDia(grupo.rotulo),
@@ -482,7 +498,9 @@ Widget _cardDaSolicitacao(BuildContext context, RequestModel request) {
 }
 
 class _RequestsLoadingSkeleton extends StatelessWidget {
-  const _RequestsLoadingSkeleton();
+  final double reservaMenu;
+
+  const _RequestsLoadingSkeleton({required this.reservaMenu});
 
   @override
   Widget build(BuildContext context) {
@@ -490,7 +508,7 @@ class _RequestsLoadingSkeleton extends StatelessWidget {
       color: AppColors.background,
       child: ListView.separated(
         physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+        padding: EdgeInsets.fromLTRB(16, 12, 16, 96 + reservaMenu),
         itemCount: 5,
         separatorBuilder: (_, _) => const SizedBox(height: 10),
         itemBuilder: (_, _) => const _RequestCardSkeleton(),
@@ -537,4 +555,25 @@ class _RequestCardSkeleton extends StatelessWidget {
       ),
     );
   }
+}
+
+class _FabAcimaDoMenu extends FloatingActionButtonLocation {
+  const _FabAcimaDoMenu(this.subida);
+
+  final double subida;
+
+  @override
+  Offset getOffset(ScaffoldPrelayoutGeometry scaffoldGeometry) {
+    final origem = FloatingActionButtonLocation.endFloat.getOffset(
+      scaffoldGeometry,
+    );
+    return Offset(origem.dx, origem.dy - subida);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _FabAcimaDoMenu && other.subida == subida;
+
+  @override
+  int get hashCode => subida.hashCode;
 }

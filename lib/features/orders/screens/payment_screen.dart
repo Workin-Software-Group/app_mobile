@@ -260,7 +260,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen> {
                         height: 22,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: AppColors.dark,
+                          color: Colors.white,
                         ),
                       )
                     : Text(

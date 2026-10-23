@@ -151,7 +151,7 @@ void main() {
   testWidgets('prestador recomendado pela IA abre o perfil ao toque', (
     tester,
   ) async {
-    final router = await mount(
+    await mount(
       tester,
       aiProviderSearch: ({required message, required sessionId}) async =>
           SearchIAResult(
@@ -168,20 +168,22 @@ void main() {
 
     expect(find.text('Encontrei uma opção adequada.'), findsOneWidget);
     expect(
+      find.text('Profissional distante — atende eletricidade.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Serviço de eletricista'), findsNothing);
+    expect(find.text('Ver prestador'), findsNothing);
+    expect(find.text('Profissional distante'), findsOneWidget);
+    final resultados = find.byKey(const ValueKey('ai-provider-results'));
+    expect(tester.getSize(resultados).width, greaterThan(200));
+    expect(
       find.byWidgetPredicate(
         (widget) =>
             widget is AppAvatar &&
             widget.imageUrl == 'https://example.com/prestador.jpg',
       ),
-      findsWidgets,
+      findsOneWidget,
     );
-    expect(find.text('Ver prestador'), findsWidgets);
-    await tester.tap(find.text('Encontrei uma opção adequada.'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Perfil aberto: provider-1'), findsOneWidget);
-    router.pop();
-    await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(
         of: find.byKey(const ValueKey('ai-provider-results')),
@@ -193,10 +195,8 @@ void main() {
     expect(find.text('Perfil aberto: provider-1'), findsOneWidget);
   });
 
-  testWidgets('IA mostra até 4 indicações e "Ver mais" abre a lista', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(360, 800);
+  testWidgets('IA mostra os prestadores em lista horizontal', (tester) async {
+    tester.view.physicalSize = const Size(360, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -228,39 +228,51 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
-    expect(find.text('12 prestadores recomendados'), findsOneWidget);
+    expect(find.text('Encontrei várias opções.'), findsOneWidget);
+    expect(find.textContaining('Serviço de'), findsNothing);
     final resultados = find.byKey(const ValueKey('ai-provider-results'));
-    expect(
-      find.descendant(of: resultados, matching: find.byType(AppAvatar)),
-      findsNWidgets(4),
+    final lista = tester.widget<ListView>(
+      find.descendant(of: resultados, matching: find.byType(ListView)),
     );
+    expect(lista.scrollDirection, Axis.horizontal);
+    expect(tester.getSize(resultados).width, greaterThan(200));
     expect(
-      find.descendant(of: resultados, matching: find.text('Prestador 4')),
+      find.descendant(of: resultados, matching: find.text('Prestador 1')),
       findsOneWidget,
     );
-    expect(
-      find.descendant(of: resultados, matching: find.text('Prestador 5')),
-      findsNothing,
+    expect(find.text('Prestador 12'), findsNothing);
+    expect(find.textContaining('Ver mais'), findsNothing);
+
+    await tester.ensureVisible(resultados);
+    await tester.pumpAndSettle();
+    final listaFinder = find.descendant(
+      of: resultados,
+      matching: find.byType(ListView),
     );
+    for (var i = 0; i < 8; i++) {
+      await tester.drag(listaFinder, const Offset(-280, 0));
+      await tester.pump();
+    }
+    final ultimo = find.text('Prestador 12');
+    await tester.ensureVisible(ultimo);
+    await tester.pumpAndSettle();
+    expect(ultimo, findsOneWidget);
+    await tester.tap(ultimo);
+    await tester.pumpAndSettle();
+    expect(find.text('Perfil aberto: provider-11'), findsOneWidget);
     expect(tester.takeException(), isNull);
-
-    final verMais = find.text('Ver mais (8)');
-    await tester.ensureVisible(verMais);
-    await tester.pumpAndSettle();
-    await tester.tap(verMais);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Indicações: 12 para Eletricista'), findsOneWidget);
   });
 
-  testWidgets('IA com até 4 indicações não mostra "Ver mais"', (tester) async {
-    await mount(
+  testWidgets('prestador da IA sem id não abre perfil', (tester) async {
+    final router = await mount(
       tester,
       aiProviderSearch: ({required message, required sessionId}) async =>
           SearchIAResult(
             response: 'Encontrei uma opção.',
             sessionId: sessionId,
-            providers: const [professional],
+            providers: const [
+              ProviderModel(id: '', userId: 'user-x', nome: 'Sem cadastro'),
+            ],
           ),
     );
     await tester.pumpAndSettle();
@@ -268,7 +280,10 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Ver mais'), findsNothing);
+    await tester.tap(find.text('Sem cadastro'));
+    await tester.pumpAndSettle();
+    expect(router.routeInformationProvider.value.uri.path, '/client');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('category opens search with selected category', (tester) async {
@@ -365,6 +380,98 @@ void main() {
     expect(find.text('Preciso de um eletricista'), findsOneWidget);
     expect(find.text('Workin IA'), findsOneWidget);
     expect(find.text('Encontrei eletricistas.'), findsOneWidget);
+  });
+
+  testWidgets('busca com IA mostra o processamento até a resposta', (
+    tester,
+  ) async {
+    final pending = Completer<SearchIAResult>();
+    await mount(
+      tester,
+      aiProviderSearch: ({required message, required sessionId}) =>
+          pending.future,
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'chuveiro desarmando');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+
+    expect(find.text('Qual serviço você precisa?'), findsOneWidget);
+    expect(find.text('Entendendo seu pedido'), findsOneWidget);
+    expect(find.text('Isso leva poucos segundos.'), findsOneWidget);
+    expect(find.text('Identificando a categoria'), findsOneWidget);
+    expect(find.text('Buscando profissionais disponíveis'), findsOneWidget);
+    expect(find.text('Ordenando por avaliação e distância'), findsOneWidget);
+    expect(find.text('Cancelar'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 1100));
+    expect(find.textContaining('Categoria identificada'), findsNothing);
+
+    pending.complete(
+      const SearchIAResult(
+        response: 'Encontrei eletricistas.',
+        sessionId: 'sessao',
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('Entendendo seu pedido'), findsNothing);
+    expect(find.text('Workin IA'), findsOneWidget);
+    expect(find.text('Encontrei eletricistas.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('cancelar a busca com IA ignora a resposta tardia', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final pending = Completer<SearchIAResult>();
+    await mount(
+      tester,
+      aiProviderSearch: ({required message, required sessionId}) =>
+          pending.future,
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Trocar chuveiro');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.tap(find.widgetWithText(TextButton, 'Cancelar'));
+    await tester.pump();
+    expect(find.text('Entendendo seu pedido'), findsNothing);
+    expect(find.text('Workin IA'), findsNothing);
+
+    pending.complete(
+      const SearchIAResult(response: 'Resposta tardia.', sessionId: 'sessao'),
+    );
+    await tester.pump();
+    expect(find.text('Resposta tardia.'), findsNothing);
+    expect(find.text('Workin IA'), findsNothing);
+  });
+
+  testWidgets('busca com IA permanece na home enquanto carrega', (
+    tester,
+  ) async {
+    final pending = Completer<SearchIAResult>();
+    final router = await mount(
+      tester,
+      aiProviderSearch: ({required message, required sessionId}) =>
+          pending.future,
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'chuveiro desarmando');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 8));
+
+    expect(find.text('Qual serviço você precisa?'), findsOneWidget);
+    expect(find.text('Entendendo seu pedido'), findsOneWidget);
+    expect(find.text('Resultado: chuveiro desarmando'), findsNothing);
+    expect(router.routeInformationProvider.value.uri.path, '/client');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('empty catalog provides a search action', (tester) async {
