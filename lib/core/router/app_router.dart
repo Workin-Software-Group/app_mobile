@@ -26,6 +26,7 @@ import '../../features/profile/screens/addresses_screen.dart';
 import '../../features/profile/screens/alterar_senha_screen.dart';
 import '../../features/profile/screens/security_screen.dart';
 import '../../features/profile/screens/platform_settings_screen.dart';
+import '../../features/profile/screens/central_ajuda_screen.dart';
 import '../../features/profile/screens/client_basic_profile_screen.dart';
 import '../../features/profile/screens/client_public_profile_screen.dart';
 import '../../features/providers/screens/professional_profile_screen.dart';
@@ -330,6 +331,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/profile/security/password',
         builder: (_, _) => const AlterarSenhaScreen(),
+      ),
+      GoRoute(
+        path: '/profile/help',
+        builder: (_, _) => const CentralAjudaScreen(),
       ),
       GoRoute(
         path: '/profile/platform-settings',

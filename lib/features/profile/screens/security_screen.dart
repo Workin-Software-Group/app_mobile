@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/storage/secure_storage.dart';
 import '../services/profile_response_parser.dart';
 
 // ── Models ────────────────────────────────────────────────────────────────────
@@ -71,6 +72,16 @@ class SecurityScreen extends ConsumerStatefulWidget {
 }
 
 class _SecurityScreenState extends ConsumerState<SecurityScreen> {
+  bool _google = false;
+
+  @override
+  void initState() {
+    super.initState();
+    SecureStorage.isLoginGoogle().then((v) {
+      if (mounted) setState(() => _google = v);
+    });
+  }
+
   // ── Change password ───────────────────────────────────────────────────────
   void _changePassword() => context.push('/profile/security/password');
 
@@ -224,8 +235,10 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                     _SecMenuItem(
                       icon: Icons.lock_outline_rounded,
                       title: 'Alterar senha',
-                      subtitle: 'Recomendado a cada 3 meses',
-                      onTap: _changePassword,
+                      subtitle: _google
+                          ? 'Indisponível para contas Google'
+                          : 'Recomendado a cada 3 meses',
+                      onTap: _google ? null : _changePassword,
                       isFirst: true,
                       isLast: true,
                     ),
@@ -597,7 +610,7 @@ class _SecMenuItem extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final bool isFirst;
   final bool isLast;
   const _SecMenuItem({
@@ -611,55 +624,58 @@ class _SecMenuItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.only(
-        topLeft: Radius.circular(isFirst ? 16 : 0),
-        topRight: Radius.circular(isFirst ? 16 : 0),
-        bottomLeft: Radius.circular(isLast ? 16 : 0),
-        bottomRight: Radius.circular(isLast ? 16 : 0),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: AppColors.background,
-                borderRadius: BorderRadius.circular(10),
+    return Opacity(
+      opacity: onTap == null ? 0.5 : 1,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(isFirst ? 16 : 0),
+          topRight: Radius.circular(isFirst ? 16 : 0),
+          bottomLeft: Radius.circular(isLast ? 16 : 0),
+          bottomRight: Radius.circular(isLast ? 16 : 0),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 18, color: AppColors.textSecondary),
               ),
-              child: Icon(icon, size: 18, color: AppColors.textSecondary),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              size: 18,
-              color: AppColors.textTertiary,
-            ),
-          ],
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: AppColors.textTertiary,
+              ),
+            ],
+          ),
         ),
       ),
     );

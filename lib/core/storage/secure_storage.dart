@@ -38,5 +38,13 @@ class SecureStorage {
   static Future<String?> getUserId() => _storage.read(key: _keyUserId);
   static Future<String?> getUserType() => _storage.read(key: _keyUserType);
 
+  static const _keyLoginGoogle = 'login_google';
+
+  static Future<void> setLoginGoogle(bool v) =>
+      _storage.write(key: _keyLoginGoogle, value: v.toString());
+
+  static Future<bool> isLoginGoogle() async =>
+      await _storage.read(key: _keyLoginGoogle) == 'true';
+
   static Future<void> clear() async => _storage.deleteAll();
 }

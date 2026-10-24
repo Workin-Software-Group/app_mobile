@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../core/constants/app_links.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_text_field.dart';
@@ -43,10 +44,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   late final TapGestureRecognizer _reconhecedorTermos;
   late final TapGestureRecognizer _reconhecedorPrivacidade;
 
-  static const _urlTermosDeUso = 'https://appworkin.com.br/termos-de-uso';
-  static const _urlPoliticaDePrivacidade =
-      'https://appworkin.com.br/politica-de-privacidade';
-
   @override
   void initState() {
     super.initState();
@@ -57,9 +54,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       _controladorEmail.text = widget.emailPreenchido!;
     }
     _reconhecedorTermos = TapGestureRecognizer()
-      ..onTap = () => _abrirLink(_urlTermosDeUso);
+      ..onTap = () => _abrirLink(urlTermosDeUso);
     _reconhecedorPrivacidade = TapGestureRecognizer()
-      ..onTap = () => _abrirLink(_urlPoliticaDePrivacidade);
+      ..onTap = () => _abrirLink(urlPoliticaDePrivacidade);
   }
 
   Future<void> _abrirLink(String url) async {

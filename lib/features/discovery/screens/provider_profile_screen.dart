@@ -13,6 +13,7 @@ import '../../../core/widgets/imagem_rede.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../profile/screens/addresses_screen.dart'
     show addressesProvider, AddressModel;
+import '../../auth/providers/auth_provider.dart';
 import '../../providers/services/provider_response_parser.dart';
 import '../../requests/screens/requests_list_screen.dart'
     show clientRequestsProvider;
@@ -223,7 +224,7 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen>
   }
 }
 
-class _ProfileBody extends StatelessWidget {
+class _ProfileBody extends ConsumerWidget {
   final ProviderModel provider;
   final String providerId;
   final TabController tabController;
@@ -235,8 +236,10 @@ class _ProfileBody extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final ehProprioPerfil =
+        ref.watch(currentUserProvider)?.id == provider.userId;
 
     return Column(
       children: [
@@ -281,49 +284,50 @@ class _ProfileBody extends StatelessWidget {
             ),
           ),
         ),
-        Container(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, bottomInset + 8),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(top: BorderSide(color: AppColors.border)),
-          ),
-          child: SizedBox(
-            width: double.infinity,
-            height: 42,
-            child: ElevatedButton.icon(
-              onPressed: provider.isAtivo
-                  ? () => context.push(
-                      rotaNovaSolicitacao(
-                        prestadorId: provider.id,
-                        prestadorNome: provider.nome,
-                      ),
-                    )
-                  : null,
-              icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-              label: Text(
-                provider.isAtivo
-                    ? 'Solicitar servico'
-                    : 'Prestador indisponivel',
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: provider.isAtivo
-                    ? AppColors.primary
-                    : AppColors.border,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(0, 42),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                textStyle: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
+        if (!ehProprioPerfil)
+          Container(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, bottomInset + 8),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
+            child: SizedBox(
+              width: double.infinity,
+              height: 42,
+              child: ElevatedButton.icon(
+                onPressed: provider.isAtivo
+                    ? () => context.push(
+                        rotaNovaSolicitacao(
+                          prestadorId: provider.id,
+                          prestadorNome: provider.nome,
+                        ),
+                      )
+                    : null,
+                icon: const Icon(Icons.arrow_forward_rounded, size: 16),
+                label: Text(
+                  provider.isAtivo
+                      ? 'Solicitar servico'
+                      : 'Prestador indisponivel',
                 ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(21),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: provider.isAtivo
+                      ? AppColors.primary
+                      : AppColors.border,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 42),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  textStyle: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(21),
+                  ),
+                  elevation: 0,
                 ),
-                elevation: 0,
               ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -339,8 +343,11 @@ class _Header extends StatelessWidget {
     final topPad = MediaQuery.paddingOf(context).top;
 
     return Container(
-      color: const Color(0xFF260035),
-      padding: EdgeInsets.fromLTRB(20, topPad + 8, 20, 24),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(bottom: BorderSide(color: AppColors.divider)),
+      ),
+      padding: EdgeInsets.fromLTRB(20, topPad + 8, 20, 20),
       child: Column(
         children: [
           Row(
@@ -354,7 +361,7 @@ class _Header extends StatelessWidget {
                   'Perfil profissional',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Colors.white,
+                    color: AppColors.textPrimary,
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                   ),
@@ -375,9 +382,10 @@ class _Header extends StatelessWidget {
               Stack(
                 children: [
                   Container(
+                    padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.primary, width: 2),
+                      border: Border.all(color: AppColors.border),
                     ),
                     child: AppAvatar(
                       name: provider.nome,
@@ -393,7 +401,7 @@ class _Header extends StatelessWidget {
                         width: 20,
                         height: 20,
                         decoration: const BoxDecoration(
-                          color: Color(0xFF3B9EFF),
+                          color: AppColors.primary,
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
@@ -415,9 +423,10 @@ class _Header extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
                       ),
                     ),
                     const SizedBox(height: 5),
@@ -425,9 +434,9 @@ class _Header extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       '${provider.avaliacao.toStringAsFixed(1)} · ${provider.totalAvaliacoes} avaliacoes',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.72),
-                        fontSize: 13,
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 14,
                       ),
                     ),
                   ],
@@ -633,8 +642,8 @@ class _HeaderButton extends StatelessWidget {
       tooltip: tooltip,
       icon: Icon(icon, size: 18),
       style: IconButton.styleFrom(
-        backgroundColor: Colors.white.withValues(alpha: 0.14),
-        foregroundColor: Colors.white,
+        backgroundColor: AppColors.surfaceVariant,
+        foregroundColor: AppColors.textPrimary,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     );
@@ -697,7 +706,7 @@ class _MetricItem extends StatelessWidget {
           const SizedBox(height: 5),
           Text(
             value,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
           Text(
             label,
@@ -786,10 +795,10 @@ class _ServiceCard extends StatelessWidget {
   static final _radius = BorderRadius.circular(16);
   static final _border = BoxDecoration(
     borderRadius: _radius,
-    border: Border.all(color: const Color(0xFFEEEEEE)),
+    border: Border.all(color: AppColors.border),
   );
   static final _iconBackground = BoxDecoration(
-    color: const Color(0xFFFFF3DC),
+    color: AppColors.primaryLight,
     borderRadius: BorderRadius.circular(13),
   );
 
@@ -839,7 +848,7 @@ class _ServiceCard extends StatelessWidget {
                 decoration: _iconBackground,
                 child: const Icon(
                   Icons.bolt_rounded,
-                  color: Color(0xFFFFB800),
+                  color: AppColors.primary,
                   size: 26,
                 ),
               ),
@@ -989,9 +998,8 @@ class _ConfirmarServicoSheetState
             ),
             const SizedBox(height: 16),
             enderecos.when(
-              loading: () => const LinearProgressIndicator(
-                color: AppColors.primary,
-              ),
+              loading: () =>
+                  const LinearProgressIndicator(color: AppColors.primary),
               error: (_, _) => TextButton(
                 onPressed: () => ref.invalidate(addressesProvider),
                 child: const Text('Erro ao carregar endereço. Tentar de novo'),
@@ -1261,7 +1269,7 @@ class _ReviewsTab extends ConsumerWidget {
 final _cardDecoration = BoxDecoration(
   color: Colors.white,
   borderRadius: BorderRadius.circular(16),
-  border: Border.all(color: const Color(0xFFEEEEEE)),
+  border: Border.all(color: AppColors.border),
 );
 
 class _ReviewSummary extends StatelessWidget {
@@ -1367,7 +1375,7 @@ class _ProfileLoadingSkeleton extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          color: const Color(0xFF260035),
+          color: Colors.white,
           padding: EdgeInsets.fromLTRB(
             20,
             MediaQuery.paddingOf(context).top + 64,
