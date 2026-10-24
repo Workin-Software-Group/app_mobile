@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_links.dart';
 import '../../../core/providers/kyc_status_provider.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/confirmacao_sheet.dart';
@@ -14,7 +16,6 @@ import '../../providers/providers/provider_profile_provider.dart';
 import '../../requests/models/request_model.dart';
 import '../../requests/screens/requests_list_screen.dart';
 import '../../reviews/screens/sent_reviews_screen.dart';
-import '../utils/proximo_passo.dart';
 import '../widgets/perfil_widgets.dart';
 import 'addresses_screen.dart';
 
@@ -121,18 +122,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       );
     }
 
-    final proximoPasso = proximoPassoDoPerfil(
-      user,
-      isProvider: widget.isProvider,
-      addressesCount: addressesCount,
-    );
-
     return Scaffold(
       backgroundColor: Colors.white,
       body: RefreshIndicator(
         color: AppColors.primary,
         onRefresh: () async {
-          ref.invalidate(authProvider);
+          await ref.read(authProvider.notifier).init();
           ref.invalidate(addressesProvider);
         },
         child: SingleChildScrollView(
@@ -172,14 +167,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 fotoUrl: user.fotoPerfil,
                 onTap: () => context.push('/profile/edit'),
               ),
-              if (proximoPasso != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: ProximoPassoCard(
-                    passo: proximoPasso,
-                    onTap: () => context.push(proximoPasso.rota),
-                  ),
-                ),
 
               const RotuloSecao('Conta'),
               LinhaPerfil(
@@ -286,6 +273,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 onTap: () => context.push('/profile/platform-settings'),
               ),
               LinhaPerfil(
+                icone: WorkinIcons.info,
+                titulo: 'Central de ajuda',
+                onTap: () => context.push('/profile/help'),
+              ),
+              LinhaPerfil(
+                icone: WorkinIcons.documento,
+                titulo: 'Termos de uso',
+                onTap: () => _abrirLink(urlTermosDeUso),
+              ),
+              LinhaPerfil(
+                icone: WorkinIcons.escudo,
+                titulo: 'Política de privacidade',
+                onTap: () => _abrirLink(urlPoliticaDePrivacidade),
+              ),
+              LinhaPerfil(
                 icone: WorkinIcons.sair,
                 titulo: 'Sair',
                 mostrarSeta: false,
@@ -297,6 +299,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _abrirLink(String url) async {
+    final aberto = await launchUrl(
+      Uri.parse(url),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!aberto && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Não foi possível abrir o link')),
+      );
+    }
   }
 
   void _openPublicProfile(String providerId) {

@@ -209,7 +209,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final providerData = user.isPrestador
         ? ref.watch(providerProfileProvider).valueOrNull
         : null;
-    final cpfCnpj = providerData?['cpf_cnpj']?.toString();
+    final cpfCnpj = providerData?['cpf_cnpj']?.toString() ?? user.cpf;
     final tipoDocumento = providerData?['tipo_documento']?.toString();
 
     return Scaffold(
@@ -390,7 +390,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   const SizedBox(height: 20),
 
                   // ── CPF/CNPJ (prestador) ───────────────────────────────
-                  if (user.isPrestador) ...[
+                  if (user.isPrestador || (cpfCnpj ?? '').isNotEmpty) ...[
                     _FieldLabel(tipoDocumento == 'CNPJ' ? 'CNPJ' : 'CPF'),
                     const SizedBox(height: 8),
                     GestureDetector(
