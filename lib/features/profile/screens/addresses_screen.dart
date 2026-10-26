@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/unidades_federativas.dart';
 import '../../../core/network/api_client.dart';
 import '../services/profile_response_parser.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -583,6 +584,16 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
       setState(() => _cepErro = 'CEP inválido');
       return;
     }
+    final uf = normalizarUf(_estadoCtrl.text);
+    if (uf == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Informe a sigla do estado, como SP'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
 
     setState(() => _loading = true);
     try {
@@ -595,7 +606,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
         'complemento': _complementoCtrl.text.trim(),
         'bairro': _bairroCtrl.text.trim(),
         'cidade': _cidadeCtrl.text.trim(),
-        'estado': _estadoCtrl.text.trim(),
+        'estado': uf,
         'cep': _cepCtrl.text.trim(),
         'is_principal': _isPrincipal,
       };

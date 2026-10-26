@@ -240,7 +240,18 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                                 ],
                               ),
                             ),
-                            if (reqs.isEmpty)
+                            if (d.semEndereco)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 20),
+                                child: HomeNotice(
+                                  icon: Icons.location_on_outlined,
+                                  label:
+                                      'Cadastre seu endereço para ver solicitações do seu estado',
+                                  onTap: () =>
+                                      context.push('/profile/addresses'),
+                                ),
+                              )
+                            else if (reqs.isEmpty)
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 20),
                                 child: HomeNotice(
@@ -379,7 +390,7 @@ class _RequestCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isUrgente = request.urgencia == 'ALTA';
     final clienteName = request.clienteNome ?? 'Cliente';
-    final bairro = request.enderecoBairro;
+    final local = request.localResumo;
     final categoria = request.categoriaNome ?? 'Serviço';
     final titulo = request.titulo.trim().isEmpty
         ? 'Solicitação sem título'
@@ -462,7 +473,7 @@ class _RequestCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
-                      bairro != null
+                      local != null
                           ? Icons.location_on_outlined
                           : Icons.person_outline_rounded,
                       size: 15,
@@ -471,7 +482,7 @@ class _RequestCard extends StatelessWidget {
                     const SizedBox(width: 3),
                     Flexible(
                       child: Text(
-                        bairro ?? clienteName,
+                        local ?? clienteName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.center,

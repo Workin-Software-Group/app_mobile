@@ -92,7 +92,21 @@ void main() {
             return [];
           }),
           homeProposalsProvider.overrideWith((_) async => []),
-          addressesProvider.overrideWith((_) async => []),
+          addressesProvider.overrideWith(
+            (_) async => const [
+              AddressModel(
+                id: 'end-1',
+                apelido: 'Casa',
+                logradouro: 'Rua A',
+                numero: '10',
+                bairro: 'Centro',
+                cidade: 'São Paulo',
+                estado: 'SP',
+                cep: '01001000',
+                isPrincipal: true,
+              ),
+            ],
+          ),
         ],
         child: MaterialApp.router(routerConfig: router),
       ),
@@ -133,7 +147,13 @@ void main() {
   ) async {
     final router = await mount(
       tester,
-      aiProviderSearch: ({required message, required sessionId}) async =>
+      aiProviderSearch:
+          ({
+            required message,
+            required sessionId,
+            String? estado,
+            String? cidade,
+          }) async =>
           SearchIAResult(response: message, sessionId: sessionId),
     );
     await tester.pumpAndSettle();
@@ -153,7 +173,13 @@ void main() {
   ) async {
     final router = await mount(
       tester,
-      aiProviderSearch: ({required message, required sessionId}) async =>
+      aiProviderSearch:
+          ({
+            required message,
+            required sessionId,
+            String? estado,
+            String? cidade,
+          }) async =>
           SearchIAResult(
             response:
                 'Encontrei uma opção adequada.\n- Profissional distante — atende eletricidade.',
@@ -216,7 +242,13 @@ void main() {
 
     await mount(
       tester,
-      aiProviderSearch: ({required message, required sessionId}) async =>
+      aiProviderSearch:
+          ({
+            required message,
+            required sessionId,
+            String? estado,
+            String? cidade,
+          }) async =>
           SearchIAResult(
             response: 'Encontrei várias opções.',
             sessionId: sessionId,
@@ -256,7 +288,13 @@ void main() {
   testWidgets('IA com até 4 indicações não mostra "Ver mais"', (tester) async {
     await mount(
       tester,
-      aiProviderSearch: ({required message, required sessionId}) async =>
+      aiProviderSearch:
+          ({
+            required message,
+            required sessionId,
+            String? estado,
+            String? cidade,
+          }) async =>
           SearchIAResult(
             response: 'Encontrei uma opção.',
             sessionId: sessionId,
@@ -284,7 +322,13 @@ void main() {
   testWidgets('restores AI, filters and profile shortcuts', (tester) async {
     final router = await mount(
       tester,
-      aiProviderSearch: ({required message, required sessionId}) async =>
+      aiProviderSearch:
+          ({
+            required message,
+            required sessionId,
+            String? estado,
+            String? cidade,
+          }) async =>
           SearchIAResult(
             response: 'Encontrei prestadores para sua pintura.',
             sessionId: sessionId,
@@ -352,7 +396,13 @@ void main() {
       voiceDictation: FakeVoiceDictation(
         finalText: 'Preciso de um eletricista',
       ),
-      aiProviderSearch: ({required message, required sessionId}) async =>
+      aiProviderSearch:
+          ({
+            required message,
+            required sessionId,
+            String? estado,
+            String? cidade,
+          }) async =>
           SearchIAResult(
             response: 'Encontrei eletricistas.',
             sessionId: sessionId,

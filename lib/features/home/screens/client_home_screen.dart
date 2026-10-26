@@ -12,6 +12,7 @@ import '../../discovery/widgets/ai_response_text.dart';
 import '../../discovery/models/provider_model.dart';
 import '../../discovery/services/search_ia_service.dart';
 import '../../discovery/services/search_ia_session.dart';
+import '../../profile/local_cadastro.dart';
 import '../../profile/screens/addresses_screen.dart';
 import '../providers/home_provider.dart';
 import '../services/platform_settings_service.dart';
@@ -24,6 +25,8 @@ typedef AiProviderSearch =
     Future<SearchIAResult> Function({
       required String message,
       required String sessionId,
+      String? estado,
+      String? cidade,
     });
 
 class ClientHomeScreen extends ConsumerStatefulWidget {
@@ -117,6 +120,15 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
     _aiState.value = _AiHomeState(loading: true, query: query);
 
     try {
+      final local = await ref.read(localCadastroProvider.future);
+      if (!mounted || searchId != _aiSearchId) return;
+      if (local == null) {
+        _aiState.value = _AiHomeState(
+          query: query,
+          error: 'Cadastre seu endereço para buscar prestadores do seu estado.',
+        );
+        return;
+      }
       final result =
           await (widget.aiProviderSearch ?? _searchIA.searchProviders)(
             message: query,
@@ -124,6 +136,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
               ref.read(authProvider).user?.id,
               scope: 'home',
             ),
+            estado: local.estado,
           );
       if (!mounted || searchId != _aiSearchId) return;
       final response = result.response.trim();
@@ -149,6 +162,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final providers = ref.watch(homeProvidersProvider);
+    final local = ref.watch(localCadastroProvider);
     final orders = ref.watch(homeOrdersProvider);
     final proposals = ref.watch(homeProposalsProvider);
     final user = ref.watch(authProvider.select((state) => state.user));
@@ -439,7 +453,39 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                 ),
               ),
             ),
-            providers.when(
+            local.when(
+              loading: () => const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              ),
+              error: (_, _) => SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: HomeNotice(
+                    label:
+                        'Não foi possível carregar sua localização. Tentar novamente',
+                    icon: Icons.refresh,
+                    onTap: () => ref.invalidate(addressesProvider),
+                  ),
+                ),
+              ),
+              data: (cadastro) {
+                if (cadastro == null) {
+                  return SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: HomeNotice(
+                        label:
+                            'Cadastre seu endereço para ver prestadores do seu estado',
+                        icon: Icons.location_on_outlined,
+                        onTap: () => context.push('/profile/addresses'),
+                      ),
+                    ),
+                  );
+                }
+                return providers.when(
               loading: () => const SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.all(32),
@@ -485,6 +531,8 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                         ),
                       ),
                     ),
+                );
+              },
             ),
           ],
         ),

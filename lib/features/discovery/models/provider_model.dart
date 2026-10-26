@@ -13,6 +13,7 @@ class ProviderModel {
   final int tempoRespostaMinutos;
   final bool isAtivo;
   final String? cidade;
+  final String? estado;
   final double? distanciaKm;
   final double? precoFrom;
   final LatLng? location;
@@ -32,6 +33,7 @@ class ProviderModel {
     this.tempoRespostaMinutos = 0,
     this.isAtivo = true,
     this.cidade,
+    this.estado,
     this.distanciaKm,
     this.precoFrom,
     this.location,
@@ -58,6 +60,7 @@ class ProviderModel {
       tempoRespostaMinutos: _asInt(json['tempo_resposta_minutos']),
       isAtivo: _asBool(json['is_ativo'], fallback: true),
       cidade: _asNullableString(json['cidade']),
+      estado: _asNullableString(json['estado']),
       distanciaKm: _asNullableDouble(json['distancia_km']),
       precoFrom: _asNullableDouble(json['preco_from']),
       location: _parseLocation(json),
