@@ -9,6 +9,8 @@ import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/imagem_rede.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../../profile/screens/addresses_screen.dart';
 import '../../providers/services/provider_response_parser.dart';
 import '../../../core/widgets/star_rating.dart';
 import '../models/provider_model.dart';
@@ -236,6 +238,7 @@ class _ProfileBody extends StatelessWidget {
             headerSliverBuilder: (context, innerBoxIsScrolled) => [
               SliverToBoxAdapter(child: _Header(provider: provider)),
               SliverToBoxAdapter(child: _Metrics(provider: provider)),
+              SliverToBoxAdapter(child: _Apresentacao(provider: provider)),
               SliverPersistentHeader(
                 pinned: true,
                 delegate: _TabHeaderDelegate(
@@ -506,6 +509,179 @@ class _Metrics extends StatelessWidget {
             label: 'cancelam.',
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _Apresentacao extends ConsumerWidget {
+  final ProviderModel provider;
+
+  const _Apresentacao({required this.provider});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bio = provider.descricao?.trim();
+    final usuario = ref.watch(currentUserProvider);
+    final souEu =
+        usuario != null &&
+        usuario.id.isNotEmpty &&
+        usuario.id == provider.userId;
+    final enderecos = souEu
+        ? ref.watch(addressesProvider).valueOrNull
+        : null;
+    final areas = AreaAtendimento.porCidadeEstado(
+      enderecos == null
+          ? provider.areas
+          : [
+              for (final endereco in _enderecosOrdenados(enderecos))
+                AreaAtendimento(
+                  cidade: endereco.cidade,
+                  estado: endereco.estado,
+                  principal: endereco.isPrincipal,
+                  raioKm: endereco.raioAtuacaoKm,
+                ),
+            ],
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _SecaoTitulo('Sobre'),
+          const SizedBox(height: 6),
+          Text(
+            bio == null || bio.isEmpty
+                ? 'Este prestador ainda não escreveu uma apresentação.'
+                : bio,
+            style: const TextStyle(
+              fontSize: 14,
+              height: 1.45,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 16),
+          const _SecaoTitulo('Categorias'),
+          const SizedBox(height: 8),
+          provider.categorias.isEmpty
+              ? const Text(
+                  'Nenhuma categoria informada.',
+                  style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+                )
+              : Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final categoria in provider.categorias)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryLight,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          categoria,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryDark,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+          const SizedBox(height: 16),
+          const _SecaoTitulo('Atende em'),
+          const SizedBox(height: 6),
+          if (areas.isEmpty)
+            const Text(
+              'Local não informado.',
+              style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+            )
+          else
+            for (final area in areas) ...[
+              _AreaAtendimentoLinha(area: area),
+              if (area != areas.last) const SizedBox(height: 8),
+            ],
+        ],
+      ),
+    );
+  }
+}
+
+List<AddressModel> _enderecosOrdenados(List<AddressModel> enderecos) {
+  final copia = List<AddressModel>.of(enderecos);
+  copia.sort((a, b) {
+    if (a.isPrincipal != b.isPrincipal) return a.isPrincipal ? -1 : 1;
+    return a.apelido.toLowerCase().compareTo(b.apelido.toLowerCase());
+  });
+  return copia;
+}
+
+class _AreaAtendimentoLinha extends StatelessWidget {
+  final AreaAtendimento area;
+
+  const _AreaAtendimentoLinha({required this.area});
+
+  @override
+  Widget build(BuildContext context) {
+    final local = area.cidadeEstado;
+    if (local == null) return const SizedBox.shrink();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 2),
+          child: Icon(
+            Icons.location_on_outlined,
+            size: 16,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                local,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              Text(
+                'Raio de ${area.raioKm ?? 10} km',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SecaoTitulo extends StatelessWidget {
+  final String texto;
+
+  const _SecaoTitulo(this.texto);
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      texto,
+      style: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w800,
+        color: AppColors.textPrimary,
       ),
     );
   }

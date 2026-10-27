@@ -15,7 +15,9 @@ import '../../../core/widgets/imagem_rede.dart';
 import '../../../core/widgets/onboarding_progress.dart';
 import '../../../core/widgets/star_rating.dart';
 import '../../auth/providers/auth_provider.dart';
-import '../../profile/screens/addresses_screen.dart' show addressesProvider;
+import '../../discovery/areas_publicas.dart';
+import '../../profile/raio_atuacao_local.dart';
+import '../../profile/screens/addresses_screen.dart';
 import '../providers/provider_profile_provider.dart';
 import '../services/provider_response_parser.dart';
 
@@ -37,7 +39,6 @@ class _ProfessionalProfileScreenState
   final _profissaoCtrl = TextEditingController();
 
   Set<String> _categoriaIds = {};
-  int _raioAtuacaoKm = 10;
   bool _loading = false;
   bool _initialized = false;
   bool _initializationScheduled = false;
@@ -60,18 +61,16 @@ class _ProfessionalProfileScreenState
   void _initFromData(Map<String, dynamic> data) {
     if (_initialized) return;
     _initialized = true;
-    _sobreMimCtrl.text =
-        (data['descricao'] ?? data['bio'] ?? data['sobre_mim'] ?? '')
-            .toString();
+    _sobreMimCtrl.text = lerAreasPublicas(
+      (data['descricao'] ?? data['bio'] ?? data['sobre_mim'] ?? '').toString(),
+    ).bio;
     _profissaoCtrl.text = (data['profissao'] ?? data['categoria'] ?? '')
         .toString();
     final ids = data['categoria_ids'];
-    final raio = data['raio_atuacao_km'];
     setState(() {
       _categoriaIds = ids is List
           ? ids.map((item) => item.toString()).toSet()
           : <String>{};
-      _raioAtuacaoKm = raio is num ? raio.toInt() : _raioAtuacaoKm;
     });
   }
 
@@ -102,13 +101,16 @@ class _ProfessionalProfileScreenState
     if (_loading) return;
     setState(() => _loading = true);
     try {
+      final enderecos = await ref.read(addressesProvider.future);
       await ApiClient.dio.put(
         '/providers/me',
         data: {
-          'descricao': _sobreMimCtrl.text.trim(),
+          'descricao': bioComAreas(
+            _sobreMimCtrl.text.trim(),
+            mapasDeAreas(enderecos),
+          ),
           'profissao': _profissaoCtrl.text.trim(),
           'categoria_ids': _categoriaIds.toList(),
-          'raio_atuacao_km': _raioAtuacaoKm,
         },
       );
       ref.invalidate(providerProfileProvider);
@@ -134,30 +136,11 @@ class _ProfessionalProfileScreenState
     );
   }
 
-  Future<void> _abrirSeletorRaio() async {
-    final resultado = await showModalBottomSheet<int>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _RaioAtuacaoSheet(raioInicial: _raioAtuacaoKm),
-    );
-    if (resultado != null && mounted) {
-      setState(() => _raioAtuacaoKm = resultado);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final profileAsync = ref.watch(providerProfileProvider);
     final providerId = (profileAsync.valueOrNull)?['id']?.toString();
-    final enderecos = ref.watch(addressesProvider).valueOrNull;
-    final enderecoAtuacao = enderecos == null || enderecos.isEmpty
-        ? null
-        : enderecos.firstWhere(
-            (e) => e.isPrincipal,
-            orElse: () => enderecos.first,
-          );
 
     profileAsync.whenData(_scheduleInitialization);
 
@@ -473,176 +456,7 @@ class _ProfessionalProfileScreenState
                       ),
                       const SizedBox(height: 20),
 
-                      // ── Área de atuação ─────────────────────────────────
-                      Row(
-                        children: [
-                          const Text(
-                            'Área de atuação',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const Spacer(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryLight,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              'Raio de $_raioAtuacaoKm km',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.primary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      GestureDetector(
-                        onTap: _abrirSeletorRaio,
-                        child: Container(
-                          height: 140,
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
-                            child: Stack(
-                              children: [
-                                // Map placeholder
-                                Container(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                      colors: [
-                                        AppColors.primaryLight.withValues(
-                                          alpha: 0.6,
-                                        ),
-                                        AppColors.infoLight.withValues(
-                                          alpha: 0.6,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                // Grid lines (simulating map)
-                                CustomPaint(
-                                  painter: _MapGridPainter(),
-                                  child: const SizedBox.expand(),
-                                ),
-                                // Coverage radius
-                                Center(
-                                  child: AnimatedContainer(
-                                    duration: const Duration(milliseconds: 200),
-                                    width: (24 + _raioAtuacaoKm * 1.1).clamp(
-                                      40,
-                                      180,
-                                    ),
-                                    height: (24 + _raioAtuacaoKm * 1.1).clamp(
-                                      40,
-                                      180,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: AppColors.primary.withValues(
-                                        alpha: 0.12,
-                                      ),
-                                      border: Border.all(
-                                        color: AppColors.primary.withValues(
-                                          alpha: 0.4,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                // Center pin
-                                Center(
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        width: 36,
-                                        height: 36,
-                                        decoration: BoxDecoration(
-                                          color: AppColors.primary,
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color: Colors.white,
-                                            width: 2,
-                                          ),
-                                        ),
-                                        child: const Icon(
-                                          Icons.my_location_rounded,
-                                          size: 18,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                // Tap overlay
-                                Positioned(
-                                  bottom: 0,
-                                  left: 0,
-                                  right: 0,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 8,
-                                    ),
-                                    color: Colors.white.withValues(alpha: 0.9),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          enderecoAtuacao == null
-                                              ? 'Endereço não cadastrado'
-                                              : [
-                                                      enderecoAtuacao.bairro,
-                                                      '${enderecoAtuacao.cidade}-${enderecoAtuacao.estado}',
-                                                    ]
-                                                    .where(
-                                                      (p) =>
-                                                          p.trim().isNotEmpty,
-                                                    )
-                                                    .join(' · '),
-                                          textAlign: TextAlign.center,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: AppColors.textPrimary,
-                                          ),
-                                        ),
-                                        Text(
-                                          'Raio de $_raioAtuacaoKm km · Toque para alterar',
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            color: AppColors.textSecondary,
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
+                      const _AreasAtuacao(),
                       const SizedBox(height: 24),
 
                       const _ManagementHub(),
@@ -1999,10 +1813,512 @@ String _servicePriceLabel(Map<String, dynamic> service) {
   return AppFormatters.currency(min);
 }
 
+List<Map<String, dynamic>> mapasDeAreas(List<AddressModel> enderecos) {
+  final ordenados = List<AddressModel>.of(enderecos)..sort((a, b) {
+    if (a.isPrincipal != b.isPrincipal) return a.isPrincipal ? -1 : 1;
+    return a.apelido.toLowerCase().compareTo(b.apelido.toLowerCase());
+  });
+  return [
+    for (final endereco in ordenados)
+      {
+        'apelido': endereco.apelido,
+        'bairro': endereco.bairro,
+        'cidade': endereco.cidade,
+        'estado': endereco.estado,
+        'raio_atuacao_km': endereco.raioAtuacaoKm,
+        'is_principal': endereco.isPrincipal,
+      },
+  ];
+}
+
+// ── Áreas de atuação ──────────────────────────────────────────────────────────
+class _AreasAtuacao extends ConsumerStatefulWidget {
+  const _AreasAtuacao();
+
+  @override
+  ConsumerState<_AreasAtuacao> createState() => _AreasAtuacaoState();
+}
+
+class _AreasAtuacaoState extends ConsumerState<_AreasAtuacao> {
+  String? _ocupadoId;
+  String? _areasPublicadas;
+
+  Future<void> _publicarAreas(List<AddressModel> enderecos) async {
+    try {
+      final perfil = await ref.read(providerProfileProvider.future);
+      final atual = perfil['descricao']?.toString() ?? '';
+      final proxima = bioComAreas(atual, mapasDeAreas(enderecos));
+      if (proxima == atual.trim()) return;
+      await ApiClient.dio.put('/providers/me', data: {'descricao': proxima});
+      ref.invalidate(providerProfileProvider);
+    } catch (_) {}
+  }
+
+  List<AddressModel> _ordenadas(List<AddressModel> enderecos) {
+    final copia = List<AddressModel>.of(enderecos);
+    copia.sort((a, b) {
+      if (a.isPrincipal != b.isPrincipal) return a.isPrincipal ? -1 : 1;
+      return a.apelido.toLowerCase().compareTo(b.apelido.toLowerCase());
+    });
+    return copia;
+  }
+
+  Future<void> _salvar(String id, Map<String, dynamic> dados) async {
+    setState(() => _ocupadoId = id);
+    try {
+      final resposta = await ApiClient.dio.put(
+        '/addresses/${Uri.encodeComponent(id)}',
+        data: dados,
+      );
+      final raio = dados['raio_atuacao_km'];
+      if (raio is int) {
+        await lembrarRaioDaResposta(resposta.data, raio, enderecoId: id);
+      }
+      ref.invalidate(addressesProvider);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Não foi possível atualizar a área de atuação.'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _ocupadoId = null);
+    }
+  }
+
+  Future<void> _alterarRaio(AddressModel endereco) async {
+    final local = endereco.localResumo.isEmpty
+        ? endereco.apelido
+        : endereco.localResumo;
+    final resultado = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _RaioAtuacaoSheet(
+        raioInicial: endereco.raioAtuacaoKm,
+        local: local,
+      ),
+    );
+    if (resultado == null || resultado == endereco.raioAtuacaoKm || !mounted) {
+      return;
+    }
+    await _salvar(endereco.id, {'raio_atuacao_km': resultado});
+  }
+
+  Future<void> _remover(AddressModel endereco) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          'Remover "${endereco.apelido}"?',
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+        ),
+        content: const Text('Esta área de atuação deixa de aparecer no perfil.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: const Text('Remover'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _ocupadoId = endereco.id);
+    try {
+      await ApiClient.dio.delete(
+        '/addresses/${Uri.encodeComponent(endereco.id)}',
+      );
+      await RaiosAtuacaoLocal.remover(endereco.id);
+      ref.invalidate(addressesProvider);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Não foi possível remover a área de atuação.'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _ocupadoId = null);
+    }
+  }
+
+  void _abrirFormulario(List<AddressModel> enderecos, {AddressModel? atual}) {
+    mostrarFormularioEndereco(
+      context,
+      ref,
+      address: atual,
+      mostrarRaio: true,
+      principalInicial: enderecos.isEmpty,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final areas = ref.watch(addressesProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Áreas de atuação',
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'A principal é a região base. Você pode cadastrar outras cidades e escolher o raio de cada uma.',
+          style: TextStyle(
+            fontSize: 12,
+            height: 1.4,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 12),
+        areas.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
+            ),
+          ),
+          error: (_, _) => _AreasErro(
+            onRetry: () => ref.invalidate(addressesProvider),
+          ),
+          data: (enderecos) {
+            final ordenadas = _ordenadas(enderecos);
+            final assinatura = ordenadas
+                .map(
+                  (endereco) =>
+                      '${endereco.id}|${endereco.bairro}|${endereco.cidade}|${endereco.estado}|${endereco.raioAtuacaoKm}|${endereco.isPrincipal}',
+                )
+                .join(';');
+            if (_areasPublicadas != assinatura) {
+              _areasPublicadas = assinatura;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _publicarAreas(ordenadas);
+              });
+            }
+            return Column(
+              children: [
+                if (ordenadas.isEmpty)
+                  const _AreasVazio()
+                else
+                  for (final endereco in ordenadas)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _AreaCard(
+                        endereco: endereco,
+                        ocupado: _ocupadoId == endereco.id,
+                        onEditar: () =>
+                            _abrirFormulario(ordenadas, atual: endereco),
+                        onRaio: () => _alterarRaio(endereco),
+                        onPrincipal: endereco.isPrincipal
+                            ? null
+                            : () => _salvar(endereco.id, {
+                                'is_principal': true,
+                              }),
+                        onRemover: () => _remover(endereco),
+                      ),
+                    ),
+                const SizedBox(height: 4),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _ocupadoId == null
+                        ? () => _abrirFormulario(ordenadas)
+                        : null,
+                    icon: const Icon(Icons.add_location_alt_outlined, size: 18),
+                    label: Text(
+                      ordenadas.isEmpty
+                          ? 'Cadastrar área principal'
+                          : 'Adicionar outra área',
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.primary,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      side: const BorderSide(color: AppColors.primary),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _AreaCard extends StatelessWidget {
+  final AddressModel endereco;
+  final bool ocupado;
+  final VoidCallback onEditar;
+  final VoidCallback onRaio;
+  final VoidCallback? onPrincipal;
+  final VoidCallback onRemover;
+
+  const _AreaCard({
+    required this.endereco,
+    required this.ocupado,
+    required this.onEditar,
+    required this.onRaio,
+    required this.onPrincipal,
+    required this.onRemover,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: endereco.isPrincipal
+            ? AppColors.primaryLight.withValues(alpha: 0.5)
+            : AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: endereco.isPrincipal
+              ? AppColors.primary.withValues(alpha: 0.3)
+              : AppColors.border,
+          width: endereco.isPrincipal ? 1.5 : 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  endereco.apelido,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (endereco.isPrincipal)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Text(
+                    'PRINCIPAL',
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ),
+              if (ocupado) ...[
+                const SizedBox(width: 8),
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            endereco.shortAddress,
+            style: const TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondary,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 10),
+          GestureDetector(
+            onTap: ocupado ? null : onRaio,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.radar_rounded,
+                    size: 16,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Raio de ${endereco.raioAtuacaoKm} km',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const Text(
+                    'Alterar',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _AreaAcao(
+                label: 'Editar',
+                icon: Icons.edit_outlined,
+                onTap: ocupado ? null : onEditar,
+              ),
+              if (onPrincipal != null)
+                _AreaAcao(
+                  label: 'Tornar principal',
+                  icon: Icons.star_outline_rounded,
+                  onTap: ocupado ? null : onPrincipal,
+                ),
+              _AreaAcao(
+                label: 'Remover',
+                icon: Icons.delete_outline_rounded,
+                onTap: ocupado ? null : onRemover,
+                destrutivo: true,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AreaAcao extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final VoidCallback? onTap;
+  final bool destrutivo;
+
+  const _AreaAcao({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.destrutivo = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = destrutivo ? AppColors.error : AppColors.textSecondary;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: destrutivo ? AppColors.errorLight : AppColors.background,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: destrutivo
+                ? AppColors.error.withValues(alpha: 0.3)
+                : AppColors.border,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AreasVazio extends StatelessWidget {
+  const _AreasVazio();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.only(bottom: 12),
+      child: Text(
+        'Nenhuma área cadastrada. A primeira vira a área principal.',
+        style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+      ),
+    );
+  }
+}
+
+class _AreasErro extends StatelessWidget {
+  final VoidCallback onRetry;
+
+  const _AreasErro({required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Não foi possível carregar as áreas de atuação.',
+          style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: 8),
+        TextButton.icon(
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh_rounded, size: 18),
+          label: const Text('Tentar novamente'),
+        ),
+      ],
+    );
+  }
+}
+
 // ── Raio de atuação sheet ─────────────────────────────────────────────────────
 class _RaioAtuacaoSheet extends StatefulWidget {
   final int raioInicial;
-  const _RaioAtuacaoSheet({required this.raioInicial});
+  final String local;
+  const _RaioAtuacaoSheet({required this.raioInicial, required this.local});
 
   @override
   State<_RaioAtuacaoSheet> createState() => _RaioAtuacaoSheetState();
@@ -2055,9 +2371,9 @@ class _RaioAtuacaoSheetState extends State<_RaioAtuacaoSheet> {
               ],
             ),
             const SizedBox(height: 4),
-            const Text(
-              'A partir do seu endereço cadastrado, até quantos km você atende clientes?',
-              style: TextStyle(
+            Text(
+              'A partir de ${widget.local}, até quantos km você atende?',
+              style: const TextStyle(
                 fontSize: 13,
                 color: AppColors.textSecondary,
                 height: 1.4,
@@ -2195,44 +2511,3 @@ class _Badge extends StatelessWidget {
   }
 }
 
-// ── Map grid painter ──────────────────────────────────────────────────────────
-class _MapGridPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.blue.withValues(alpha: 0.06)
-      ..strokeWidth = 1;
-    for (double x = 0; x < size.width; x += 30) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
-    }
-    for (double y = 0; y < size.height; y += 30) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
-    }
-    // Simulated road lines
-    final roadPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.5)
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(
-      Offset(0, size.height * 0.4),
-      Offset(size.width, size.height * 0.35),
-      roadPaint,
-    );
-    canvas.drawLine(
-      Offset(size.width * 0.3, 0),
-      Offset(size.width * 0.4, size.height),
-      roadPaint,
-    );
-    final roadPaint2 = Paint()
-      ..color = Colors.white.withValues(alpha: 0.3)
-      ..strokeWidth = 2;
-    canvas.drawLine(
-      Offset(0, size.height * 0.7),
-      Offset(size.width * 0.6, size.height * 0.65),
-      roadPaint2,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_MapGridPainter _) => false;
-}
