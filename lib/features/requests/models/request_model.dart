@@ -10,6 +10,7 @@ class RequestModel {
   final String? enderecoLabel;
   final String? enderecoBairro;
   final String? enderecoCidade;
+  final String? enderecoEstado;
   final String urgencia;
   final String status;
   final String clienteId;
@@ -29,6 +30,7 @@ class RequestModel {
     this.enderecoLabel,
     this.enderecoBairro,
     this.enderecoCidade,
+    this.enderecoEstado,
     required this.urgencia,
     required this.status,
     required this.clienteId,
@@ -56,6 +58,7 @@ class RequestModel {
           : null,
       enderecoBairro: _asNullableString(endereco?['bairro']),
       enderecoCidade: _asNullableString(endereco?['cidade']),
+      enderecoEstado: _asNullableString(endereco?['estado']),
       urgencia: _asString(json['urgencia'], fallback: 'MEDIA'),
       status: _asString(json['status'], fallback: 'ABERTA'),
       clienteId: _asString(cliente?['id'] ?? json['cliente_id']),
@@ -65,6 +68,19 @@ class RequestModel {
       totalPropostas: _asNullableInt(json['total_propostas']),
       minhaPropostaId: _asNullableString(minhaProposta?['id']),
     );
+  }
+
+  String? get localResumo {
+    final partes = <String>[
+      if (enderecoBairro != null && enderecoBairro!.trim().isNotEmpty)
+        enderecoBairro!.trim(),
+      if (enderecoCidade != null && enderecoCidade!.trim().isNotEmpty)
+        enderecoCidade!.trim(),
+      if (enderecoEstado != null && enderecoEstado!.trim().isNotEmpty)
+        enderecoEstado!.trim(),
+    ];
+    if (partes.isEmpty) return null;
+    return partes.join(' · ');
   }
 
   String get normalizedStatus {

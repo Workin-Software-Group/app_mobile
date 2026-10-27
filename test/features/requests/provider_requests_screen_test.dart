@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:workin/features/profile/local_cadastro.dart';
 import 'package:workin/features/proposals/models/proposal_model.dart';
 import 'package:workin/features/requests/models/request_model.dart';
 import 'package:workin/features/requests/screens/provider_requests_screen.dart';
@@ -63,8 +65,12 @@ Future<void> _montar(WidgetTester tester) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        localCadastroProvider.overrideWith(
+          (ref) async =>
+              const LocalCadastro(estado: 'SP', cidade: 'Campinas'),
+        ),
         providerAvailableRequestsProvider.overrideWith(
-          (ref, urgencia) async => [_disponivel],
+          (ref, filtro) async => [_disponivel],
         ),
         providerMyProposalsProvider.overrideWith((ref) async => [_proposta]),
       ],
@@ -75,6 +81,8 @@ Future<void> _montar(WidgetTester tester) async {
 }
 
 void main() {
+  setUpAll(() => initializeDateFormatting('pt_BR'));
+
   testWidgets('título, pílulas e disponíveis agrupadas por dia', (
     tester,
   ) async {

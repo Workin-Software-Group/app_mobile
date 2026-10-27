@@ -6,6 +6,8 @@ import '../../../core/network/api_client.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/voice_input_button.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../profile/local_cadastro.dart';
+import '../widgets/estado_cidade_filtro.dart';
 import '../widgets/provider_list_card.dart';
 import '../widgets/ai_response_text.dart';
 import '../models/provider_model.dart';
@@ -18,7 +20,9 @@ class _Filters {
   final List<String> categorias;
   final double minAvaliacao; // 0=todos, 3, 4, 4.5, 5
   final RangeValues precoRange;
-  final String? bairro;
+  final String estado;
+  final String? cidade;
+  final String estadoPadrao;
   final String orderBy;
 
   const _Filters({
@@ -26,7 +30,9 @@ class _Filters {
     this.categorias = const [],
     this.minAvaliacao = 0,
     this.precoRange = const RangeValues(0, 1000),
-    this.bairro,
+    this.estado = '',
+    this.cidade,
+    this.estadoPadrao = '',
     this.orderBy = 'relevancia',
   });
 
@@ -35,26 +41,38 @@ class _Filters {
     if (categorias.isNotEmpty) c++;
     if (minAvaliacao > 0) c++;
     if (precoRange.start > 0 || precoRange.end < 1000) c++;
-    if (bairro != null) c++;
+    if (cidade != null && cidade!.isNotEmpty) c++;
+    if (estado.isNotEmpty && estado != estadoPadrao) c++;
     return c;
   }
 
-  List<({String label, String key})> get activeChips {
-    final chips = <({String label, String key})>[];
-    for (final categoria in categorias) {
-      chips.add((label: categoria, key: 'cat:$categoria'));
+  List<({String label, String key, bool removable})> get activeChips {
+    final chips = <({String label, String key, bool removable})>[];
+    if (estado.isNotEmpty) {
+      chips.add((
+        label: estado,
+        key: 'estado',
+        removable: estado != estadoPadrao,
+      ));
     }
-    if (bairro != null) chips.add((label: bairro!, key: 'bairro'));
+    if (cidade != null && cidade!.isNotEmpty) {
+      chips.add((label: cidade!, key: 'cidade', removable: true));
+    }
+    for (final categoria in categorias) {
+      chips.add((label: categoria, key: 'cat:$categoria', removable: true));
+    }
     if (minAvaliacao > 0) {
       chips.add((
         label: '★${minAvaliacao == 4.5 ? '4.5' : minAvaliacao.toInt()}+',
         key: 'rating',
+        removable: true,
       ));
     }
     if (precoRange.start > 0 || precoRange.end < 1000) {
       chips.add((
         label: 'R\$ ${precoRange.start.toInt()}–${precoRange.end.toInt()}',
         key: 'preco',
+        removable: true,
       ));
     }
     return chips;
@@ -65,19 +83,26 @@ class _Filters {
     List<String>? categorias,
     double? minAvaliacao,
     RangeValues? precoRange,
-    String? bairro,
-    bool clearBairro = false,
+    String? estado,
+    String? cidade,
+    bool clearCidade = false,
+    String? estadoPadrao,
     String? orderBy,
   }) => _Filters(
     query: query ?? this.query,
     categorias: categorias ?? this.categorias,
     minAvaliacao: minAvaliacao ?? this.minAvaliacao,
     precoRange: precoRange ?? this.precoRange,
-    bairro: clearBairro ? null : (bairro ?? this.bairro),
+    estado: estado ?? this.estado,
+    cidade: clearCidade ? null : (cidade ?? this.cidade),
+    estadoPadrao: estadoPadrao ?? this.estadoPadrao,
     orderBy: orderBy ?? this.orderBy,
   );
 
-  _Filters clear() => const _Filters();
+  _Filters limparBusca() => _Filters(
+    estado: estadoPadrao,
+    estadoPadrao: estadoPadrao,
+  );
 }
 
 // ── Screen ────────────────────────────────────────────────────────────────────
@@ -111,6 +136,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   bool _aiLoading = false;
   String? _error;
   int _searchSerial = 0;
+  bool _localPronto = false;
+  bool _semEndereco = false;
+  String? _cidadeDoCadastro;
 
   static const _sortOptions = [
     ('relevancia', 'Relevância'),
@@ -130,10 +158,38 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
     _searchCtrl = TextEditingController(text: widget.initialQuery ?? '');
     _showSearch = widget.openAiOnStart || _searchCtrl.text.isNotEmpty;
-    _search();
-    if (widget.openFiltersOnStart) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _openFilters();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _prepararLocal());
+  }
+
+  Future<void> _prepararLocal() async {
+    try {
+      final local = await ref.read(localCadastroProvider.future);
+      if (!mounted) return;
+      if (local == null) {
+        setState(() {
+          _localPronto = true;
+          _semEndereco = true;
+        });
+        return;
+      }
+      setState(() {
+        _localPronto = true;
+        _cidadeDoCadastro = local.cidade;
+        _filters = _filters.copyWith(
+          estado: local.estado,
+          estadoPadrao: local.estado,
+        );
+      });
+      final aplicouFiltro = widget.openFiltersOnStart
+          ? await _openFilters()
+          : false;
+      if (!mounted || aplicouFiltro) return;
+      await _search();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _localPronto = true;
+        _error = 'Nao foi possivel carregar sua localizacao.';
       });
     }
   }
@@ -145,6 +201,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Future<void> _search() async {
+    if (_filters.estado.isEmpty) return;
     final serial = ++_searchSerial;
     final query = _filters.query.trim();
     setState(() {
@@ -168,6 +225,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           'preco_min': _filters.precoRange.start,
         if (_filters.precoRange.end < 1000)
           'preco_max': _filters.precoRange.end,
+        'estado': _filters.estado,
+        if (_filters.cidade != null && _filters.cidade!.isNotEmpty)
+          'cidade': _filters.cidade,
         'order_by': _filters.orderBy,
       };
       final res = await ApiClient.dio.get(
@@ -212,6 +272,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ref.read(currentUserProvider)?.id,
           scope: 'search',
         ),
+        estado: _filters.estado,
+        cidade: _filters.cidade,
       );
       if (!mounted || serial != _searchSerial) return;
       setState(() {
@@ -246,17 +308,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     _search();
   }
 
-  void _openFilters() async {
+  Future<bool> _openFilters() async {
     final updated = await showModalBottomSheet<_Filters>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _FiltersSheet(filters: _filters),
+      builder: (_) => _FiltersSheet(
+        filters: _filters,
+        cidadeDoCadastro: _cidadeDoCadastro,
+      ),
     );
-    if (updated != null) {
-      setState(() => _filters = updated);
-      _search();
-    }
+    if (updated == null) return false;
+    setState(() => _filters = updated);
+    await _search();
+    return true;
   }
 
   List<ProviderModel> _aplicarFiltrosLocais(List<ProviderModel> providers) {
@@ -330,7 +395,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       _filters = switch (key) {
         'rating' => _filters.copyWith(minAvaliacao: 0),
         'preco' => _filters.copyWith(precoRange: const RangeValues(0, 1000)),
-        'bairro' => _filters.copyWith(clearBairro: true),
+        'cidade' => _filters.copyWith(clearCidade: true),
+        'estado' => _filters.copyWith(estado: _filters.estadoPadrao),
         _ => _filters,
       };
     });
@@ -515,7 +581,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 children: [
                   // Filtros pill
                   GestureDetector(
-                    onTap: _openFilters,
+                    onTap: () => _openFilters(),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 180),
                       padding: const EdgeInsets.symmetric(
@@ -556,7 +622,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     (chip) => Padding(
                       padding: const EdgeInsets.only(left: 8),
                       child: GestureDetector(
-                        onTap: () => _removeChip(chip.key),
+                        onTap: chip.removable ? () => _removeChip(chip.key) : null,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,
@@ -578,12 +644,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                   color: AppColors.textPrimary,
                                 ),
                               ),
-                              const SizedBox(width: 5),
-                              const Icon(
-                                Icons.close_rounded,
-                                size: 13,
-                                color: AppColors.textSecondary,
-                              ),
+                              if (chip.removable) ...[
+                                const SizedBox(width: 5),
+                                const Icon(
+                                  Icons.close_rounded,
+                                  size: 13,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -640,7 +708,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
             // ── Results list ────────────────────────────────────────
             Expanded(
-              child: _loading
+              child: !_localPronto
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.primary,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : _semEndereco
+                  ? const _SemEnderecoBusca()
+                  : _loading
                   ? const Center(
                       child: CircularProgressIndicator(
                         color: AppColors.primary,
@@ -682,7 +759,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       query: _filters.query,
                       onClear: () {
                         _searchCtrl.clear();
-                        setState(() => _filters = const _Filters());
+                        setState(() => _filters = _filters.limparBusca());
                         _search();
                       },
                     ),
@@ -1107,9 +1184,49 @@ class _EmptySearch extends StatelessWidget {
 // ══════════════════════════════════════════════════════════════════════════════
 // FILTER BOTTOM SHEET
 // ══════════════════════════════════════════════════════════════════════════════
+class _SemEnderecoBusca extends StatelessWidget {
+  const _SemEnderecoBusca();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.location_on_outlined,
+              size: 36,
+              color: AppColors.primary,
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Cadastre seu endereço',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Os prestadores aparecem só no estado do seu cadastro.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () => context.push('/profile/addresses'),
+              child: const Text('Cadastrar endereço'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _FiltersSheet extends StatefulWidget {
   final _Filters filters;
-  const _FiltersSheet({required this.filters});
+  final String? cidadeDoCadastro;
+  const _FiltersSheet({required this.filters, this.cidadeDoCadastro});
 
   @override
   State<_FiltersSheet> createState() => _FiltersSheetState();
@@ -1119,6 +1236,8 @@ class _FiltersSheetState extends State<_FiltersSheet> {
   late final ValueNotifier<List<String>> _categorias;
   late final ValueNotifier<RangeValues> _preco;
   late final ValueNotifier<double> _nota;
+  late final ValueNotifier<String> _estado;
+  late final ValueNotifier<String> _cidade;
   SliderThemeData? _sliderTheme;
 
   static const _cats = [
@@ -1145,6 +1264,8 @@ class _FiltersSheetState extends State<_FiltersSheet> {
     _categorias = ValueNotifier(List<String>.from(widget.filters.categorias));
     _preco = ValueNotifier(widget.filters.precoRange);
     _nota = ValueNotifier(widget.filters.minAvaliacao);
+    _estado = ValueNotifier(widget.filters.estado);
+    _cidade = ValueNotifier(widget.filters.cidade ?? '');
   }
 
   @override
@@ -1165,6 +1286,8 @@ class _FiltersSheetState extends State<_FiltersSheet> {
     _categorias.dispose();
     _preco.dispose();
     _nota.dispose();
+    _estado.dispose();
+    _cidade.dispose();
     super.dispose();
   }
 
@@ -1178,14 +1301,20 @@ class _FiltersSheetState extends State<_FiltersSheet> {
     _categorias.value = const [];
     _preco.value = const RangeValues(0, 1000);
     _nota.value = 0;
+    _estado.value = widget.filters.estadoPadrao;
+    _cidade.value = '';
   }
 
   void _aplicar() {
+    final cidade = _cidade.value.trim();
     Navigator.of(context).pop(
       widget.filters.copyWith(
         categorias: _categorias.value,
         precoRange: _preco.value,
         minAvaliacao: _nota.value,
+        estado: _estado.value,
+        cidade: cidade.isEmpty ? null : cidade,
+        clearCidade: cidade.isEmpty,
       ),
     );
   }
@@ -1246,7 +1375,13 @@ class _FiltersSheetState extends State<_FiltersSheet> {
                 controller: scroll,
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
                 children: [
-                  // ── CATEGORIAS ─────────────────────────────────────
+                  EstadoCidadeCampos(
+                    estado: _estado,
+                    cidade: _cidade,
+                    estadoDoCadastro: widget.filters.estadoPadrao,
+                    cidadeDoCadastro: widget.cidadeDoCadastro,
+                  ),
+                  const SizedBox(height: 24),
                   const _FilterLabel('CATEGORIAS'),
                   const SizedBox(height: 10),
                   ValueListenableBuilder<List<String>>(

@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/unidades_federativas.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/texto.dart';
 import '../../../core/widgets/workin_icon.dart';
+import '../raio_atuacao_local.dart';
 import '../services/profile_response_parser.dart';
 import '../../auth/providers/auth_provider.dart';
 
@@ -23,6 +25,7 @@ class AddressModel {
   final String estado;
   final String cep;
   final bool isPrincipal;
+  final int raioAtuacaoKm;
 
   const AddressModel({
     required this.id,
@@ -35,6 +38,7 @@ class AddressModel {
     required this.estado,
     required this.cep,
     this.isPrincipal = false,
+    this.raioAtuacaoKm = 10,
   });
 
   factory AddressModel.fromJson(Map<String, dynamic> j) => AddressModel(
@@ -51,21 +55,85 @@ class AddressModel {
     estado: profileString(j['estado']),
     cep: profileString(j['cep']),
     isPrincipal: profileBool(j['is_principal'] ?? j['principal']),
+    raioAtuacaoKm: raioAtuacaoDe(j['raio_atuacao_km']),
   );
 
   String get fullAddress =>
       '$logradouro, $numero${complemento != null ? ' · $complemento' : ''} · $bairro · $cidade-$estado · $cep';
   String get shortAddress => '$logradouro, $numero · $bairro · $cidade-$estado';
+
+  String get localResumo {
+    final cidadeEstado = [
+      cidade.trim(),
+      estado.trim(),
+    ].where((parte) => parte.isNotEmpty).join('-');
+    return [
+      bairro.trim(),
+      cidadeEstado,
+    ].where((parte) => parte.isNotEmpty).join(' · ');
+  }
+
+  AddressModel comRaio(int raio) => AddressModel(
+    id: id,
+    apelido: apelido,
+    logradouro: logradouro,
+    numero: numero,
+    complemento: complemento,
+    bairro: bairro,
+    cidade: cidade,
+    estado: estado,
+    cep: cep,
+    isPrincipal: isPrincipal,
+    raioAtuacaoKm: raio,
+  );
+}
+
+Future<void> lembrarRaioDaResposta(
+  Object? data,
+  int km, {
+  String? enderecoId,
+}) async {
+  final corpo = data is Map ? (data['data'] ?? data) : null;
+  final id = corpo is Map
+      ? profileString(corpo['id'], fallback: enderecoId ?? '')
+      : (enderecoId ?? '');
+  if (id.isEmpty) return;
+  await RaiosAtuacaoLocal.gravar(
+    id,
+    km,
+    confirmado: RaiosAtuacaoLocal.respostaConfirmou(data, km),
+  );
+}
+
+void mostrarFormularioEndereco(
+  BuildContext context,
+  WidgetRef ref, {
+  AddressModel? address,
+  bool mostrarRaio = false,
+  bool principalInicial = false,
+}) {
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => _AddressFormSheet(
+      address: address,
+      mostrarRaio: mostrarRaio,
+      principalInicial: principalInicial,
+      onSaved: () => ref.invalidate(addressesProvider),
+    ),
+  );
 }
 
 // ── Provider ──────────────────────────────────────────────────────────────────
 final addressesProvider = FutureProvider<List<AddressModel>>((ref) async {
   ref.watch(authProvider.select((state) => state.user?.id));
   final res = await ApiClient.dio.get('/addresses');
-  final lista = profileListFromResponse(
-    res.data,
-    'addresses',
-  ).map(AddressModel.fromJson);
+  final locais = await RaiosAtuacaoLocal.ler();
+  final lista = [
+    for (final item in profileListFromResponse(res.data, 'addresses'))
+      _enderecoComRaio(item, locais),
+  ];
   // Principal sempre no topo; o resto mantém a ordem do backend.
   return [
     ...lista.where((e) => e.isPrincipal),
@@ -111,6 +179,20 @@ String _linha3(AddressModel e) => [
   e.apelido,
   e.complemento ?? '',
 ].where((t) => t.trim().isNotEmpty).join(' · ');
+
+AddressModel _enderecoComRaio(
+  Map<String, dynamic> item,
+  Map<String, RaioGuardado> locais,
+) {
+  final endereco = AddressModel.fromJson(item);
+  final raio = RaiosAtuacaoLocal.escolher(
+    id: endereco.id,
+    json: item,
+    locais: locais,
+    padrao: endereco.raioAtuacaoKm,
+  );
+  return raio == endereco.raioAtuacaoKm ? endereco : endereco.comRaio(raio);
+}
 
 // ── Screen ────────────────────────────────────────────────────────────────────
 class AddressesScreen extends ConsumerStatefulWidget {
@@ -335,18 +417,7 @@ class _AddressesScreenState extends ConsumerState<AddressesScreen> {
     WidgetRef ref, {
     AddressModel? address,
   }) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _AddressFormSheet(
-        address: address,
-        onSaved: () {
-          ref.invalidate(addressesProvider);
-          ref.read(addressesProvider.future);
-        },
-      ),
-    );
+    mostrarFormularioEndereco(context, ref, address: address);
   }
 }
 
@@ -651,7 +722,15 @@ class _AddressesLoadError extends StatelessWidget {
 class _AddressFormSheet extends StatefulWidget {
   final AddressModel? address;
   final VoidCallback onSaved;
-  const _AddressFormSheet({this.address, required this.onSaved});
+  final bool mostrarRaio;
+  final bool principalInicial;
+
+  const _AddressFormSheet({
+    this.address,
+    required this.onSaved,
+    this.mostrarRaio = false,
+    this.principalInicial = false,
+  });
 
   @override
   State<_AddressFormSheet> createState() => _AddressFormSheetState();
@@ -668,6 +747,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
   late final TextEditingController _estadoCtrl;
   bool _isPrincipal = false;
   bool _loading = false;
+  late final ValueNotifier<int> _raio;
   bool _buscandoCep = false;
   String? _cepErro;
   String? _ultimoCepBuscado;
@@ -689,7 +769,8 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
     _bairroCtrl = TextEditingController(text: a?.bairro ?? '');
     _cidadeCtrl = TextEditingController(text: a?.cidade ?? '');
     _estadoCtrl = TextEditingController(text: a?.estado ?? '');
-    _isPrincipal = a?.isPrincipal ?? false;
+    _isPrincipal = a?.isPrincipal ?? widget.principalInicial;
+    _raio = ValueNotifier(raioAtuacaoDe(a?.raioAtuacaoKm ?? 10));
     if (_cepCtrl.text.isNotEmpty) {
       _ultimoCepBuscado = _somenteDigitos(_cepCtrl.text);
     }
@@ -699,6 +780,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
   @override
   void dispose() {
     _cepCtrl.removeListener(_onCepAlterado);
+    _raio.dispose();
     _numeroFocus.dispose();
     for (final c in [
       _apelidoCtrl,
@@ -779,6 +861,16 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
       setState(() => _cepErro = 'CEP inválido');
       return;
     }
+    final uf = normalizarUf(_estadoCtrl.text);
+    if (uf == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Informe a sigla do estado, como SP'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
 
     setState(() => _loading = true);
     try {
@@ -791,17 +883,26 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
         'complemento': _complementoCtrl.text.trim(),
         'bairro': _bairroCtrl.text.trim(),
         'cidade': _cidadeCtrl.text.trim(),
-        'estado': _estadoCtrl.text.trim(),
+        'estado': uf,
         'cep': _cepCtrl.text.trim(),
         'is_principal': _isPrincipal,
+        if (widget.mostrarRaio) 'raio_atuacao_km': _raio.value,
       };
+      final Response<dynamic> resposta;
       if (widget.address != null) {
-        await ApiClient.dio.put(
+        resposta = await ApiClient.dio.put(
           '/addresses/${Uri.encodeComponent(widget.address!.id)}',
           data: body,
         );
       } else {
-        await ApiClient.dio.post('/addresses', data: body);
+        resposta = await ApiClient.dio.post('/addresses', data: body);
+      }
+      if (widget.mostrarRaio) {
+        await lembrarRaioDaResposta(
+          resposta.data,
+          _raio.value,
+          enderecoId: widget.address?.id,
+        );
       }
       widget.onSaved();
       if (mounted) Navigator.of(context).pop();
@@ -850,8 +951,12 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                 children: [
                   Text(
                     widget.address != null
-                        ? 'Editar endereço'
-                        : 'Novo endereço',
+                        ? (widget.mostrarRaio
+                              ? 'Editar área de atuação'
+                              : 'Editar endereço')
+                        : (widget.mostrarRaio
+                              ? 'Nova área de atuação'
+                              : 'Novo endereço'),
                     style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
@@ -964,6 +1069,10 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                       ),
                     ],
                   ),
+                  if (widget.mostrarRaio) ...[
+                    const SizedBox(height: 16),
+                    _RaioCampo(raio: _raio),
+                  ],
                   const SizedBox(height: 16),
                   // Principal toggle
                   Container(
@@ -984,20 +1093,24 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                           color: AppColors.textSecondary,
                         ),
                         const SizedBox(width: 10),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Definir como principal',
-                                style: TextStyle(
+                                widget.mostrarRaio
+                                    ? 'Definir como área principal'
+                                    : 'Definir como principal',
+                                style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                               Text(
-                                'Usado por padrão nas solicitações',
-                                style: TextStyle(
+                                widget.mostrarRaio
+                                    ? 'É a região em que você atende primeiro'
+                                    : 'Usado por padrão nas solicitações',
+                                style: const TextStyle(
                                   fontSize: 12,
                                   color: AppColors.textSecondary,
                                 ),
@@ -1052,9 +1165,13 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                           ),
                         )
                       : Text(
-                          widget.address != null
-                              ? 'Salvar endereço'
-                              : 'Adicionar endereço',
+                          widget.mostrarRaio
+                              ? (widget.address != null
+                                    ? 'Salvar área'
+                                    : 'Adicionar área')
+                              : (widget.address != null
+                                    ? 'Salvar endereço'
+                                    : 'Adicionar endereço'),
                           style: const TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 15,
@@ -1066,6 +1183,74 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _RaioCampo extends StatelessWidget {
+  final ValueNotifier<int> raio;
+
+  const _RaioCampo({required this.raio});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: raio,
+      builder: (context, valor, _) {
+        return Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+          decoration: BoxDecoration(
+            color: AppColors.background,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'RAIO DE ATUAÇÃO',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textSecondary,
+                  letterSpacing: 0.7,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '$valor km',
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary,
+                ),
+              ),
+              Slider(
+                value: valor.toDouble(),
+                min: 1,
+                max: 100,
+                divisions: 99,
+                activeColor: AppColors.primary,
+                label: '$valor km',
+                onChanged: (novo) => raio.value = novo.round(),
+              ),
+              const Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '1 km',
+                    style: TextStyle(fontSize: 11, color: AppColors.textTertiary),
+                  ),
+                  Text(
+                    '100 km',
+                    style: TextStyle(fontSize: 11, color: AppColors.textTertiary),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

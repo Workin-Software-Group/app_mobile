@@ -157,13 +157,11 @@ class _DetailBody extends StatelessWidget {
                           label: 'Categoria',
                           value: request.categoriaNome!,
                         ),
-                      if (request.enderecoBairro != null)
+                      if (request.localResumo != null)
                         _InfoRow(
                           icon: WorkinIcons.localizacao,
                           label: 'Localização',
-                          value: request.enderecoCidade != null
-                              ? '${request.enderecoBairro} · ${request.enderecoCidade}'
-                              : request.enderecoBairro!,
+                          value: request.localResumo!,
                         ),
                       if (request.criadoEm != null)
                         _InfoRow(

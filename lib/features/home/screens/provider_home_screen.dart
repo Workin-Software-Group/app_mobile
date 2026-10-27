@@ -282,7 +282,10 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                           onTap: () => ref.invalidate(providerHomeProvider),
                         ),
                       ),
-                      data: (d) => _SolicitacoesEmAberto(d.openRequests),
+                      data: (d) => _SolicitacoesEmAberto(
+                        d.openRequests,
+                        semEndereco: d.semEndereco,
+                      ),
                     ),
                     const AgendaHomeCard(),
                     const SizedBox(height: 120),
@@ -304,9 +307,10 @@ final _estiloRedondo = IconButton.styleFrom(
 
 /// Carrossel "Explore mais" com as solicitações abertas perto do prestador.
 class _SolicitacoesEmAberto extends StatelessWidget {
-  const _SolicitacoesEmAberto(this.reqs);
+  const _SolicitacoesEmAberto(this.reqs, {this.semEndereco = false});
 
   final List<RequestModel> reqs;
+  final bool semEndereco;
 
   @override
   Widget build(BuildContext context) {
@@ -325,7 +329,13 @@ class _SolicitacoesEmAberto extends StatelessWidget {
           style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 12),
-        if (reqs.isEmpty)
+        if (semEndereco)
+          HomeNotice(
+            icon: WorkinIcons.localizacao,
+            label: 'Cadastre seu endereço para ver solicitações do seu estado',
+            onTap: () => context.push('/profile/addresses'),
+          )
+        else if (reqs.isEmpty)
           HomeNotice(
             icon: WorkinIcons.propostas,
             label: 'Nenhuma solicitação em aberto no momento',
