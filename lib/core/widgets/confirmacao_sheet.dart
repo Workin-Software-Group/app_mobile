@@ -72,7 +72,7 @@ Future<bool> mostrarConfirmacao(
                 child: ElevatedButton(
                   onPressed: () => Navigator.of(ctx).pop(true),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: AppColors.dark,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -88,7 +88,7 @@ Future<bool> mostrarConfirmacao(
                 child: TextButton(
                   onPressed: () => Navigator.of(ctx).pop(false),
                   style: TextButton.styleFrom(
-                    foregroundColor: AppColors.primary,
+                    foregroundColor: AppColors.dark,
                     textStyle: rotulo,
                   ),
                   child: Text(cancelar),

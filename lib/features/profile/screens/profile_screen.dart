@@ -154,8 +154,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     IconButton(
                       tooltip: 'Notificações',
                       onPressed: () => context.push('/notifications'),
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.surfaceVariant,
+                        fixedSize: const Size(44, 44),
+                        overlayColor: AppColors.dark,
+                      ),
                       icon: const NotificationBellIcon(
-                        color: AppColors.textPrimary,
+                        color: AppColors.dark,
                       ),
                     ),
                   ],
@@ -259,7 +264,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   trailing: Switch(
                     value: habilitado,
                     onChanged: (v) => _notifEnabled.value = v,
-                    activeTrackColor: AppColors.primary,
+                    activeTrackColor: AppColors.dark,
                     activeThumbColor: Colors.white,
                     inactiveThumbColor: Colors.white,
                     inactiveTrackColor: const Color(0xFFDDDDDD),

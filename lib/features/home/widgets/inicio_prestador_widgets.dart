@@ -91,49 +91,62 @@ class PilulaSaldo extends StatelessWidget {
   }
 }
 
-/// Atalho roxo em bloco: ícone branco em cima, rótulo embaixo.
+/// Atalho em card branco: ícone em cima, rótulo embaixo.
 class AtalhoBloco extends StatelessWidget {
   const AtalhoBloco({
     super.key,
     required this.icone,
     required this.rotulo,
     required this.onTap,
+    this.destaque = false,
   });
 
   final WorkinIcons icone;
   final String rotulo;
   final VoidCallback onTap;
+  /// Se true, o ícone e rótulo ficam em roxo (ex: Perfil profissional).
+  final bool destaque;
 
   @override
   Widget build(BuildContext context) {
+    final iconColor =
+        destaque ? AppColors.primary : AppColors.textSecondary;
+    final labelColor =
+        destaque ? AppColors.primary : AppColors.textPrimary;
+
     return Material(
-      color: AppColors.primary,
+      color: AppColors.surfaceVariant,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 96),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                WorkinIcon(icone, size: 26, color: AppColors.textLight),
-                const SizedBox(height: 16),
-                Text(
-                  rotulo,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textLight,
-                    height: 1.2,
+        child: Ink(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 88),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  WorkinIcon(icone, size: 24, color: iconColor),
+                  const SizedBox(height: 14),
+                  Text(
+                    rotulo,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: labelColor,
+                      height: 1.2,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -264,7 +277,7 @@ class CardExplorar extends StatelessWidget {
             children: [
               Container(
                 width: double.infinity,
-                color: AppColors.primaryLight,
+                color: AppColors.surfaceVariant,
                 padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -274,7 +287,7 @@ class CardExplorar extends StatelessWidget {
                         WorkinIcon(
                           icone,
                           size: 30,
-                          color: AppColors.primaryDark,
+                          color: AppColors.textSecondary,
                         ),
                         const Spacer(),
                         if (urgente)
@@ -306,7 +319,7 @@ class CardExplorar extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.primaryDark,
+                        color: AppColors.textSecondary,
                       ),
                     ),
                   ],

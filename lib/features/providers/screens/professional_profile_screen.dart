@@ -14,6 +14,8 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/imagem_rede.dart';
 import '../../../core/widgets/onboarding_progress.dart';
 import '../../../core/widgets/star_rating.dart';
+import '../../../core/utils/categoria_icone.dart';
+import '../../../core/widgets/workin_icon.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../discovery/areas_publicas.dart';
 import '../../profile/raio_atuacao_local.dart';
@@ -43,7 +45,7 @@ class _ProfessionalProfileScreenState
   bool _initialized = false;
   bool _initializationScheduled = false;
 
-  static const int _maxChars = 300;
+  static const int _maxChars = 500;
 
   @override
   void initState() {
@@ -127,6 +129,33 @@ class _ProfessionalProfileScreenState
     }
   }
 
+  int _percentualCompleto(String? foto) {
+    final itens = [
+      (foto ?? '').trim().isNotEmpty,
+      _profissaoCtrl.text.trim().isNotEmpty,
+      _sobreMimCtrl.text.trim().isNotEmpty,
+      _categoriaIds.isNotEmpty,
+    ];
+    return (itens.where((e) => e).length * 100 / itens.length).round();
+  }
+
+  String _dicaCompletude(String? foto) {
+    if ((foto ?? '').trim().isEmpty) return 'Adicione uma foto de perfil';
+    if (_profissaoCtrl.text.trim().isEmpty) return 'Informe sua profissão';
+    if (_sobreMimCtrl.text.trim().isEmpty) return 'Escreva sobre você';
+    if (_categoriaIds.isEmpty) return 'Selecione suas especialidades';
+    return 'Seu perfil está completo';
+  }
+
+  String _iniciaisDe(String nome) {
+    final partes = nome.trim().split(RegExp(r'\s+'));
+    if (partes.length >= 2) {
+      return '${partes.first.characters.first}${partes.last.characters.first}'
+          .toUpperCase();
+    }
+    return nome.trim().characters.take(2).toString().toUpperCase();
+  }
+
   void _snack(String msg, {bool error = false}) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -149,11 +178,16 @@ class _ProfessionalProfileScreenState
       appBar: widget.isOnboarding
           ? null
           : AppBar(
-              backgroundColor: AppColors.surface,
+              backgroundColor: AppColors.background,
+              surfaceTintColor: Colors.transparent,
+              scrolledUnderElevation: 0,
+              elevation: 0,
+              titleSpacing: 0,
               leading: BackButton(
                 onPressed: () => voltar(context, fallback: '/provider/profile'),
               ),
               title: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'Meu perfil profissional',
@@ -168,10 +202,10 @@ class _ProfessionalProfileScreenState
                   ),
                 ],
               ),
-              centerTitle: true,
+              centerTitle: false,
               actions: [
                 Padding(
-                  padding: const EdgeInsets.only(right: 12),
+                  padding: const EdgeInsets.only(right: 16),
                   child: GestureDetector(
                     onTap: providerId == null || providerId.isEmpty
                         ? null
@@ -182,25 +216,36 @@ class _ProfessionalProfileScreenState
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.dark,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Text(
-                        'Visualizar',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: AppColors.border,
+                          width: 1.5,
                         ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: const [
+                          Icon(
+                            Icons.visibility_outlined,
+                            size: 15,
+                            color: AppColors.textPrimary,
+                          ),
+                          SizedBox(width: 5),
+                          Text(
+                            'Visualizar',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textPrimary,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
               ],
-              bottom: const PreferredSize(
-                preferredSize: Size.fromHeight(1),
-                child: Divider(height: 1),
-              ),
             ),
       body: Column(
         children: [
@@ -220,147 +265,167 @@ class _ProfessionalProfileScreenState
                       ],
 
                       // ── Avatar + name ───────────────────────────────────
-                      Center(
-                        child: Column(
-                          children: [
-                            Stack(
-                              children: [
-                                Container(
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: AppColors.primary.withValues(
-                                        alpha: 0.4,
-                                      ),
-                                      width: 3,
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Stack(
+                            children: [
+                              if ((user?.fotoPerfil ?? '').trim().isEmpty)
+                                CircleAvatar(
+                                  radius: 40,
+                                  backgroundColor: const Color(0xFFE6E6E2),
+                                  child: Text(
+                                    _iniciaisDe(user?.nome ?? 'P'),
+                                    style: const TextStyle(
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.dark,
                                     ),
                                   ),
-                                  child: AppAvatar(
-                                    name: user?.nome ?? 'P',
-                                    imageUrl: user?.fotoPerfil,
-                                    radius: 48,
+                                )
+                              else
+                                AppAvatar(
+                                  name: user?.nome ?? 'P',
+                                  imageUrl: user?.fotoPerfil,
+                                  radius: 40,
+                                ),
+                              Positioned(
+                                bottom: 0,
+                                right: 0,
+                                child: GestureDetector(
+                                  onTap: () => context.push('/profile/edit'),
+                                  child: Container(
+                                    width: 26,
+                                    height: 26,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.dark,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: Colors.white,
+                                        width: 1.5,
+                                      ),
+                                    ),
+                                    child: const Icon(
+                                      Icons.camera_alt_outlined,
+                                      size: 13,
+                                      color: Colors.white,
+                                    ),
                                   ),
                                 ),
-                                Positioned(
-                                  bottom: 4,
-                                  right: 4,
-                                  child: GestureDetector(
-                                    onTap: () => context.push('/profile/edit'),
-                                    child: Container(
-                                      width: 32,
-                                      height: 32,
-                                      decoration: BoxDecoration(
-                                        color: AppColors.primary,
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: Colors.white,
-                                          width: 2,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        user?.nome ?? '',
+                                        style: const TextStyle(
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    if (user?.isVerificado == true)
+                                      const Padding(
+                                        padding: EdgeInsets.only(left: 4),
+                                        child: Icon(
+                                          Icons.verified_outlined,
+                                          size: 18,
+                                          color: AppColors.dark,
                                         ),
                                       ),
-                                      child: const Icon(
-                                        Icons.remove_red_eye_outlined,
-                                        size: 16,
-                                        color: Colors.white,
+                                  ],
+                                ),
+                                const SizedBox(height: 3),
+                                GestureDetector(
+                                  onTap: () => _showProfissaoEdit(context),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          _profissaoCtrl.text.isEmpty
+                                              ? 'Adicionar profissão'
+                                              : _profissaoCtrl.text,
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            color: _profissaoCtrl.text.isEmpty
+                                                ? AppColors.textTertiary
+                                                : AppColors.textSecondary,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
                                       ),
-                                    ),
+                                      const SizedBox(width: 4),
+                                      const Icon(
+                                        Icons.edit_rounded,
+                                        size: 13,
+                                        color: AppColors.textTertiary,
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              user?.nome ?? '',
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-
-                            // Profissão field inline
-                            GestureDetector(
-                              onTap: () => _showProfissaoEdit(context),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    _profissaoCtrl.text.isEmpty
-                                        ? 'Toque para adicionar profissão'
-                                        : _profissaoCtrl.text,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: _profissaoCtrl.text.isEmpty
-                                          ? AppColors.textTertiary
-                                          : AppColors.textSecondary,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  const Icon(
-                                    Icons.edit_rounded,
-                                    size: 13,
-                                    color: AppColors.textTertiary,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-
-                            // Badges
-                            if (!widget.isOnboarding)
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (user?.isVerificado == true)
-                                    _Badge(
-                                      label: '✓ KYC APROVADO',
-                                      color: AppColors.success,
-                                    ),
-                                  if (user?.isVerificado == true)
-                                    const SizedBox(width: 8),
+                                if (!widget.isOnboarding)
                                   profileAsync.whenOrNull(
-                                        data: (d) {
-                                          final avg = parseProviderDouble(
-                                            d['avaliacao'] ??
-                                                d['media_avaliacao'],
-                                          );
-                                          if (avg <= 0) return null;
-                                          return _Badge(
-                                            label:
-                                                '★ ${avg.toStringAsFixed(1)}',
-                                            color: AppColors.warning,
-                                          );
-                                        },
-                                      ) ??
-                                      const SizedBox(),
-                                ],
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-
-                      // ── Sobre mim ───────────────────────────────────────
-                      Row(
-                        children: [
-                          const Text(
-                            'Sobre mim',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            '${_sobreMimCtrl.text.length}/$_maxChars chars',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: _sobreMimCtrl.text.length > _maxChars
-                                  ? AppColors.error
-                                  : AppColors.textTertiary,
+                                    data: (d) {
+                                      final avg = parseProviderDouble(
+                                        d['avaliacao'] ?? d['media_avaliacao'],
+                                      );
+                                      if (avg <= 0) return null;
+                                      final total =
+                                          d['total_avaliacoes'] ??
+                                          d['avaliacoes_count'] ??
+                                          0;
+                                      return Padding(
+                                        padding: const EdgeInsets.only(top: 4),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.star_rounded,
+                                              size: 13,
+                                              color: AppColors.warning,
+                                            ),
+                                            const SizedBox(width: 3),
+                                            Text(
+                                              '${avg.toStringAsFixed(1)} · $total avaliações',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.textSecondary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  ) ??
+                                  const SizedBox(),
+                              ],
                             ),
                           ),
                         ],
                       ),
+                      const SizedBox(height: 20),
+
+                      if (!widget.isOnboarding) ...[
+                        _CompletudeCard(
+                          percentual: _percentualCompleto(user?.fotoPerfil),
+                          dica: _dicaCompletude(user?.fotoPerfil),
+                        ),
+                        const SizedBox(height: 24),
+                      ],
+
+                      // ── Sobre mim ───────────────────────────────────────
+                      const _SecaoLabel('SOBRE MIM'),
                       const SizedBox(height: 8),
                       Container(
                         decoration: BoxDecoration(
@@ -386,22 +451,29 @@ class _ProfessionalProfileScreenState
                           ),
                         ),
                       ),
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          '${_sobreMimCtrl.text.length}/$_maxChars',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: _sobreMimCtrl.text.length > _maxChars
+                                ? AppColors.error
+                                : AppColors.textTertiary,
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 20),
 
                       // ── Especialidades ──────────────────────────────────
-                      const Text(
-                        'Especialidades',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      const _SecaoLabel('ESPECIALIDADES'),
                       const SizedBox(height: 4),
                       const Text(
                         'Selecione as categorias de serviço que você oferece',
                         style: TextStyle(
                           fontSize: 12,
-                          color: AppColors.textTertiary,
+                          color: AppColors.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -446,6 +518,7 @@ class _ProfessionalProfileScreenState
                                   return _EspChip(
                                     label: nome,
                                     selected: selected,
+                                    icone: iconeDaCategoria(nome),
                                     onTap: () => _toggleCategoria(id),
                                   );
                                 }).toList(),
@@ -511,7 +584,7 @@ class _ProfessionalProfileScreenState
                   child: ElevatedButton(
                     onPressed: _loading ? null : _save,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
+                      backgroundColor: AppColors.dark,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
@@ -528,26 +601,14 @@ class _ProfessionalProfileScreenState
                               color: Colors.white,
                             ),
                           )
-                        : Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                widget.isOnboarding
-                                    ? 'Salvar e avançar'
-                                    : 'Salvar alterações',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 15,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Icon(
-                                widget.isOnboarding
-                                    ? Icons.arrow_forward_rounded
-                                    : Icons.check_rounded,
-                                size: 16,
-                              ),
-                            ],
+                        : Text(
+                            widget.isOnboarding
+                                ? 'Salvar e avançar'
+                                : 'Salvar alterações',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
+                            ),
                           ),
                   ),
                 ),
@@ -610,7 +671,7 @@ class _ProfessionalProfileScreenState
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
                     borderSide: const BorderSide(
-                      color: AppColors.primary,
+                      color: AppColors.dark,
                       width: 2,
                     ),
                   ),
@@ -629,7 +690,7 @@ class _ProfessionalProfileScreenState
                     Navigator.of(context).pop();
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
+                    backgroundColor: AppColors.dark,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -671,10 +732,7 @@ class _ManagementHub extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Gerencie seu perfil',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-        ),
+        const _SecaoLabel('GERENCIE SEU PERFIL'),
         const SizedBox(height: 4),
         const Text(
           'Essas informações ficam visíveis para seus clientes.',
@@ -683,7 +741,6 @@ class _ManagementHub extends ConsumerWidget {
         const SizedBox(height: 12),
         _ManagementCard(
           icon: Icons.receipt_long_outlined,
-          color: AppColors.primary,
           title: 'Tabela de preços',
           subtitle: _summaryLabel(
             services,
@@ -693,10 +750,8 @@ class _ManagementHub extends ConsumerWidget {
           ),
           onTap: () => context.push('/provider/professional-profile/prices'),
         ),
-        const SizedBox(height: 10),
         _ManagementCard(
-          icon: Icons.photo_library_outlined,
-          color: AppColors.info,
+          icon: Icons.camera_alt_outlined,
           title: 'Portfólio',
           subtitle: _summaryLabel(
             portfolio,
@@ -706,10 +761,8 @@ class _ManagementHub extends ConsumerWidget {
           ),
           onTap: () => context.push('/provider/professional-profile/portfolio'),
         ),
-        const SizedBox(height: 10),
         _ManagementCard(
           icon: Icons.star_outline_rounded,
-          color: AppColors.warning,
           title: 'Avaliações',
           subtitle: reviews.isLoading
               ? 'Carregando...'
@@ -738,14 +791,12 @@ class _ManagementHub extends ConsumerWidget {
 
 class _ManagementCard extends StatelessWidget {
   final IconData icon;
-  final Color color;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
 
   const _ManagementCard({
     required this.icon,
-    required this.color,
     required this.title,
     required this.subtitle,
     required this.onTap,
@@ -754,16 +805,13 @@ class _ManagementCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(16),
+      color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
         child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: AppColors.border)),
           ),
           child: Row(
             children: [
@@ -771,10 +819,10 @@ class _ManagementCard extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: .11),
+                  color: AppColors.surfaceVariant,
                   borderRadius: BorderRadius.circular(13),
                 ),
-                child: Icon(icon, color: color, size: 23),
+                child: Icon(icon, color: AppColors.textSecondary, size: 23),
               ),
               const SizedBox(width: 13),
               Expanded(
@@ -1074,7 +1122,7 @@ class _ProfessionalAreaScaffold extends StatelessWidget {
       ),
       body: RefreshIndicator(
         onRefresh: onRefresh,
-        color: AppColors.primary,
+        color: AppColors.dark,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
@@ -1199,7 +1247,7 @@ class _ProfessionalServicesSection extends ConsumerWidget {
                             Text(
                               _servicePriceLabel(service),
                               style: const TextStyle(
-                                color: AppColors.primary,
+                                color: AppColors.textPrimary,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
@@ -1747,7 +1795,7 @@ class _EmptyManagerCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Icon(icon, color: AppColors.primary, size: 28),
+          Icon(icon, color: AppColors.textSecondary, size: 28),
           const SizedBox(height: 8),
           Text(message, textAlign: TextAlign.center),
           if (actionLabel != null) ...[
@@ -1889,25 +1937,6 @@ class _AreasAtuacaoState extends ConsumerState<_AreasAtuacao> {
     }
   }
 
-  Future<void> _alterarRaio(AddressModel endereco) async {
-    final local = endereco.localResumo.isEmpty
-        ? endereco.apelido
-        : endereco.localResumo;
-    final resultado = await showModalBottomSheet<int>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _RaioAtuacaoSheet(
-        raioInicial: endereco.raioAtuacaoKm,
-        local: local,
-      ),
-    );
-    if (resultado == null || resultado == endereco.raioAtuacaoKm || !mounted) {
-      return;
-    }
-    await _salvar(endereco.id, {'raio_atuacao_km': resultado});
-  }
-
   Future<void> _remover(AddressModel endereco) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -1975,10 +2004,7 @@ class _AreasAtuacaoState extends ConsumerState<_AreasAtuacao> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Áreas de atuação',
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-        ),
+        const _SecaoLabel('ÁREA DE ATUAÇÃO'),
         const SizedBox(height: 4),
         const Text(
           'A principal é a região base. Você pode cadastrar outras cidades e escolher o raio de cada uma.',
@@ -1993,7 +2019,7 @@ class _AreasAtuacaoState extends ConsumerState<_AreasAtuacao> {
           loading: () => const Padding(
             padding: EdgeInsets.symmetric(vertical: 24),
             child: Center(
-              child: CircularProgressIndicator(color: AppColors.primary),
+              child: CircularProgressIndicator(color: AppColors.dark),
             ),
           ),
           error: (_, _) => _AreasErro(
@@ -2026,7 +2052,8 @@ class _AreasAtuacaoState extends ConsumerState<_AreasAtuacao> {
                         ocupado: _ocupadoId == endereco.id,
                         onEditar: () =>
                             _abrirFormulario(ordenadas, atual: endereco),
-                        onRaio: () => _alterarRaio(endereco),
+                        onRaioChanged: (raio) =>
+                            _salvar(endereco.id, {'raio_atuacao_km': raio}),
                         onPrincipal: endereco.isPrincipal
                             ? null
                             : () => _salvar(endereco.id, {
@@ -2049,9 +2076,9 @@ class _AreasAtuacaoState extends ConsumerState<_AreasAtuacao> {
                           : 'Adicionar outra área',
                     ),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primary,
+                      foregroundColor: AppColors.textPrimary,
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: const BorderSide(color: AppColors.primary),
+                      side: const BorderSide(color: AppColors.border),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
@@ -2067,11 +2094,11 @@ class _AreasAtuacaoState extends ConsumerState<_AreasAtuacao> {
   }
 }
 
-class _AreaCard extends StatelessWidget {
+class _AreaCard extends StatefulWidget {
   final AddressModel endereco;
   final bool ocupado;
   final VoidCallback onEditar;
-  final VoidCallback onRaio;
+  final Future<void> Function(int) onRaioChanged;
   final VoidCallback? onPrincipal;
   final VoidCallback onRemover;
 
@@ -2079,143 +2106,199 @@ class _AreaCard extends StatelessWidget {
     required this.endereco,
     required this.ocupado,
     required this.onEditar,
-    required this.onRaio,
+    required this.onRaioChanged,
     required this.onPrincipal,
     required this.onRemover,
   });
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: endereco.isPrincipal
-            ? AppColors.primaryLight.withValues(alpha: 0.5)
-            : AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: endereco.isPrincipal
-              ? AppColors.primary.withValues(alpha: 0.3)
-              : AppColors.border,
-          width: endereco.isPrincipal ? 1.5 : 1,
+  State<_AreaCard> createState() => _AreaCardState();
+}
+
+class _AreaCardState extends State<_AreaCard> {
+  late int _raio;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _raio = widget.endereco.raioAtuacaoKm;
+  }
+
+  @override
+  void didUpdateWidget(_AreaCard old) {
+    super.didUpdateWidget(old);
+    if (old.endereco.raioAtuacaoKm != widget.endereco.raioAtuacaoKm) {
+      _raio = widget.endereco.raioAtuacaoKm;
+    }
+  }
+
+  bool get _busy => widget.ocupado || _saving;
+
+  Future<void> _onRaioEnd(int raio) async {
+    if (raio == widget.endereco.raioAtuacaoKm) return;
+    setState(() => _saving = true);
+    try {
+      await widget.onRaioChanged(raio);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  void _showOpcoes() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => Container(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.border,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 16),
+              _OpcaoSheet(
+                icon: Icons.edit_outlined,
+                label: 'Editar área',
+                onTap: () {
+                  Navigator.of(context).pop();
+                  widget.onEditar();
+                },
+              ),
+              if (widget.onPrincipal != null) ...[
+                const Divider(height: 1),
+                _OpcaoSheet(
+                  icon: Icons.star_outline_rounded,
+                  label: 'Tornar principal',
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    widget.onPrincipal!();
+                  },
+                ),
+              ],
+              const Divider(height: 1),
+              _OpcaoSheet(
+                icon: Icons.delete_outline_rounded,
+                label: 'Remover área',
+                cor: AppColors.error,
+                onTap: () {
+                  Navigator.of(context).pop();
+                  widget.onRemover();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = [
+      [widget.endereco.logradouro, widget.endereco.numero]
+          .where((s) => s.isNotEmpty)
+          .join(', '),
+      widget.endereco.cidade,
+    ].where((s) => s.isNotEmpty).join(' · ');
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Expanded(
+              const Expanded(
                 child: Text(
-                  endereco.apelido,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
+                  'Raio de atuação',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-              if (endereco.isPrincipal)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: const Text(
-                    'PRINCIPAL',
-                    style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      letterSpacing: 0.4,
-                    ),
-                  ),
-                ),
-              if (ocupado) ...[
-                const SizedBox(width: 8),
+              if (_busy)
                 const SizedBox(
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: AppColors.primary,
+                    color: AppColors.dark,
+                  ),
+                )
+              else
+                Text(
+                  '$_raio km',
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-              ],
+              const SizedBox(width: 8),
+              GestureDetector(
+                onTap: _busy ? null : _showOpcoes,
+                child: const Icon(
+                  Icons.more_horiz_rounded,
+                  size: 20,
+                  color: AppColors.textTertiary,
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            endereco.shortAddress,
-            style: const TextStyle(
-              fontSize: 13,
-              color: AppColors.textSecondary,
-              height: 1.4,
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              trackHeight: 6,
+              trackShape: const RoundedRectSliderTrackShape(),
+              thumbShape: const _ThumbContornado(),
+              overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
+            ),
+            child: Slider(
+              value: _raio.toDouble(),
+              min: 1,
+              max: 100,
+              divisions: 99,
+              activeColor: AppColors.dark,
+              inactiveColor: AppColors.border,
+              onChanged: _busy ? null : (v) => setState(() => _raio = v.round()),
+              onChangeEnd: _busy ? null : (v) => _onRaioEnd(v.round()),
             ),
           ),
-          const SizedBox(height: 10),
-          GestureDetector(
-            onTap: ocupado ? null : onRaio,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.radar_rounded,
-                    size: 16,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Raio de ${endereco.raioAtuacaoKm} km',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const Text(
-                    'Alterar',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          Row(
             children: [
-              _AreaAcao(
-                label: 'Editar',
-                icon: Icons.edit_outlined,
-                onTap: ocupado ? null : onEditar,
+              const Icon(
+                Icons.location_on_outlined,
+                size: 13,
+                color: AppColors.textTertiary,
               ),
-              if (onPrincipal != null)
-                _AreaAcao(
-                  label: 'Tornar principal',
-                  icon: Icons.star_outline_rounded,
-                  onTap: ocupado ? null : onPrincipal,
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  'A partir de $loc',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-              _AreaAcao(
-                label: 'Remover',
-                icon: Icons.delete_outline_rounded,
-                onTap: ocupado ? null : onRemover,
-                destrutivo: true,
               ),
             ],
           ),
@@ -2225,51 +2308,26 @@ class _AreaCard extends StatelessWidget {
   }
 }
 
-class _AreaAcao extends StatelessWidget {
-  final String label;
+class _OpcaoSheet extends StatelessWidget {
   final IconData icon;
-  final VoidCallback? onTap;
-  final bool destrutivo;
-
-  const _AreaAcao({
-    required this.label,
+  final String label;
+  final Color? cor;
+  final VoidCallback onTap;
+  const _OpcaoSheet({
     required this.icon,
+    required this.label,
     required this.onTap,
-    this.destrutivo = false,
+    this.cor,
   });
 
   @override
   Widget build(BuildContext context) {
-    final color = destrutivo ? AppColors.error : AppColors.textSecondary;
-    return GestureDetector(
+    final color = cor ?? AppColors.textPrimary;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon, color: color, size: 20),
+      title: Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: color)),
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: destrutivo ? AppColors.errorLight : AppColors.background,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: destrutivo
-                ? AppColors.error.withValues(alpha: 0.3)
-                : AppColors.border,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: color),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -2314,147 +2372,26 @@ class _AreasErro extends StatelessWidget {
   }
 }
 
-// ── Raio de atuação sheet ─────────────────────────────────────────────────────
-class _RaioAtuacaoSheet extends StatefulWidget {
-  final int raioInicial;
-  final String local;
-  const _RaioAtuacaoSheet({required this.raioInicial, required this.local});
-
-  @override
-  State<_RaioAtuacaoSheet> createState() => _RaioAtuacaoSheetState();
-}
-
-class _RaioAtuacaoSheetState extends State<_RaioAtuacaoSheet> {
-  late int _raio;
-
-  @override
-  void initState() {
-    super.initState();
-    _raio = widget.raioInicial;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.border,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                const Text(
-                  'Raio de atuação',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-                ),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'A partir de ${widget.local}, até quantos km você atende?',
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              '$_raio km',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 32,
-                fontWeight: FontWeight.w800,
-                color: AppColors.primary,
-              ),
-            ),
-            Slider(
-              value: _raio.toDouble(),
-              min: 1,
-              max: 100,
-              divisions: 99,
-              activeColor: AppColors.primary,
-              label: '$_raio km',
-              onChanged: (v) => setState(() => _raio = v.round()),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: const [
-                Text(
-                  '1 km',
-                  style: TextStyle(fontSize: 11, color: AppColors.textTertiary),
-                ),
-                Text(
-                  '100 km',
-                  style: TextStyle(fontSize: 11, color: AppColors.textTertiary),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => Navigator.of(context).pop(_raio),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  elevation: 0,
-                ),
-                child: const Text(
-                  'Salvar',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 // ── Especialidade chip ────────────────────────────────────────────────────────
 class _EspChip extends StatelessWidget {
   final String label;
   final bool selected;
+  final WorkinIcons icone;
   final VoidCallback onTap;
   const _EspChip({
     required this.label,
     required this.selected,
+    required this.icone,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final iconColor = selected ? Colors.white : AppColors.textPrimary;
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? AppColors.dark : AppColors.surface,
           borderRadius: BorderRadius.circular(20),
@@ -2465,10 +2402,8 @@ class _EspChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (selected) ...[
-              const Icon(Icons.check_rounded, size: 14, color: Colors.white),
-              const SizedBox(width: 6),
-            ],
+            WorkinIcon(icone, size: 14, color: iconColor),
+            const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
@@ -2484,30 +2419,103 @@ class _EspChip extends StatelessWidget {
   }
 }
 
-// ── Badge ─────────────────────────────────────────────────────────────────────
-class _Badge extends StatelessWidget {
-  final String label;
-  final Color color;
-  const _Badge({required this.label, required this.color});
+// ── SecaoLabel ────────────────────────────────────────────────────────────────
+class _CompletudeCard extends StatelessWidget {
+  final int percentual;
+  final String dica;
+
+  const _CompletudeCard({required this.percentual, required this.dica});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
       ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: color,
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Perfil $percentual% completo',
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: percentual / 100,
+              minHeight: 6,
+              color: AppColors.dark,
+              backgroundColor: AppColors.border,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            dica,
+            style: const TextStyle(
+              fontSize: 12,
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+class _ThumbContornado extends SliderComponentShape {
+  const _ThumbContornado();
+
+  static const double _raio = 12;
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) =>
+      const Size.fromRadius(_raio);
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    required bool isDiscrete,
+    required TextPainter labelPainter,
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required TextDirection textDirection,
+    required double value,
+    required double textScaleFactor,
+    required Size sizeWithOverflow,
+  }) {
+    final canvas = context.canvas;
+    canvas.drawCircle(center, _raio, Paint()..color = AppColors.surface);
+    canvas.drawCircle(
+      center,
+      _raio - 1.5,
+      Paint()
+        ..color = AppColors.dark
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3,
+    );
+  }
+}
+
+class _SecaoLabel extends StatelessWidget {
+  const _SecaoLabel(this.label);
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Text(
+        label,
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textSecondary,
+          letterSpacing: 0.8,
+        ),
+      );
 }
 

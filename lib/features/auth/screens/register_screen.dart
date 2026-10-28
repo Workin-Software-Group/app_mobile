@@ -329,7 +329,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     value: _aceitouTermos,
                     onChanged: (v) =>
                         setState(() => _aceitouTermos = v ?? false),
-                    activeColor: AppColors.primary,
+                    activeColor: AppColors.dark,
                   ),
                   Expanded(
                     child: Padding(
@@ -549,7 +549,7 @@ class _CartaoTipoConta extends StatelessWidget {
               height: 44,
               decoration: BoxDecoration(
                 color: selecionado
-                    ? AppColors.primary
+                    ? Colors.white.withValues(alpha: 0.15)
                     : AppColors.surfaceVariant,
                 borderRadius: BorderRadius.circular(12),
               ),

@@ -360,7 +360,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                   child: HomeNotice(
                     label:
                         'Não foi possível carregar sua localização. Tentar novamente',
-                    icon: Icons.refresh,
+                    icon: WorkinIcons.atualizar,
                     onTap: () => ref.invalidate(addressesProvider),
                   ),
                 ),
@@ -373,7 +373,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                       child: HomeNotice(
                         label:
                             'Cadastre seu endereço para ver prestadores do seu estado',
-                        icon: Icons.location_on_outlined,
+                        icon: WorkinIcons.localizacao,
                         onTap: () => context.push('/profile/addresses'),
                       ),
                     ),

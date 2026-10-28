@@ -10,14 +10,18 @@ class PilulasFiltro<T> extends StatelessWidget {
     required this.opcoes,
     required this.selecionada,
     required this.onSelecionar,
+    this.selectedColor,
   });
 
   final List<(T, String)> opcoes;
   final T selecionada;
   final ValueChanged<T> onSelecionar;
+  /// Cor do fundo da pílula selecionada. Padrão: preto (AppColors.dark).
+  final Color? selectedColor;
 
   @override
   Widget build(BuildContext context) {
+    final cor = selectedColor ?? AppColors.dark;
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
@@ -33,6 +37,7 @@ class PilulasFiltro<T> extends StatelessWidget {
               _Pilula(
                 rotulo: rotulo,
                 selecionada: valor == selecionada,
+                selectedColor: cor,
                 onTap: () => onSelecionar(valor),
               ),
           ],
@@ -46,11 +51,13 @@ class _Pilula extends StatelessWidget {
   const _Pilula({
     required this.rotulo,
     required this.selecionada,
+    required this.selectedColor,
     required this.onTap,
   });
 
   final String rotulo;
   final bool selecionada;
+  final Color selectedColor;
   final VoidCallback onTap;
 
   @override
@@ -59,7 +66,7 @@ class _Pilula extends StatelessWidget {
       button: true,
       selected: selecionada,
       child: Material(
-        color: selecionada ? AppColors.primary : Colors.transparent,
+        color: selecionada ? selectedColor : Colors.transparent,
         borderRadius: BorderRadius.circular(999),
         child: InkWell(
           borderRadius: BorderRadius.circular(999),
@@ -71,7 +78,7 @@ class _Pilula extends StatelessWidget {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: selecionada ? Colors.white : AppColors.primary,
+                color: selecionada ? Colors.white : AppColors.textSecondary,
               ),
             ),
           ),
@@ -109,7 +116,7 @@ class BotaoFiltroRedondo extends StatelessWidget {
           icon: const WorkinIcon(
             WorkinIcons.filtros,
             size: 22,
-            color: AppColors.primary,
+            color: AppColors.textPrimary,
           ),
         ),
         if (ativo)
@@ -121,7 +128,7 @@ class BotaoFiltroRedondo extends StatelessWidget {
               width: 9,
               height: 9,
               decoration: BoxDecoration(
-                color: AppColors.primary,
+                color: AppColors.dark,
                 shape: BoxShape.circle,
                 border: Border.all(color: Colors.white, width: 1.5),
               ),
@@ -266,16 +273,15 @@ class CardSolicitacao extends StatelessWidget {
                           Container(
                             width: 44,
                             height: 44,
-                            decoration: BoxDecoration(
-                              color: AppColors.primaryLight,
+                            decoration: const BoxDecoration(
+                              color: AppColors.surfaceVariant,
                               shape: BoxShape.circle,
                             ),
                             child: Center(
                               child: WorkinIcon(
                                 icone,
                                 size: 26,
-                                color: AppColors.primary,
-                                maskColor: AppColors.primaryLight,
+                                color: AppColors.textSecondary,
                               ),
                             ),
                           ),
@@ -416,7 +422,7 @@ class CardSolicitacao extends StatelessWidget {
                         child: TextButton(
                           onPressed: acao.onTap,
                           style: TextButton.styleFrom(
-                            foregroundColor: AppColors.primary,
+                            foregroundColor: AppColors.textPrimary,
                             padding: const EdgeInsets.symmetric(
                               vertical: 14,
                               horizontal: 8,
@@ -430,7 +436,7 @@ class CardSolicitacao extends StatelessWidget {
                                 ?.copyWith(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600,
-                                  color: AppColors.primary,
+                                  color: AppColors.textPrimary,
                                 ),
                           ),
                         ),

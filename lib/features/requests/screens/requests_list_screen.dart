@@ -339,7 +339,7 @@ class _RequestsListScreenState extends ConsumerState<RequestsListScreen> {
       floatingActionButton: FloatingActionButton(
         heroTag: 'new-client-request',
         onPressed: _openCreateRequest,
-        backgroundColor: AppColors.primary,
+        backgroundColor: AppColors.dark,
         foregroundColor: Colors.white,
         tooltip: 'Nova solicitação',
         child: const WorkinIcon(WorkinIcons.mais),

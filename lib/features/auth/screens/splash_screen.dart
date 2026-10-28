@@ -65,62 +65,56 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    final bottomPad = MediaQuery.of(context).padding.bottom;
     return Scaffold(
       backgroundColor: AppColors.dark,
-      body: Center(
-        child: FadeTransition(
-          opacity: _animacaoOpacidade,
-          child: ScaleTransition(
-            scale: _animacaoEscala,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 128,
-                  height: 128,
-                  decoration: BoxDecoration(
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: Image.asset(
-                    'assets/images/logo_simbolo_branco.png',
-                    width: 128,
-                    height: 128,
-                  ),
+      body: Stack(
+        children: [
+          Center(
+            child: FadeTransition(
+              opacity: _animacaoOpacidade,
+              child: ScaleTransition(
+                scale: _animacaoEscala,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Image.asset(
+                      'assets/images/logo_simbolo_branco.png',
+                      width: 80,
+                      height: 80,
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'workin',
+                      style: TextStyle(
+                        fontSize: 32,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        letterSpacing: -1,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 20),
-                const Text(
-                  'workin.',
-                  style: TextStyle(
-                    fontSize: 36,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    letterSpacing: -1,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'SERVIÇOS · SOB MEDIDA · PERTO DE VOCÊ',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textTertiary,
-                    letterSpacing: 2,
-                  ),
-                ),
-                const SizedBox(height: 60),
-                const SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
+          Positioned(
+            bottom: bottomPad + 32,
+            left: 0,
+            right: 0,
+            child: FadeTransition(
+              opacity: _animacaoOpacidade,
+              child: const Text(
+                'Serviços de confiança, perto de você',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textTertiary,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

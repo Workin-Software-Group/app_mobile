@@ -39,7 +39,7 @@ class AppButton extends StatelessWidget {
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
         style: ElevatedButton.styleFrom(
-          backgroundColor: backgroundColor ?? AppColors.primary,
+          backgroundColor: backgroundColor ?? AppColors.dark,
           foregroundColor: foregroundColor ?? Colors.white,
         ),
         child: _conteudo(context),

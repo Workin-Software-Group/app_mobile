@@ -118,7 +118,7 @@ class _AgendaHomeCardState extends ConsumerState<AgendaHomeCard> {
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           decoration: BoxDecoration(
                             color: isSel
-                                ? AppColors.primary
+                                ? AppColors.dark
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -130,7 +130,7 @@ class _AgendaHomeCardState extends ConsumerState<AgendaHomeCard> {
                                   fontSize: 9,
                                   fontWeight: FontWeight.w700,
                                   color: isSel
-                                      ? AppColors.dark
+                                      ? Colors.white
                                       : AppColors.textTertiary,
                                 ),
                               ),
@@ -141,7 +141,7 @@ class _AgendaHomeCardState extends ConsumerState<AgendaHomeCard> {
                                   fontSize: 14,
                                   fontWeight: FontWeight.w800,
                                   color: isSel
-                                      ? AppColors.dark
+                                      ? Colors.white
                                       : isToday
                                       ? AppColors.primary
                                       : AppColors.textPrimary,
@@ -154,7 +154,7 @@ class _AgendaHomeCardState extends ConsumerState<AgendaHomeCard> {
                                 decoration: BoxDecoration(
                                   color: hasEvents
                                       ? (isSel
-                                            ? AppColors.dark
+                                            ? Colors.white
                                             : AppColors.primary)
                                       : Colors.transparent,
                                   shape: BoxShape.circle,
@@ -222,6 +222,10 @@ class _AgendaHomeCardState extends ConsumerState<AgendaHomeCard> {
                               onPressed: () => showAgendarServicoSheet(
                                 context,
                                 initialDate: _selected,
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.dark,
+                                foregroundColor: Colors.white,
                               ),
                               child: const Text('Agendar'),
                             ),

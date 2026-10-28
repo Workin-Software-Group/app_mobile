@@ -500,12 +500,12 @@ class _PendingOrderCard extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.12),
+                  color: AppColors.surfaceVariant,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const WorkinIcon(
                   WorkinIcons.ampulheta,
-                  color: AppColors.primary,
+                  color: AppColors.textSecondary,
                 ),
               ),
               const SizedBox(width: 12),
@@ -590,14 +590,15 @@ class _PendingOrderCard extends StatelessWidget {
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: () => context.push('/client/requests'),
-              // Botão roxo: recorte na cor do botão.
               icon: WorkinIcon(
                 WorkinIcons.prancheta,
                 size: 18,
-                maskColor: AppColors.primary,
+                maskColor: AppColors.dark,
               ),
               label: const Text('Ver solicitações'),
               style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.dark,
+                foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 13),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
