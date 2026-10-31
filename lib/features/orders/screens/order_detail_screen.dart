@@ -353,25 +353,27 @@ class _PersonCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          if (chatIdentifier != null) ...[
-            _RoundAction(
-              icon: Icons.chat_bubble_outline_rounded,
-              tooltip: 'Mensagem',
-              onTap: () => context.push(
-                '/chat/${Uri.encodeComponent(chatIdentifier)}',
-                extra: {
-                  'otherName': otherName,
-                  'otherPhoto': otherPhoto,
-                  'codigoOs': codigoOs ?? '',
-                  'souPrestador': showSolicitanteStyle,
-                },
-              ),
-            ),
-            const SizedBox(width: 8),
-          ],
-          const _RoundAction(
-            icon: Icons.phone_outlined,
-            tooltip: 'Ligar',
+          _RoundAction(
+            icon: Icons.chat_bubble_outline_rounded,
+            tooltip: 'Mensagem',
+            onTap: chatIdentifier == null
+                // O chat só é criado quando o pagamento é confirmado.
+                ? () => ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'O chat é liberado após a confirmação do pagamento.',
+                      ),
+                    ),
+                  )
+                : () => context.push(
+                    '/chat/${Uri.encodeComponent(chatIdentifier)}',
+                    extra: {
+                      'otherName': otherName,
+                      'otherPhoto': otherPhoto,
+                      'codigoOs': codigoOs ?? '',
+                      'souPrestador': showSolicitanteStyle,
+                    },
+                  ),
           ),
         ],
     );

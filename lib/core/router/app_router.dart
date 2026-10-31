@@ -114,11 +114,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                   servicoTitulo: state.uri.queryParameters['servicoTitulo'],
                 ),
               ),
-              GoRoute(
-                path: ':id',
-                builder: (_, state) =>
-                    RequestDetailScreen(requestId: state.pathParameters['id']!),
-              ),
             ],
           ),
           GoRoute(
@@ -151,12 +146,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/provider/orders',
             builder: (_, _) => const OrdersListScreen(isProvider: true),
-          ),
-          GoRoute(
-            path: '/provider/requests/:id',
-            builder: (_, state) => ProviderRequestDetailScreen(
-              requestId: state.pathParameters['id']!,
-            ),
           ),
           GoRoute(
             path: '/provider/messages',
@@ -202,6 +191,19 @@ final routerProvider = Provider<GoRouter>((ref) {
             fotoInicial: extra?['foto'] as String?,
           );
         },
+      ),
+      // Detalhes fora do shell: abertos por push de rotas fora dele
+      // (ex.: notificações), igual às rotas de OS.
+      GoRoute(
+        path: '/client/requests/:id',
+        builder: (_, state) =>
+            RequestDetailScreen(requestId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/provider/requests/:id',
+        builder: (_, state) => ProviderRequestDetailScreen(
+          requestId: state.pathParameters['id']!,
+        ),
       ),
       GoRoute(
         path: '/client/orders/:id',

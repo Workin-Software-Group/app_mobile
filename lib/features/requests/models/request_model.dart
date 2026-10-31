@@ -19,6 +19,7 @@ class RequestModel {
   final DateTime? criadoEm;
   final int? totalPropostas;
   final String? minhaPropostaId;
+  final List<String> fotos;
 
   const RequestModel({
     required this.id,
@@ -39,6 +40,7 @@ class RequestModel {
     this.criadoEm,
     this.totalPropostas,
     this.minhaPropostaId,
+    this.fotos = const [],
   });
 
   factory RequestModel.fromJson(Map<String, dynamic> json) {
@@ -67,6 +69,11 @@ class RequestModel {
       criadoEm: _asDateTime(json['criado_em']),
       totalPropostas: _asNullableInt(json['total_propostas']),
       minhaPropostaId: _asNullableString(minhaProposta?['id']),
+      fotos: [
+        if (json['fotos'] is List)
+          for (final f in json['fotos'] as List)
+            if (f != null && f.toString().isNotEmpty) f.toString(),
+      ],
     );
   }
 

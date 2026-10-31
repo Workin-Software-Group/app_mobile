@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/speech/voice_dictation.dart';
 import '../../../core/widgets/home_notice.dart';
+import '../../../core/widgets/kyc_banner.dart';
 import '../../../core/widgets/voice_input_button.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../notifications/widgets/notification_bell_icon.dart';
@@ -301,6 +302,10 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                       },
                     ),
                     const SizedBox(height: 12),
+                    const KycBanner(
+                      textoAprovacao:
+                          'Sem ela você não consegue publicar solicitações.',
+                    ),
                     const _PremiumOfferCard(),
                     const SizedBox(height: 20),
                     _CategorySection(

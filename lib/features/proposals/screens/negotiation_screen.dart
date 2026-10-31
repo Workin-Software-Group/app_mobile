@@ -187,13 +187,6 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
           'mensagem': _msgCtrl.text.trim(),
         },
       );
-      _valorCtrl.clear();
-      _msgCtrl.clear();
-      setState(() {
-        _showCounter = false;
-      });
-      ref.invalidate(proposalHistoryProvider(widget.proposalId));
-      _scrollBottom();
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -203,9 +196,19 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
           ),
         );
       }
-    } finally {
       if (mounted) setState(() => _isLoading = false);
+      return;
     }
+    // Enviada com sucesso: daqui em diante nada pode virar "erro de envio".
+    ref.invalidate(proposalHistoryProvider(widget.proposalId));
+    if (!mounted) return;
+    _valorCtrl.clear();
+    _msgCtrl.clear();
+    setState(() {
+      _showCounter = false;
+      _isLoading = false;
+    });
+    _scrollBottom();
   }
 
   Future<bool> _confirm(String title, String body) async {
@@ -514,39 +517,6 @@ class _NegoBubble extends StatelessWidget {
                           height: 1.4,
                         ),
                       ),
-                      // Banner garantia (só no provider)
-                      if (isProvider && isLast) ...[
-                        const SizedBox(height: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              WorkinIcon(
-                                WorkinIcons.check,
-                                size: 14,
-                                color: AppColors.success,
-                              ),
-                              SizedBox(width: 6),
-                              Text(
-                                'Inclui garantia 90 dias',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.white70,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),

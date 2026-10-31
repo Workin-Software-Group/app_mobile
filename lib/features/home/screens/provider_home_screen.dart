@@ -6,6 +6,7 @@ import '../../../core/utils/categoria_icone.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/home_notice.dart';
+import '../../../core/widgets/kyc_banner.dart';
 import '../../../core/widgets/workin_icon.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../notifications/widgets/notification_bell_icon.dart';
@@ -243,24 +244,10 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                       ),
 
                     // ── Verificação (KYC) ───────────────────────────────
-                    if (homeAsync.valueOrNull case final d?
-                        when d.kycStatus != 'APROVADO')
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 24),
-                        child: d.kycStatus == 'PENDENTE'
-                            ? const BannerDestaque(
-                                icone: WorkinIcons.ampulheta,
-                                titulo: 'Verificação em análise',
-                                texto: 'Aprovação em até 2 dias úteis',
-                              )
-                            : BannerDestaque(
-                                titulo: 'Complete sua verificação',
-                                texto:
-                                    'Envie seus documentos para receber pagamentos.',
-                                acao: 'Verificar agora',
-                                onAcao: () => context.push('/onboarding/kyc'),
-                              ),
-                      ),
+                    const KycBanner(
+                      textoAprovacao:
+                          'Sem ela você não envia propostas nem recebe pagamentos.',
+                    ),
 
                     // ── Solicitações em aberto ──────────────────────────
                     homeAsync.when(

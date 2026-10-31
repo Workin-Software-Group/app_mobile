@@ -13,6 +13,7 @@ import '../../../core/widgets/solicitante_info.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../models/request_model.dart';
 import '../services/request_response_parser.dart';
+import '../widgets/fotos_solicitacao.dart';
 import '../../../core/widgets/workin_icon.dart';
 
 final _providerRequestDetailProvider =
@@ -133,6 +134,7 @@ class _DetailBody extends StatelessWidget {
                     color: AppColors.textSecondary,
                   ),
                 ),
+                FotosSolicitacao(fotos: request.fotos),
                 const SizedBox(height: 20),
 
                 _RequesterCard(
