@@ -405,7 +405,7 @@ class _Header extends StatelessWidget {
               IconButton(
                 tooltip: 'Denunciar perfil',
                 onPressed: () => _showReportSheet(context),
-                icon: const Icon(Icons.more_horiz_rounded),
+                icon: const Icon(Icons.flag_outlined),
                 padding: EdgeInsets.zero,
                 alignment: Alignment.centerRight,
               ),

@@ -129,24 +129,6 @@ class _ProfessionalProfileScreenState
     }
   }
 
-  int _percentualCompleto(String? foto) {
-    final itens = [
-      (foto ?? '').trim().isNotEmpty,
-      _profissaoCtrl.text.trim().isNotEmpty,
-      _sobreMimCtrl.text.trim().isNotEmpty,
-      _categoriaIds.isNotEmpty,
-    ];
-    return (itens.where((e) => e).length * 100 / itens.length).round();
-  }
-
-  String _dicaCompletude(String? foto) {
-    if ((foto ?? '').trim().isEmpty) return 'Adicione uma foto de perfil';
-    if (_profissaoCtrl.text.trim().isEmpty) return 'Informe sua profissão';
-    if (_sobreMimCtrl.text.trim().isEmpty) return 'Escreva sobre você';
-    if (_categoriaIds.isEmpty) return 'Selecione suas especialidades';
-    return 'Seu perfil está completo';
-  }
-
   String _iniciaisDe(String nome) {
     final partes = nome.trim().split(RegExp(r'\s+'));
     if (partes.length >= 2) {
@@ -415,14 +397,6 @@ class _ProfessionalProfileScreenState
                         ],
                       ),
                       const SizedBox(height: 20),
-
-                      if (!widget.isOnboarding) ...[
-                        _CompletudeCard(
-                          percentual: _percentualCompleto(user?.fotoPerfil),
-                          dica: _dicaCompletude(user?.fotoPerfil),
-                        ),
-                        const SizedBox(height: 24),
-                      ],
 
                       // ── Sobre mim ───────────────────────────────────────
                       const _SecaoLabel('SOBRE MIM'),
@@ -2414,53 +2388,6 @@ class _EspChip extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-// ── SecaoLabel ────────────────────────────────────────────────────────────────
-class _CompletudeCard extends StatelessWidget {
-  final int percentual;
-  final String dica;
-
-  const _CompletudeCard({required this.percentual, required this.dica});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Perfil $percentual% completo',
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: percentual / 100,
-              minHeight: 6,
-              color: AppColors.dark,
-              backgroundColor: AppColors.border,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            dica,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
       ),
     );
   }

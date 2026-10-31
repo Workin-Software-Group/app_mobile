@@ -9,6 +9,7 @@ import '../../../core/widgets/status_chip.dart';
 import '../../proposals/models/proposal_model.dart';
 import '../models/request_model.dart';
 import '../services/request_response_parser.dart';
+import '../widgets/fotos_solicitacao.dart';
 import '../../../core/widgets/workin_icon.dart';
 
 final requestDetailProvider = FutureProvider.family<RequestModel, String>((
@@ -168,6 +169,7 @@ class _RequestDetailBodyState extends ConsumerState<_RequestDetailBody> {
                   color: AppColors.textSecondary,
                 ),
               ),
+              FotosSolicitacao(fotos: request.fotos),
               const SizedBox(height: 22),
               _InfoCard(
                 children: [
@@ -501,6 +503,8 @@ class _ProposalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final providerName = proposal.prestadorNome ?? 'Prestador';
+    final negociavel =
+        proposal.status == 'ENVIADA' || proposal.status == 'CONTRAPROPOSTA';
     return Material(
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(14),
@@ -562,18 +566,18 @@ class _ProposalCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              const Row(
+              Row(
                 children: [
                   Text(
-                    'Negociar ou aceitar',
-                    style: TextStyle(
+                    negociavel ? 'Negociar ou aceitar' : 'Ver histórico',
+                    style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
                       color: AppColors.primary,
                     ),
                   ),
-                  SizedBox(width: 4),
-                  WorkinIcon(
+                  const SizedBox(width: 4),
+                  const WorkinIcon(
                     WorkinIcons.avancar,
                     size: 16,
                     color: AppColors.primary,

@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
@@ -55,6 +58,8 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
   String _urgencia = 'MEDIA';
   bool _isLoading = false;
   int _descLen = 0;
+  static const _maxFotos = 5;
+  final List<XFile> _fotos = [];
 
   @override
   void initState() {
@@ -89,6 +94,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     setState(() => _isLoading = true);
     try {
       final prestadorId = widget.prestadorId?.trim();
+      final fotos = await _enviarFotos();
       await ApiClient.dio.post(
         '/requests',
         data: {
@@ -99,6 +105,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
           'urgencia': _urgencia,
           if (prestadorId != null && prestadorId.isNotEmpty)
             'prestador_id': prestadorId,
+          if (fotos.isNotEmpty) 'fotos': fotos,
         },
       );
       if (mounted) {
@@ -124,6 +131,81 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  Future<void> _escolherFoto() async {
+    final origem = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Tirar foto'),
+              onTap: () => Navigator.pop(context, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Escolher da galeria'),
+              onTap: () => Navigator.pop(context, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (origem == null) return;
+    try {
+      final picker = ImagePicker();
+      final restantes = _maxFotos - _fotos.length;
+      final List<XFile> novas;
+      if (origem == ImageSource.camera) {
+        final foto = await picker.pickImage(
+          source: origem,
+          maxWidth: 1600,
+          maxHeight: 1600,
+          imageQuality: 82,
+        );
+        novas = foto == null ? const [] : [foto];
+      } else {
+        novas = await picker.pickMultiImage(
+          maxWidth: 1600,
+          maxHeight: 1600,
+          imageQuality: 82,
+        );
+      }
+      // O que passar do limite é descartado.
+      if (mounted) setState(() => _fotos.addAll(novas.take(restantes)));
+    } catch (_) {
+      if (mounted) {
+        _showSnack('Nao foi possivel acessar a foto.', isError: true);
+      }
+    }
+  }
+
+  /// Envia as fotos escolhidas e devolve os caminhos a gravar.
+  Future<List<String>> _enviarFotos() async {
+    final paths = <String>[];
+    for (final foto in _fotos) {
+      final res = await ApiClient.dio.post(
+        '/requests/upload',
+        data: FormData.fromMap({
+          'file': MultipartFile.fromBytes(
+            await foto.readAsBytes(),
+            filename: foto.name.isNotEmpty ? foto.name : 'solicitacao.jpg',
+          ),
+        }),
+      );
+      final corpo = res.data;
+      final dados = corpo is Map ? corpo['data'] ?? corpo : null;
+      final path = dados is Map ? dados['path']?.toString() : null;
+      if (path == null || path.isEmpty) {
+        throw const FormatException('Upload sem caminho.');
+      }
+      paths.add(path);
+    }
+    return paths;
   }
 
   String _submitErrorMessage(DioException e) {
@@ -582,6 +664,75 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
             ),
             const SizedBox(height: 20),
 
+            // ── FOTO (opcional) ───────────────────────────
+            _FieldLabel('FOTOS DO SERVIÇO (OPCIONAL · ATÉ $_maxFotos)'),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 96,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (final (i, foto) in _fotos.indexed)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: Image.file(
+                              File(foto.path),
+                              width: 96,
+                              height: 96,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          Positioned(
+                            top: 2,
+                            right: 2,
+                            child: InkWell(
+                              onTap: _isLoading
+                                  ? null
+                                  : () => setState(() => _fotos.removeAt(i)),
+                              child: const CircleAvatar(
+                                radius: 11,
+                                backgroundColor: Colors.black54,
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  size: 14,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (_fotos.length < _maxFotos)
+                    InkWell(
+                      onTap: _isLoading ? null : _escolherFoto,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        width: 96,
+                        height: 96,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: const Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.add_a_photo_outlined),
+                            SizedBox(height: 4),
+                            Text('Adicionar', style: TextStyle(fontSize: 12)),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+
             // ── URGÊNCIA ──────────────────────────────────
             const _FieldLabel('URGÊNCIA'),
             const SizedBox(height: 8),
@@ -786,13 +937,20 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openAiAssistant(categories),
-        backgroundColor: AppColors.dark,
-        foregroundColor: AppColors.primary,
-        elevation: 3,
-        icon: const WorkinIcon(WorkinIcons.ia),
-        label: const Text('IA', style: TextStyle(fontWeight: FontWeight.w800)),
+      // Sobe o botão acima da barra flutuante do shell (64px + margem).
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(bottom: 80),
+        child: FloatingActionButton.extended(
+          onPressed: () => _openAiAssistant(categories),
+          backgroundColor: AppColors.dark,
+          foregroundColor: AppColors.primary,
+          elevation: 3,
+          icon: const WorkinIcon(WorkinIcons.ia),
+          label: const Text(
+            'IA',
+            style: TextStyle(fontWeight: FontWeight.w800),
+          ),
+        ),
       ),
     );
   }
