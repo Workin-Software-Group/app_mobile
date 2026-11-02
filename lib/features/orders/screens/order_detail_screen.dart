@@ -9,7 +9,6 @@ import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../models/order_model.dart';
 import '../providers/order_detail_provider.dart';
-import '../providers/ordens_pagas.dart';
 import '../services/order_schedule_service.dart';
 import '../../schedule/providers/schedule_provider.dart';
 import 'orders_list_screen.dart';
@@ -115,7 +114,6 @@ class OrderDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final orderAsync = ref.watch(orderDetailProvider(orderId));
-    final pagasLocalmente = ref.watch(ordensPagasLocalmenteProvider);
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -136,12 +134,6 @@ class OrderDetailScreen extends ConsumerWidget {
             loading: () => const SizedBox(),
             error: (_, _) => const SizedBox(),
             data: (order) {
-              order = statusAposPagamentoLocal(
-                order,
-                pagasLocalmente,
-                routeId: orderId,
-                isProvider: isProvider,
-              );
               final canCancel = [
                 'AGUARDANDO_PAGAMENTO',
                 'PAGAMENTO_CONFIRMADO',
@@ -222,12 +214,7 @@ class OrderDetailScreen extends ConsumerWidget {
         ),
         data: (order) => _OrderDetailBody(
           orderId: orderId,
-          order: statusAposPagamentoLocal(
-            order,
-            pagasLocalmente,
-            routeId: orderId,
-            isProvider: isProvider,
-          ),
+          order: order,
           isProvider: isProvider,
         ),
       ),
@@ -323,59 +310,59 @@ class _PersonCard extends StatelessWidget {
     final chatIdentifier = chatId;
     return Row(
       children: [
-          AppAvatar(name: name, imageUrl: photo, radius: 24),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+        AppAvatar(name: name, imageUrl: photo, radius: 24),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 15,
+                ),
+              ),
+              if (subtitle != null)
                 Text(
-                  name,
-                  maxLines: 1,
+                  subtitle!,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 15,
+                    fontSize: 13,
+                    height: 1.3,
+                    color: AppColors.textSecondary,
                   ),
                 ),
-                if (subtitle != null)
-                  Text(
-                    subtitle!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      height: 1.3,
-                      color: AppColors.textSecondary,
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        _RoundAction(
+          icon: Icons.chat_bubble_outline_rounded,
+          tooltip: 'Mensagem',
+          onTap: chatIdentifier == null
+              // O chat só é criado quando o pagamento é confirmado.
+              ? () => ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'O chat é liberado após a confirmação do pagamento.',
                     ),
                   ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          _RoundAction(
-            icon: Icons.chat_bubble_outline_rounded,
-            tooltip: 'Mensagem',
-            onTap: chatIdentifier == null
-                // O chat só é criado quando o pagamento é confirmado.
-                ? () => ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'O chat é liberado após a confirmação do pagamento.',
-                      ),
-                    ),
-                  )
-                : () => context.push(
-                    '/chat/${Uri.encodeComponent(chatIdentifier)}',
-                    extra: {
-                      'otherName': otherName,
-                      'otherPhoto': otherPhoto,
-                      'codigoOs': codigoOs ?? '',
-                      'souPrestador': showSolicitanteStyle,
-                    },
-                  ),
-          ),
-        ],
+                )
+              : () => context.push(
+                  '/chat/${Uri.encodeComponent(chatIdentifier)}',
+                  extra: {
+                    'otherName': otherName,
+                    'otherPhoto': otherPhoto,
+                    'codigoOs': codigoOs ?? '',
+                    'souPrestador': showSolicitanteStyle,
+                  },
+                ),
+        ),
+      ],
     );
   }
 }
@@ -393,9 +380,7 @@ class _RoundAction extends StatelessWidget {
       message: tooltip,
       child: Material(
         color: AppColors.surface,
-        shape: const CircleBorder(
-          side: BorderSide(color: Color(0xFFE0E0DC)),
-        ),
+        shape: const CircleBorder(side: BorderSide(color: Color(0xFFE0E0DC))),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
@@ -677,10 +662,7 @@ class _LivePill extends StatelessWidget {
           Container(
             width: 6,
             height: 6,
-            decoration: BoxDecoration(
-              color: dot,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
           ),
           const SizedBox(width: 6),
           Text(
@@ -1073,14 +1055,7 @@ class _ActionButtonState extends ConsumerState<_ActionButton> {
   }
 
   void _openPayment() {
-    final orderId = Uri.encodeComponent(widget.orderId);
-    final query = Uri(
-      queryParameters: {
-        'valor': widget.order.valorFinal.toString(),
-        'titulo': widget.order.servicoTitulo ?? 'Serviço',
-      },
-    ).query;
-    context.push('/payment/$orderId?$query');
+    context.push('/payment/${Uri.encodeComponent(widget.orderId)}');
   }
 
   String _successMessage(String endpoint) => switch (endpoint) {
@@ -1092,16 +1067,10 @@ class _ActionButtonState extends ConsumerState<_ActionButton> {
 
   @override
   Widget build(BuildContext context) {
-    final pagas = ref.watch(ordensPagasLocalmenteProvider);
     final status = ref
         .watch(orderDetailProvider(widget.orderId))
         .when(
-          data: (order) => statusAposPagamentoLocal(
-            order,
-            pagas,
-            routeId: widget.orderId,
-            isProvider: widget.isProvider,
-          ).status,
+          data: (order) => order.status,
           loading: () => widget.order.status,
           error: (_, _) => widget.order.status,
         );
