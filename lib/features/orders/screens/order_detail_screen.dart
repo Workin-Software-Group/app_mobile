@@ -9,7 +9,6 @@ import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../models/order_model.dart';
 import '../providers/order_detail_provider.dart';
-import '../providers/ordens_pagas.dart';
 import '../services/order_schedule_service.dart';
 import '../../schedule/providers/schedule_provider.dart';
 import 'orders_list_screen.dart';
@@ -115,7 +114,6 @@ class OrderDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final orderAsync = ref.watch(orderDetailProvider(orderId));
-    final pagasLocalmente = ref.watch(ordensPagasLocalmenteProvider);
 
     return Scaffold(
       backgroundColor: AppColors.surface,
@@ -136,13 +134,8 @@ class OrderDetailScreen extends ConsumerWidget {
             loading: () => const SizedBox(),
             error: (_, _) => const SizedBox(),
             data: (order) {
-              order = statusAposPagamentoLocal(
-                order,
-                pagasLocalmente,
-                routeId: orderId,
-                isProvider: isProvider,
-              );
               final canCancel = [
+                'AGUARDANDO_AGENDAMENTO',
                 'AGUARDANDO_PAGAMENTO',
                 'PAGAMENTO_CONFIRMADO',
                 'AGENDADO',
@@ -222,12 +215,7 @@ class OrderDetailScreen extends ConsumerWidget {
         ),
         data: (order) => _OrderDetailBody(
           orderId: orderId,
-          order: statusAposPagamentoLocal(
-            order,
-            pagasLocalmente,
-            routeId: orderId,
-            isProvider: isProvider,
-          ),
+          order: order,
           isProvider: isProvider,
         ),
       ),
@@ -323,59 +311,57 @@ class _PersonCard extends StatelessWidget {
     final chatIdentifier = chatId;
     return Row(
       children: [
-          AppAvatar(name: name, imageUrl: photo, radius: 24),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+        AppAvatar(name: name, imageUrl: photo, radius: 24),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 15,
+                ),
+              ),
+              if (subtitle != null)
                 Text(
-                  name,
-                  maxLines: 1,
+                  subtitle!,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 15,
+                    fontSize: 13,
+                    height: 1.3,
+                    color: AppColors.textSecondary,
                   ),
                 ),
-                if (subtitle != null)
-                  Text(
-                    subtitle!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      height: 1.3,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-              ],
-            ),
+            ],
           ),
-          const SizedBox(width: 8),
-          _RoundAction(
-            icon: Icons.chat_bubble_outline_rounded,
-            tooltip: 'Mensagem',
-            onTap: chatIdentifier == null
-                // O chat só é criado quando o pagamento é confirmado.
-                ? () => ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'O chat é liberado após a confirmação do pagamento.',
-                      ),
-                    ),
-                  )
-                : () => context.push(
-                    '/chat/${Uri.encodeComponent(chatIdentifier)}',
-                    extra: {
-                      'otherName': otherName,
-                      'otherPhoto': otherPhoto,
-                      'codigoOs': codigoOs ?? '',
-                      'souPrestador': showSolicitanteStyle,
-                    },
+        ),
+        const SizedBox(width: 8),
+        _RoundAction(
+          icon: Icons.chat_bubble_outline_rounded,
+          tooltip: 'Mensagem',
+          onTap: chatIdentifier == null
+              // O chat nasce com a OS; só OS muito antigas podem não ter.
+              ? () => ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('O chat desta OS ainda não está disponível.'),
                   ),
-          ),
-        ],
+                )
+              : () => context.push(
+                  '/chat/${Uri.encodeComponent(chatIdentifier)}',
+                  extra: {
+                    'otherName': otherName,
+                    'otherPhoto': otherPhoto,
+                    'codigoOs': codigoOs ?? '',
+                    'souPrestador': showSolicitanteStyle,
+                  },
+                ),
+        ),
+      ],
     );
   }
 }
@@ -393,9 +379,7 @@ class _RoundAction extends StatelessWidget {
       message: tooltip,
       child: Material(
         color: AppColors.surface,
-        shape: const CircleBorder(
-          side: BorderSide(color: Color(0xFFE0E0DC)),
-        ),
+        shape: const CircleBorder(side: BorderSide(color: Color(0xFFE0E0DC))),
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onTap,
@@ -516,21 +500,27 @@ _OrderTrack _orderTrack(OrderModel order, {required bool isProvider}) {
   final alert = order.status == 'CANCELADO' || order.status == 'EM_DISPUTA';
 
   final segundo = switch (order.status) {
+    'AGUARDANDO_AGENDAMENTO' => 'Aguardando agendamento',
     'AGUARDANDO_PAGAMENTO' => 'Aguardando pagamento',
     'PAGAMENTO_CONFIRMADO' => 'Pagamento confirmado',
     'AGENDADO' => hoje ? 'A caminho' : 'Agendado',
     _ => 'A caminho',
   };
   final active = switch (order.status) {
-    'AGUARDANDO_PAGAMENTO' || 'PAGAMENTO_CONFIRMADO' || 'AGENDADO' => 1,
+    'AGUARDANDO_AGENDAMENTO' ||
+    'AGUARDANDO_PAGAMENTO' ||
+    'PAGAMENTO_CONFIRMADO' ||
+    'AGENDADO' => 1,
     'EM_ANDAMENTO' => 2,
     'CONCLUIDO' => 3,
     'FINALIZADO' => 4,
     _ => 0,
   };
   final title = switch (order.status) {
+    'AGUARDANDO_AGENDAMENTO' =>
+      isProvider ? 'Agende o serviço' : 'Aguardando agendamento',
     'AGUARDANDO_PAGAMENTO' =>
-      isProvider ? 'Aguardando o pagamento' : 'Pagamento pendente',
+      isProvider ? 'Aguardando o pagamento' : 'Pague para confirmar',
     'PAGAMENTO_CONFIRMADO' => 'Pagamento confirmado',
     'AGENDADO' =>
       hoje && primeiro.isNotEmpty
@@ -544,10 +534,17 @@ _OrderTrack _orderTrack(OrderModel order, {required bool isProvider}) {
     _ => order.servicoTitulo ?? 'Acompanhamento',
   };
   final subtitle = switch (order.status) {
+    'AGUARDANDO_AGENDAMENTO' =>
+      isProvider
+          ? 'Combine o horário com o cliente pelo chat e marque a data.'
+          : 'Combine o horário pelo chat. O prestador vai marcar a data.',
     'AGUARDANDO_PAGAMENTO' =>
       isProvider
-          ? 'O serviço segue assim que o cliente confirmar o pagamento.'
-          : 'Confirme o pagamento para o prestador seguir com o serviço.',
+          ? 'O agendamento é confirmado quando o cliente pagar.'
+          : agendada == null
+          ? 'Faça o pagamento para confirmar o agendamento.'
+          : 'Marcado para ${AppFormatters.dateTimeCompact(agendada)}. '
+                'Pague até lá, senão a OS é cancelada.',
     'PAGAMENTO_CONFIRMADO' =>
       isProvider
           ? 'Combine o horário com o cliente.'
@@ -569,6 +566,7 @@ _OrderTrack _orderTrack(OrderModel order, {required bool isProvider}) {
     _ => order.servicoTitulo ?? '',
   };
   final pill = switch (order.status) {
+    'AGUARDANDO_AGENDAMENTO' => 'Aguardando agendamento',
     'AGUARDANDO_PAGAMENTO' => 'Aguardando pagamento',
     'AGENDADO' when hoje => 'Ao vivo',
     'EM_ANDAMENTO' => 'Ao vivo',
@@ -577,7 +575,11 @@ _OrderTrack _orderTrack(OrderModel order, {required bool isProvider}) {
     _ => AppFormatters.statusLabel(order.status),
   };
   final horaDoSegundo = switch (order.status) {
-    'AGENDADO' || 'EM_ANDAMENTO' || 'CONCLUIDO' || 'FINALIZADO' => horaAgenda,
+    'AGUARDANDO_PAGAMENTO' ||
+    'AGENDADO' ||
+    'EM_ANDAMENTO' ||
+    'CONCLUIDO' ||
+    'FINALIZADO' => horaAgenda,
     _ => null,
   };
 
@@ -677,10 +679,7 @@ class _LivePill extends StatelessWidget {
           Container(
             width: 6,
             height: 6,
-            decoration: BoxDecoration(
-              color: dot,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
           ),
           const SizedBox(width: 6),
           Text(
@@ -1073,14 +1072,7 @@ class _ActionButtonState extends ConsumerState<_ActionButton> {
   }
 
   void _openPayment() {
-    final orderId = Uri.encodeComponent(widget.orderId);
-    final query = Uri(
-      queryParameters: {
-        'valor': widget.order.valorFinal.toString(),
-        'titulo': widget.order.servicoTitulo ?? 'Serviço',
-      },
-    ).query;
-    context.push('/payment/$orderId?$query');
+    context.push('/payment/${Uri.encodeComponent(widget.orderId)}');
   }
 
   String _successMessage(String endpoint) => switch (endpoint) {
@@ -1092,16 +1084,10 @@ class _ActionButtonState extends ConsumerState<_ActionButton> {
 
   @override
   Widget build(BuildContext context) {
-    final pagas = ref.watch(ordensPagasLocalmenteProvider);
     final status = ref
         .watch(orderDetailProvider(widget.orderId))
         .when(
-          data: (order) => statusAposPagamentoLocal(
-            order,
-            pagas,
-            routeId: widget.orderId,
-            isProvider: widget.isProvider,
-          ).status,
+          data: (order) => order.status,
           loading: () => widget.order.status,
           error: (_, _) => widget.order.status,
         );
@@ -1163,14 +1149,16 @@ class _ActionButtonState extends ConsumerState<_ActionButton> {
   (String?, String?) _buttonConfig(String status) {
     if (widget.isProvider) {
       return switch (status) {
+        'AGUARDANDO_AGENDAMENTO' ||
         'PAGAMENTO_CONFIRMADO' => ('Agendar serviço', 'schedule'),
+        'AGUARDANDO_PAGAMENTO' => ('Alterar data', 'schedule'),
         'AGENDADO' => ('Marcar chegada ao local ✓', 'start'),
         'EM_ANDAMENTO' => ('Marcar como concluído ✓', 'complete'),
         _ => (null, null),
       };
     } else {
       return switch (status) {
-        'AGUARDANDO_PAGAMENTO' => ('Realizar pagamento', 'payment'),
+        'AGUARDANDO_PAGAMENTO' => ('Pagar e confirmar agendamento', 'payment'),
         'CONCLUIDO' => ('Aprovar conclusão ✓', 'approve'),
         _ => (null, null),
       };

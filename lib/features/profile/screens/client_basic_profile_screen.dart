@@ -6,6 +6,7 @@ import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/unidades_federativas.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/utils/document_validators.dart';
 import '../../../core/widgets/onboarding_progress.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -107,6 +108,7 @@ class _ClientBasicProfileScreenState
     final digits = (value ?? '').replaceAll(RegExp(r'\D'), '');
     if (digits.isEmpty) return 'Informe seu CPF';
     if (digits.length != 11) return 'O CPF deve ter 11 n\u00fameros';
+    if (!DocumentValidators.isValidCpf(digits)) return 'CPF inv\u00e1lido';
     return null;
   }
 

@@ -43,6 +43,7 @@ class StatusChip extends StatelessWidget {
       'ACEITA' => (AppColors.success, AppColors.successLight),
       'RECUSADA' => (AppColors.error, AppColors.errorLight),
       'CONTRAPROPOSTA' => (AppColors.warning, AppColors.warningLight),
+      'AGUARDANDO_AGENDAMENTO' => (AppColors.info, AppColors.infoLight),
       'AGUARDANDO_PAGAMENTO' => (AppColors.warning, AppColors.warningLight),
       'PAGAMENTO_CONFIRMADO' => (AppColors.success, AppColors.successLight),
       'PENDENTE' => (AppColors.warning, AppColors.warningLight),

@@ -42,3 +42,9 @@ android {
 flutter {
     source = "../.."
 }
+
+// Push (FCM): só ativa com o google-services.json do Firebase em android/app/.
+// Sem o arquivo o app compila normalmente, com push desligado.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}

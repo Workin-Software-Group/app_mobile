@@ -14,28 +14,21 @@ import '../../requests/utils/agrupar_por_dia.dart';
 import '../../requests/widgets/solicitacoes_widgets.dart';
 import '../models/order_model.dart';
 import '../widgets/ordens_widgets.dart';
-import '../providers/ordens_pagas.dart';
 import '../services/order_response_parser.dart';
 import '../../../core/widgets/workin_icon.dart';
 
 final ordersProvider =
     FutureProvider.family<List<OrderModel>, ({bool isProvider, String status})>(
       (ref, filter) async {
-        final pagas = ref.watch(ordensPagasLocalmenteProvider);
         final params = <String, dynamic>{
           'role': filter.isProvider ? 'provider' : 'client',
           if (filter.status.isNotEmpty) 'status': filter.status,
         };
         final res = await ApiClient.dio.get('/orders', queryParameters: params);
-        return parseOrderList(res.data, 'orders')
-            .map((json) {
-              return statusAposPagamentoLocal(
-                OrderModel.fromJson(json),
-                pagas,
-                isProvider: filter.isProvider,
-              );
-            })
-            .toList(growable: false);
+        return parseOrderList(
+          res.data,
+          'orders',
+        ).map(OrderModel.fromJson).toList(growable: false);
       },
     );
 
@@ -109,7 +102,7 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> {
   static const _tabs = [
     (
       'Ativas',
-      'AGUARDANDO_PAGAMENTO,PAGAMENTO_CONFIRMADO,AGENDADO,EM_ANDAMENTO,CONCLUIDO,EM_DISPUTA',
+      'AGUARDANDO_AGENDAMENTO,AGUARDANDO_PAGAMENTO,PAGAMENTO_CONFIRMADO,AGENDADO,EM_ANDAMENTO,CONCLUIDO,EM_DISPUTA',
       'ativa',
     ),
     ('Concluídas', 'FINALIZADO', 'concluída'),
@@ -117,6 +110,7 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> {
   ];
   static const _statusOptions = <(String, String)>[
     ('', 'Todos'),
+    ('AGUARDANDO_AGENDAMENTO', 'A agendar'),
     ('AGUARDANDO_PAGAMENTO', 'Pagamento'),
     ('PAGAMENTO_CONFIRMADO', 'Pago'),
     ('AGENDADO', 'Agendados'),

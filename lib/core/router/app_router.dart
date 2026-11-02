@@ -201,9 +201,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/provider/requests/:id',
-        builder: (_, state) => ProviderRequestDetailScreen(
-          requestId: state.pathParameters['id']!,
-        ),
+        builder: (_, state) =>
+            ProviderRequestDetailScreen(requestId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/client/orders/:id',
@@ -247,12 +246,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/payment/:orderId',
-        builder: (_, state) => PaymentScreen(
-          orderId: state.pathParameters['orderId']!,
-          valor:
-              double.tryParse(state.uri.queryParameters['valor'] ?? '0') ?? 0,
-          titulo: state.uri.queryParameters['titulo'] ?? 'Serviço',
-        ),
+        builder: (_, state) =>
+            PaymentScreen(orderId: state.pathParameters['orderId']!),
       ),
       GoRoute(
         path: '/review/:ordemId',
@@ -353,7 +348,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           return SuccessScreen(
             title: 'Pagamento confirmado!',
             subtitle:
-                'O prestador foi notificado e agora poderá agendar o serviço.',
+                'Seu agendamento está confirmado. O valor fica protegido até '
+                'você aprovar o serviço.',
             buttonLabel: 'Ver minha OS →',
             onButton: () => orderId == null || orderId.isEmpty
                 ? ctx.go('/client/orders')
