@@ -109,8 +109,9 @@ const _categorias = [
   _Categoria(WorkinIcons.carteira, 'Pagamentos', 'Cobranças e repasses', [
     _Topico(
       'Quais formas de pagamento são aceitas',
-      'Aceitamos Pix, com confirmação imediata e sem taxa para você, e '
-          'cartão de crédito.',
+      'Por enquanto aceitamos Pix, com confirmação na hora. Sobre o valor do '
+          'serviço é cobrada uma taxa Workin de 2,5%, mostrada antes de você '
+          'pagar.',
     ),
     _Topico(
       'Como consultar o histórico de pagamentos',
@@ -124,20 +125,22 @@ const _categorias = [
           'quando você aprova a conclusão do serviço. Se algo der errado, abra '
           'uma disputa na OS: nossa equipe analisa o caso e pode reembolsar '
           'o valor total ou parcialmente.\n\n'
-          'Para pedidos cancelados depois de pagos, fale com o suporte.',
+          'Se o pedido for cancelado antes de o serviço começar, devolvemos '
+          'por Pix tudo o que você pagou, taxa incluída.',
     ),
     _Topico(
       'Como o prestador recebe o dinheiro',
       'Quando o cliente aprova a conclusão, o valor é liberado na Carteira do '
-          'prestador, já descontada a taxa da plataforma de 15%.\n\n'
+          'prestador. O prestador recebe 100% do valor combinado: a taxa '
+          'Workin é paga pelo cliente.\n\n'
           'Para sacar, é preciso ter a identidade verificada e uma conta '
           'cadastrada. O valor mínimo de saque é R\$ 20,00.',
     ),
     _Topico(
       'Como resolver pagamentos pendentes ou recusados',
-      'O Pix fica pendente até ser confirmado. Se o pagamento não foi '
-          'concluído, volte ao pedido e toque em "Realizar pagamento" para '
-          'gerar uma nova tentativa. Se o valor foi debitado e o pedido '
+      'Cada código Pix vale por 30 minutos. Se ele expirar antes do '
+          'pagamento, volte ao pedido e toque em "Realizar pagamento" para '
+          'gerar um novo. Se o valor foi debitado e o pedido '
           'continua aguardando pagamento, fale com o suporte com o '
           'comprovante.',
     ),
