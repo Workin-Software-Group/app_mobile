@@ -203,6 +203,36 @@ void main() {
     expect(find.text('Pagamento confirmado!'), findsOneWidget);
   });
 
+  testWidgets(
+    'OS ainda sem data explica que o pagamento vem depois do agendamento',
+    (tester) async {
+      _fakeApi({
+        'POST /payments/pix': (options) => DioException(
+          requestOptions: options,
+          response: Response(
+            requestOptions: options,
+            statusCode: 409,
+            data: {
+              'error': {
+                'code': 'INVALID_STATUS',
+                'message': 'Ordem não aguarda pagamento',
+              },
+            },
+          ),
+        ),
+        'GET /orders/os-1': (_) => {
+          'data': {..._order, 'status': 'AGUARDANDO_AGENDAMENTO'},
+        },
+      });
+
+      await _abrir(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('ainda não marcou a data'), findsOneWidget);
+      expect(find.text('Pagamento confirmado!'), findsNothing);
+    },
+  );
+
   testWidgets('erro do gateway mostra a mensagem e permite tentar de novo', (
     tester,
   ) async {
