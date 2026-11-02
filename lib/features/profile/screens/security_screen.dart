@@ -1,11 +1,10 @@
 import 'dart:math' as math;
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
-import '../../auth/providers/auth_provider.dart';
+import '../../../core/storage/secure_storage.dart';
 import '../services/profile_response_parser.dart';
 
 // ── Models ────────────────────────────────────────────────────────────────────
@@ -73,24 +72,18 @@ class SecurityScreen extends ConsumerStatefulWidget {
 }
 
 class _SecurityScreenState extends ConsumerState<SecurityScreen> {
-  // ── Change password ───────────────────────────────────────────────────────
-  void _changePassword() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _ChangePasswordSheet(
-        onSaved: () async {
-          try {
-            final usuario = await ref.read(authRepositoryProvider).getMe();
-            if (usuario != null) {
-              ref.read(authProvider.notifier).updateUser(usuario);
-            }
-          } catch (_) {}
-        },
-      ),
-    );
+  bool _google = false;
+
+  @override
+  void initState() {
+    super.initState();
+    SecureStorage.isLoginGoogle().then((v) {
+      if (mounted) setState(() => _google = v);
+    });
   }
+
+  // ── Change password ───────────────────────────────────────────────────────
+  void _changePassword() => context.push('/profile/security/password');
 
   // ── Revoke session ────────────────────────────────────────────────────────
   Future<void> _revokeSession(SessionModel session) async {
@@ -242,8 +235,10 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                     _SecMenuItem(
                       icon: Icons.lock_outline_rounded,
                       title: 'Alterar senha',
-                      subtitle: 'Recomendado a cada 3 meses',
-                      onTap: _changePassword,
+                      subtitle: _google
+                          ? 'Indisponível para contas Google'
+                          : 'Recomendado a cada 3 meses',
+                      onTap: _google ? null : _changePassword,
                       isFirst: true,
                       isLast: true,
                     ),
@@ -264,49 +259,53 @@ class _SecurityScreenState extends ConsumerState<SecurityScreen> {
                   ),
                 ),
                 error: (_, _) => const SizedBox(),
-                data: (sessions) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        const _SectionLabel('SESSÕES ATIVAS'),
-                        const Spacer(),
-                        if (sessions.length > 1)
-                          GestureDetector(
-                            onTap: _revokeAll,
-                            child: const Text(
-                              'Encerrar todas',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppColors.error,
-                                fontWeight: FontWeight.w600,
-                              ),
+                data: (sessions) => sessions.isEmpty
+                    ? const SizedBox()
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              const _SectionLabel('SESSÕES ATIVAS'),
+                              const Spacer(),
+                              if (sessions.length > 1)
+                                GestureDetector(
+                                  onTap: _revokeAll,
+                                  child: const Text(
+                                    'Encerrar todas',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.error,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Container(
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Column(
+                              children: List.generate(sessions.length * 2 - 1, (
+                                i,
+                              ) {
+                                if (i.isOdd) {
+                                  return const Divider(height: 1, indent: 16);
+                                }
+                                final s = sessions[i ~/ 2];
+                                return _SessionItem(
+                                  session: s,
+                                  onRevoke: () => _revokeSession(s),
+                                );
+                              }),
                             ),
                           ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.border),
+                        ],
                       ),
-                      child: Column(
-                        children: List.generate(sessions.length * 2 - 1, (i) {
-                          if (i.isOdd) {
-                            return const Divider(height: 1, indent: 16);
-                          }
-                          final s = sessions[i ~/ 2];
-                          return _SessionItem(
-                            session: s,
-                            onRevoke: () => _revokeSession(s),
-                          );
-                        }),
-                      ),
-                    ),
-                  ],
-                ),
               ),
               const SizedBox(height: 32),
             ],
@@ -611,7 +610,7 @@ class _SecMenuItem extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final bool isFirst;
   final bool isLast;
   const _SecMenuItem({
@@ -625,343 +624,60 @@ class _SecMenuItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.only(
-        topLeft: Radius.circular(isFirst ? 16 : 0),
-        topRight: Radius.circular(isFirst ? 16 : 0),
-        bottomLeft: Radius.circular(isLast ? 16 : 0),
-        bottomRight: Radius.circular(isLast ? 16 : 0),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: AppColors.background,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, size: 18, color: AppColors.textSecondary),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              size: 18,
-              color: AppColors.textTertiary,
-            ),
-          ],
+    return Opacity(
+      opacity: onTap == null ? 0.5 : 1,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(isFirst ? 16 : 0),
+          topRight: Radius.circular(isFirst ? 16 : 0),
+          bottomLeft: Radius.circular(isLast ? 16 : 0),
+          bottomRight: Radius.circular(isLast ? 16 : 0),
         ),
-      ),
-    );
-  }
-}
-
-// ── Change password sheet ─────────────────────────────────────────────────────
-class _ChangePasswordSheet extends StatefulWidget {
-  final VoidCallback? onSaved;
-  const _ChangePasswordSheet({this.onSaved});
-
-  @override
-  State<_ChangePasswordSheet> createState() => _ChangePasswordSheetState();
-}
-
-class _ChangePasswordSheetState extends State<_ChangePasswordSheet> {
-  final _atualCtrl = TextEditingController();
-  final _novaCtrl = TextEditingController();
-  final _confirmCtrl = TextEditingController();
-  bool _showAtual = false;
-  bool _showNova = false;
-  bool _loading = false;
-  String? _erro;
-
-  @override
-  void dispose() {
-    _atualCtrl.dispose();
-    _novaCtrl.dispose();
-    _confirmCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    setState(() => _erro = null);
-
-    if (_atualCtrl.text.trim().isEmpty ||
-        _novaCtrl.text.trim().isEmpty ||
-        _confirmCtrl.text.trim().isEmpty) {
-      setState(() => _erro = 'Preencha todos os campos');
-      return;
-    }
-    if (_novaCtrl.text != _confirmCtrl.text) {
-      setState(() => _erro = 'As senhas nao coincidem');
-      return;
-    }
-    if (_novaCtrl.text.length < 8) {
-      setState(() => _erro = 'Minimo 8 caracteres');
-      return;
-    }
-    if (_atualCtrl.text == _novaCtrl.text) {
-      setState(() => _erro = 'A nova senha precisa ser diferente da atual');
-      return;
-    }
-    setState(() => _loading = true);
-    try {
-      await ApiClient.dio.patch(
-        '/users/me/password',
-        data: {'senha_atual': _atualCtrl.text, 'nova_senha': _novaCtrl.text},
-      );
-      if (mounted) {
-        final messenger = ScaffoldMessenger.of(context);
-        widget.onSaved?.call();
-        Navigator.of(context).pop();
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text('Senha alterada com sucesso!'),
-            backgroundColor: AppColors.success,
-          ),
-        );
-      }
-    } on DioException catch (e) {
-      final resposta = e.response?.data;
-      final mensagem = (resposta is Map && resposta['error'] is Map)
-          ? (resposta['error']['message'] ??
-                'Nao foi possivel alterar a senha.')
-          : 'Nao foi possivel alterar a senha.';
-      if (mounted) setState(() => _erro = mensagem.toString());
-    } catch (_) {
-      if (mounted) setState(() => _erro = 'Nao foi possivel alterar a senha.');
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.border,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                const Text(
-                  'Alterar senha',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-                ),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            _PassField(
-              ctrl: _atualCtrl,
-              label: 'SENHA ATUAL',
-              show: _showAtual,
-              onToggle: () => setState(() => _showAtual = !_showAtual),
-            ),
-            const SizedBox(height: 14),
-            _PassField(
-              ctrl: _novaCtrl,
-              label: 'NOVA SENHA',
-              show: _showNova,
-              onToggle: () => setState(() => _showNova = !_showNova),
-            ),
-            const SizedBox(height: 14),
-            _PassField(
-              ctrl: _confirmCtrl,
-              label: 'CONFIRMAR NOVA SENHA',
-              show: _showNova,
-              onToggle: null,
-            ),
-            if (_erro != null) ...[
-              const SizedBox(height: 14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+          child: Row(
+            children: [
               Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
-                  color: AppColors.errorLight,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: AppColors.error.withValues(alpha: 0.3),
-                  ),
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: Row(
+                child: Icon(icon, size: 18, color: AppColors.textSecondary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
-                      Icons.error_outline_rounded,
-                      size: 16,
-                      color: AppColors.error,
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _erro!,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.error,
-                        ),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _loading ? null : _save,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  elevation: 0,
-                ),
-                child: _loading
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Text(
-                        'Salvar nova senha',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
-                        ),
-                      ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: AppColors.textTertiary,
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-    );
-  }
-}
-
-class _PassField extends StatelessWidget {
-  final TextEditingController ctrl;
-  final String label;
-  final bool show;
-  final VoidCallback? onToggle;
-  const _PassField({
-    required this.ctrl,
-    required this.label,
-    required this.show,
-    this.onToggle,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textSecondary,
-            letterSpacing: 0.7,
-          ),
-        ),
-        const SizedBox(height: 6),
-        TextField(
-          controller: ctrl,
-          obscureText: !show,
-          decoration: InputDecoration(
-            hintText: '••••••••',
-            prefixIcon: const Icon(
-              Icons.lock_outline_rounded,
-              size: 18,
-              color: AppColors.textTertiary,
-            ),
-            suffixIcon: onToggle != null
-                ? IconButton(
-                    icon: Icon(
-                      show
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                      size: 18,
-                      color: AppColors.textTertiary,
-                    ),
-                    onPressed: onToggle,
-                  )
-                : null,
-            filled: true,
-            fillColor: AppColors.background,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 14,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppColors.primary, width: 2),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

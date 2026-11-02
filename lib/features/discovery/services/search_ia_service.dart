@@ -71,10 +71,17 @@ class SearchIAService {
   Future<SearchIAResult> searchProviders({
     required String message,
     required String sessionId,
+    String? estado,
+    String? cidade,
   }) async {
     final response = await ApiClient.dio.post(
       '/assistant/search/providers',
-      data: {'message': message, 'session_id': sessionId},
+      data: {
+        'message': message,
+        'session_id': sessionId,
+        if (estado != null && estado.isNotEmpty) 'estado': estado,
+        if (cidade != null && cidade.isNotEmpty) 'cidade': cidade,
+      },
       options: Options(receiveTimeout: const Duration(seconds: 75)),
     );
     return SearchIAResult.fromJson(_decodeResponse(response.data));

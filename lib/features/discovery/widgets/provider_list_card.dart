@@ -5,6 +5,14 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../../core/utils/formatters.dart';
 import '../models/provider_model.dart';
 
+String _localDoPrestador(ProviderModel provider) {
+  final cidade = provider.cidade?.trim() ?? '';
+  final estado = provider.estado?.trim() ?? '';
+  if (cidade.isEmpty) return estado;
+  if (estado.isEmpty) return cidade;
+  return '$cidade · $estado';
+}
+
 class ProviderListCard extends StatelessWidget {
   final ProviderModel provider;
   final bool isTop;
@@ -135,9 +143,9 @@ class ProviderListCard extends StatelessWidget {
                           color: AppColors.textSecondary,
                         ),
                       ),
-                      if (provider.cidade?.trim().isNotEmpty == true)
+                      if (_localDoPrestador(provider).isNotEmpty)
                         Text(
-                          provider.cidade!,
+                          _localDoPrestador(provider),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(

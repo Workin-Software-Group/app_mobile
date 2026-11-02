@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
+import 'workin_icon.dart';
 
 // ── Success screen ────────────────────────────────────────────────────────────
 class SuccessScreen extends StatefulWidget {
@@ -96,7 +97,7 @@ class _SuccessScreenState extends State<SuccessScreen>
             ? IconButton(
                 tooltip: 'Voltar',
                 onPressed: widget.onBack,
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                icon: const WorkinIcon(WorkinIcons.voltar, size: 18),
               )
             : null,
       ),
@@ -124,8 +125,8 @@ class _SuccessScreenState extends State<SuccessScreen>
                       scale: _checkScale,
                       child: FadeTransition(
                         opacity: _checkOpacity,
-                        child: const Icon(
-                          Icons.check_rounded,
+                        child: const WorkinIcon(
+                          WorkinIcons.confirmar,
                           color: Colors.white,
                           size: 64,
                         ),

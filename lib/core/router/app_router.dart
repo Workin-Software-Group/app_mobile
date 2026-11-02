@@ -23,8 +23,10 @@ import '../../features/notifications/screens/notifications_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/profile/screens/edit_profile_screen.dart';
 import '../../features/profile/screens/addresses_screen.dart';
+import '../../features/profile/screens/alterar_senha_screen.dart';
 import '../../features/profile/screens/security_screen.dart';
 import '../../features/profile/screens/platform_settings_screen.dart';
+import '../../features/profile/screens/central_ajuda_screen.dart';
 import '../../features/profile/screens/client_basic_profile_screen.dart';
 import '../../features/profile/screens/client_public_profile_screen.dart';
 import '../../features/providers/screens/professional_profile_screen.dart';
@@ -44,6 +46,7 @@ import '../utils/navegacao.dart';
 import '../widgets/success_animation.dart';
 import '../widgets/app_shell.dart';
 import '../../features/discovery/screens/search_screen.dart';
+import '../debug/icon_gallery_screen.dart';
 import '_kyc_screen_placeholder.dart';
 import '../../features/schedule/screens/schedule_screen.dart' as sched;
 
@@ -54,6 +57,11 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
+      if (kDebugMode)
+        GoRoute(
+          path: '/debug/icones',
+          builder: (_, _) => const IconGalleryScreen(),
+        ),
       GoRoute(
         path: '/register',
         builder: (_, state) => RegisterScreen(
@@ -106,11 +114,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                   servicoTitulo: state.uri.queryParameters['servicoTitulo'],
                 ),
               ),
-              GoRoute(
-                path: ':id',
-                builder: (_, state) =>
-                    RequestDetailScreen(requestId: state.pathParameters['id']!),
-              ),
             ],
           ),
           GoRoute(
@@ -143,12 +146,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/provider/orders',
             builder: (_, _) => const OrdersListScreen(isProvider: true),
-          ),
-          GoRoute(
-            path: '/provider/requests/:id',
-            builder: (_, state) => ProviderRequestDetailScreen(
-              requestId: state.pathParameters['id']!,
-            ),
           ),
           GoRoute(
             path: '/provider/messages',
@@ -194,6 +191,19 @@ final routerProvider = Provider<GoRouter>((ref) {
             fotoInicial: extra?['foto'] as String?,
           );
         },
+      ),
+      // Detalhes fora do shell: abertos por push de rotas fora dele
+      // (ex.: notificações), igual às rotas de OS.
+      GoRoute(
+        path: '/client/requests/:id',
+        builder: (_, state) =>
+            RequestDetailScreen(requestId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/provider/requests/:id',
+        builder: (_, state) => ProviderRequestDetailScreen(
+          requestId: state.pathParameters['id']!,
+        ),
       ),
       GoRoute(
         path: '/client/orders/:id',
@@ -319,6 +329,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/profile/security',
         builder: (_, _) => const SecurityScreen(),
+      ),
+      GoRoute(
+        path: '/profile/security/password',
+        builder: (_, _) => const AlterarSenhaScreen(),
+      ),
+      GoRoute(
+        path: '/profile/help',
+        builder: (_, _) => const CentralAjudaScreen(),
       ),
       GoRoute(
         path: '/profile/platform-settings',

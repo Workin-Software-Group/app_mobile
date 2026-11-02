@@ -1,3 +1,5 @@
+import '../../../core/utils/data_api.dart';
+
 class ProposalModel {
   final String id;
   final String solicitacaoId;
@@ -100,8 +102,4 @@ int _asInt(Object? value, {int fallback = 0}) => switch (value) {
   _ => fallback,
 };
 
-DateTime? _asDateTime(Object? value) => value is DateTime
-    ? value
-    : value is String
-    ? DateTime.tryParse(value)
-    : null;
+DateTime? _asDateTime(Object? value) => dataDaApi(value);

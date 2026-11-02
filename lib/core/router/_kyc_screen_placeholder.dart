@@ -10,6 +10,7 @@ import '../constants/app_colors.dart';
 import '../network/api_client.dart';
 import '../providers/kyc_status_provider.dart';
 import '../widgets/app_button.dart';
+import '../../core/widgets/workin_icon.dart';
 
 class KycPlaceholderScreen extends ConsumerStatefulWidget {
   const KycPlaceholderScreen({super.key});
@@ -48,16 +49,16 @@ class _KycPlaceholderScreenState extends ConsumerState<KycPlaceholderScreen> {
               ),
               const SizedBox(height: 12),
               ListTile(
-                leading: const Icon(
-                  Icons.photo_library_outlined,
+                leading: const WorkinIcon(
+                  WorkinIcons.galeria,
                   color: AppColors.primary,
                 ),
                 title: const Text('Escolher da galeria'),
                 onTap: () => ctx.pop(ImageSource.gallery),
               ),
               ListTile(
-                leading: const Icon(
-                  Icons.photo_camera_outlined,
+                leading: const WorkinIcon(
+                  WorkinIcons.camera,
                   color: AppColors.primary,
                 ),
                 title: const Text('Tirar foto'),
@@ -93,19 +94,21 @@ class _KycPlaceholderScreenState extends ConsumerState<KycPlaceholderScreen> {
     setState(() => _selfieImg = File(foto.path));
   }
 
-  Future<String> _uploadImagem(File arquivo) async {
+  Future<String> _uploadImagem(File arquivo, String tipo) async {
     final formData = FormData.fromMap({
+      'tipo': tipo,
       'file': await MultipartFile.fromFile(
         arquivo.path,
         filename: 'foto_${DateTime.now().millisecondsSinceEpoch}.jpg',
+        contentType: DioMediaType('image', 'jpeg'),
       ),
     });
     final resposta = await ApiClient.dio.post<Map<String, dynamic>>(
-      '/upload',
+      '/kyc/upload',
       data: formData,
     );
     final corpo = resposta.data?['data'] ?? resposta.data;
-    return (corpo as Map)['url'] as String;
+    return (corpo as Map)['path'] as String;
   }
 
   Future<void> _enviarVerificacao() async {
@@ -115,8 +118,8 @@ class _KycPlaceholderScreenState extends ConsumerState<KycPlaceholderScreen> {
 
     setState(() => _enviando = true);
     try {
-      final documentoUrl = await _uploadImagem(documento);
-      final selfieUrl = await _uploadImagem(selfie);
+      final documentoUrl = await _uploadImagem(documento, 'documento');
+      final selfieUrl = await _uploadImagem(selfie, 'selfie');
       await ApiClient.dio.post(
         '/kyc/submit',
         data: {'documento_url': documentoUrl, 'selfie_url': selfieUrl},
@@ -181,7 +184,7 @@ class _KycPlaceholderScreenState extends ConsumerState<KycPlaceholderScreen> {
                       numero: 1,
                       titulo: 'Documento de identidade',
                       subtitulo: 'CNH ou RG (frente e verso)',
-                      icone: Icons.badge_outlined,
+                      icone: WorkinIcons.documentoVerificado,
                       imagem: _documentoImg,
                       onTap: _enviando ? null : _escolherDocumento,
                     ),
@@ -190,7 +193,7 @@ class _KycPlaceholderScreenState extends ConsumerState<KycPlaceholderScreen> {
                       numero: 2,
                       titulo: 'Selfie com documento',
                       subtitulo: 'Segure o documento próximo ao rosto',
-                      icone: Icons.face_outlined,
+                      icone: WorkinIcons.usuario,
                       imagem: _selfieImg,
                       onTap: _enviando ? null : _tirarSelfie,
                     ),
@@ -204,14 +207,14 @@ class _KycPlaceholderScreenState extends ConsumerState<KycPlaceholderScreen> {
                     ),
                   ] else if (statusAsync.valueOrNull == KycStatus.pendente)
                     const _MensagemCentral(
-                      icone: Icons.hourglass_top_rounded,
+                      icone: WorkinIcons.ampulheta,
                       cor: AppColors.warning,
                       titulo: 'Análise em andamento',
                       descricao: 'Prazo: 1–2 dias úteis',
                     )
                   else if (statusAsync.valueOrNull == KycStatus.aprovado)
                     const _MensagemCentral(
-                      icone: Icons.verified_user_rounded,
+                      icone: WorkinIcons.escudo,
                       cor: AppColors.success,
                       titulo: 'Identidade verificada!',
                       descricao:
@@ -235,12 +238,12 @@ class _AvisoFalha extends StatelessWidget {
       color: AppColors.error.withValues(alpha: 0.08),
       borderRadius: BorderRadius.circular(12),
       child: ListTile(
-        leading: const Icon(Icons.error_outline, color: AppColors.error),
+        leading: const WorkinIcon(WorkinIcons.erro, color: AppColors.error),
         title: const Text('Não foi possível atualizar o status.'),
         trailing: IconButton(
           tooltip: 'Tentar novamente',
           onPressed: onTentarNovamente,
-          icon: const Icon(Icons.refresh),
+          icon: const WorkinIcon(WorkinIcons.atualizar),
         ),
       ),
     );
@@ -259,11 +262,11 @@ class _CartaoStatus extends StatelessWidget {
     KycStatus.naoEnviado => AppColors.textSecondary,
   };
 
-  IconData get _icone => switch (status) {
-    KycStatus.aprovado => Icons.verified_user_rounded,
-    KycStatus.pendente => Icons.hourglass_top_rounded,
-    KycStatus.recusado => Icons.gpp_bad_rounded,
-    KycStatus.naoEnviado => Icons.shield_outlined,
+  WorkinIcons get _icone => switch (status) {
+    KycStatus.aprovado => WorkinIcons.escudo,
+    KycStatus.pendente => WorkinIcons.ampulheta,
+    KycStatus.recusado => WorkinIcons.escudoAlerta,
+    KycStatus.naoEnviado => WorkinIcons.escudo,
   };
 
   String get _titulo => switch (status) {
@@ -292,7 +295,7 @@ class _CartaoStatus extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(_icone, color: _cor, size: 28),
+          WorkinIcon(_icone, color: _cor, size: 28),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -326,7 +329,7 @@ class _MensagemCentral extends StatelessWidget {
     required this.descricao,
   });
 
-  final IconData icone;
+  final WorkinIcons icone;
   final Color cor;
   final String titulo;
   final String descricao;
@@ -336,7 +339,7 @@ class _MensagemCentral extends StatelessWidget {
     return Column(
       children: [
         const SizedBox(height: 20),
-        Icon(icone, size: 64, color: cor),
+        WorkinIcon(icone, size: 64, color: cor),
         const SizedBox(height: 12),
         Text(
           titulo,
@@ -366,7 +369,7 @@ class _Etapa extends StatelessWidget {
   final int numero;
   final String titulo;
   final String subtitulo;
-  final IconData icone;
+  final WorkinIcons icone;
   final File? imagem;
   final VoidCallback? onTap;
 
@@ -401,7 +404,12 @@ class _Etapa extends StatelessWidget {
                       width: 44,
                       height: 44,
                       color: AppColors.dark,
-                      child: Icon(icone, color: AppColors.primary, size: 22),
+                      child: WorkinIcon(
+                        icone,
+                        color: AppColors.primary,
+                        maskColor: AppColors.dark,
+                        size: 22,
+                      ),
                     ),
             ),
             const SizedBox(width: 14),
@@ -433,8 +441,8 @@ class _Etapa extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(
-              selecionada ? Icons.check_circle_rounded : Icons.upload_outlined,
+            WorkinIcon(
+              selecionada ? WorkinIcons.check : WorkinIcons.upload,
               color: selecionada ? AppColors.success : AppColors.primary,
             ),
           ],

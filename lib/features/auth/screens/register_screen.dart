@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../core/constants/app_links.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../providers/auth_provider.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   final String? nomePreenchido;
@@ -42,10 +44,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   late final TapGestureRecognizer _reconhecedorTermos;
   late final TapGestureRecognizer _reconhecedorPrivacidade;
 
-  static const _urlTermosDeUso = 'https://appworkin.com.br/termos-de-uso';
-  static const _urlPoliticaDePrivacidade =
-      'https://appworkin.com.br/politica-de-privacidade';
-
   @override
   void initState() {
     super.initState();
@@ -56,9 +54,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       _controladorEmail.text = widget.emailPreenchido!;
     }
     _reconhecedorTermos = TapGestureRecognizer()
-      ..onTap = () => _abrirLink(_urlTermosDeUso);
+      ..onTap = () => _abrirLink(urlTermosDeUso);
     _reconhecedorPrivacidade = TapGestureRecognizer()
-      ..onTap = () => _abrirLink(_urlPoliticaDePrivacidade);
+      ..onTap = () => _abrirLink(urlPoliticaDePrivacidade);
   }
 
   Future<void> _abrirLink(String url) async {
@@ -112,23 +110,22 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     return null;
   }
 
+  static final _requisitosSenha = <(String, bool Function(String))>[
+    ('Pelo menos 8 caracteres', (s) => s.length >= 8),
+    ('Uma letra maiúscula', (s) => RegExp(r'[A-Z]').hasMatch(s)),
+    ('Uma letra minúscula', (s) => RegExp(r'[a-z]').hasMatch(s)),
+    ('Um número', (s) => RegExp(r'[0-9]').hasMatch(s)),
+    (
+      'Um caractere especial',
+      (s) => RegExp(r'[!@#$%^&*(),.?":{}|<>\-_=+\[\]\\/;]').hasMatch(s),
+    ),
+    ('Sem espaços', (s) => s.isNotEmpty && !s.contains(RegExp(r'\s'))),
+  ];
+
   String? _validarSenha(String? valor) {
     final senha = valor ?? '';
-    if (senha.length < 8) return 'Use pelo menos 8 caracteres';
-    if (!RegExp(r'[A-Z]').hasMatch(senha)) {
-      return 'Inclua pelo menos uma letra maiúscula';
-    }
-    if (!RegExp(r'[a-z]').hasMatch(senha)) {
-      return 'Inclua pelo menos uma letra minúscula';
-    }
-    if (!RegExp(r'[0-9]').hasMatch(senha)) {
-      return 'Inclua pelo menos um número';
-    }
-    if (!RegExp(r'[!@#$%^&*(),.?":{}|<>\-_=+\[\]\\/;]').hasMatch(senha)) {
-      return 'Inclua pelo menos um caractere especial';
-    }
-    if (senha.contains(RegExp(r'\s'))) return 'A senha não pode conter espaços';
-    return null;
+    final falha = _requisitosSenha.where((r) => !r.$2(senha));
+    return falha.isEmpty ? null : 'Requisito pendente: ${falha.first.$1}';
   }
 
   Future<void> _register() async {
@@ -276,8 +273,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 textInputAction: TextInputAction.next,
                 readOnly: widget.cadastroGoogle,
                 suffixIcon: widget.cadastroGoogle
-                    ? const Icon(
-                        Icons.verified_rounded,
+                    ? const WorkinIcon(
+                        WorkinIcons.seloVerificado,
                         color: Colors.green,
                         size: 18,
                       )
@@ -304,6 +301,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   textInputAction: TextInputAction.next,
                   validator: _validarSenha,
                 ),
+                const SizedBox(height: 8),
+                _RequisitosSenha(controller: _controladorSenha),
                 const SizedBox(height: 16),
                 AppTextField(
                   label: 'CONFIRMAR SENHA',
@@ -330,7 +329,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     value: _aceitouTermos,
                     onChanged: (v) =>
                         setState(() => _aceitouTermos = v ?? false),
-                    activeColor: AppColors.primary,
+                    activeColor: AppColors.dark,
                   ),
                   Expanded(
                     child: Padding(
@@ -406,6 +405,76 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 }
 
+/// Mesmas regras de [_RegisterScreenState._validarSenha], marcadas
+/// conforme a senha é digitada.
+final List<(String, bool Function(String))> _requisitos = [
+  ('Pelo menos 8 caracteres', (s) => s.length >= 8),
+  ('Uma letra maiúscula', (s) => s.contains(RegExp(r'[A-Z]'))),
+  ('Uma letra minúscula', (s) => s.contains(RegExp(r'[a-z]'))),
+  ('Um número', (s) => s.contains(RegExp(r'[0-9]'))),
+  (
+    'Um caractere especial',
+    (s) => s.contains(RegExp(r'[!@#$%^&*(),.?":{}|<>\-_=+\[\]\\/;]')),
+  ),
+  ('Sem espaços', (s) => s.isNotEmpty && !s.contains(RegExp(r'\s'))),
+];
+
+class _RequisitosSenha extends StatelessWidget {
+  const _RequisitosSenha({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (_, valor, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (texto, atende) in _requisitos)
+            _ItemRequisito(texto: texto, ok: atende(valor.text)),
+        ],
+      ),
+    );
+  }
+}
+
+class _ItemRequisito extends StatelessWidget {
+  const _ItemRequisito({required this.texto, required this.ok});
+
+  final String texto;
+  final bool ok;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        children: [
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            child: WorkinIcon(
+              ok ? WorkinIcons.check : WorkinIcons.cancelado,
+              key: ValueKey(ok),
+              size: 18,
+              color: ok ? AppColors.success : AppColors.textTertiary,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            texto,
+            style: TextStyle(
+              fontSize: 12,
+              color: ok ? AppColors.success : AppColors.textSecondary,
+              fontWeight: ok ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SeletorTipoConta extends StatelessWidget {
   final String valor;
   final void Function(String) aoAlterar;
@@ -420,7 +489,7 @@ class _SeletorTipoConta extends StatelessWidget {
           title: 'Quero contratar serviços',
           subtitle:
               'Encontre profissionais perto de você, peça orçamentos e contrate em poucos toques.',
-          icon: Icons.search_rounded,
+          icon: WorkinIcons.buscar,
           valor: 'CLIENTE',
           valorSelecionado: valor,
           aoTocar: () => aoAlterar('CLIENTE'),
@@ -430,7 +499,7 @@ class _SeletorTipoConta extends StatelessWidget {
           title: 'Quero oferecer serviços',
           subtitle:
               'Crie seu perfil profissional, receba pedidos na sua área e ganhe avaliações.',
-          icon: Icons.handyman_rounded,
+          icon: WorkinIcons.reparos,
           valor: 'PRESTADOR',
           valorSelecionado: valor,
           aoTocar: () => aoAlterar('PRESTADOR'),
@@ -443,7 +512,7 @@ class _SeletorTipoConta extends StatelessWidget {
 class _CartaoTipoConta extends StatelessWidget {
   final String title;
   final String subtitle;
-  final IconData icon;
+  final WorkinIcons icon;
   final String valor;
   final String valorSelecionado;
   final VoidCallback aoTocar;
@@ -480,11 +549,11 @@ class _CartaoTipoConta extends StatelessWidget {
               height: 44,
               decoration: BoxDecoration(
                 color: selecionado
-                    ? AppColors.primary
+                    ? Colors.white.withValues(alpha: 0.15)
                     : AppColors.surfaceVariant,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(
+              child: WorkinIcon(
                 icon,
                 color: selecionado ? AppColors.dark : AppColors.textSecondary,
                 size: 22,

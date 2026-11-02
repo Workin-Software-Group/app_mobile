@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../constants/app_colors.dart';
 import '../speech/voice_dictation.dart';
+import 'workin_icon.dart';
 
 ButtonStyle searchBarIconStyle({Color? color}) {
   return IconButton.styleFrom(
@@ -131,7 +132,11 @@ class _VoiceInputButtonState extends State<VoiceInputButton> {
       tooltip: _listening ? widget.listeningTooltip : widget.tooltip,
       onPressed: _toggle,
       style: searchBarIconStyle(color: color),
-      icon: Icon(Icons.mic_rounded, size: widget.iconSize, color: color),
+      icon: WorkinIcon(
+        WorkinIcons.microfone,
+        size: widget.iconSize,
+        color: color,
+      ),
     );
   }
 }

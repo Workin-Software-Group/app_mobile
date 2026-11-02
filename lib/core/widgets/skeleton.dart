@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
+import 'workin_icon.dart';
 
 // ── Base shimmer block ─────────────────────────────────────────────────────────
 class SkeletonBox extends StatelessWidget {
@@ -110,8 +111,8 @@ class SearchLoadingSkeleton extends StatelessWidget {
                   color: AppColors.primaryLight,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(
-                  Icons.search_rounded,
+                child: const WorkinIcon(
+                  WorkinIcons.buscar,
                   size: 18,
                   color: AppColors.primary,
                 ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../constants/app_colors.dart';
 import 'voice_input_button.dart';
+import 'workin_icon.dart';
 
 class FilterTuneButton extends StatelessWidget {
   final bool active;
@@ -21,7 +22,7 @@ class FilterTuneButton extends StatelessWidget {
       tooltip: tooltip,
       onPressed: onPressed,
       style: searchBarIconStyle(color: active ? AppColors.primary : null),
-      icon: const Icon(Icons.tune_rounded, size: 22),
+      icon: const WorkinIcon(WorkinIcons.filtros, size: 22),
     );
   }
 }

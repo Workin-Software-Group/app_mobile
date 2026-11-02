@@ -42,7 +42,7 @@ class AuthRepository {
         '/auth/google',
         data: {'id_token': idToken},
       );
-      return _persistirSessao(resposta.data);
+      return _persistirSessao(resposta.data, google: true);
     } on DioException catch (e) {
       final excecao = ApiException.fromDio(e);
       if (excecao.code == 'USER_NOT_FOUND') {
@@ -70,7 +70,7 @@ class AuthRepository {
           'telefone': ?telefone,
         },
       );
-      return _persistirSessao(resposta.data);
+      return _persistirSessao(resposta.data, google: true);
     } on DioException catch (e) {
       throw ApiException.fromDio(e);
     }
@@ -211,7 +211,10 @@ class AuthRepository {
     }
   }
 
-  Future<UserModel> _persistirSessao(Map<String, dynamic>? corpo) async {
+  Future<UserModel> _persistirSessao(
+    Map<String, dynamic>? corpo, {
+    bool google = false,
+  }) async {
     final dados = _extrairDados(corpo);
     final accessToken = dados['access_token'];
     final refreshToken = dados['refresh_token'];
@@ -235,6 +238,7 @@ class AuthRepository {
       refreshToken: refreshToken,
     );
     await SecureStorage.saveUserInfo(id: usuario.id, type: usuario.tipoUsuario);
+    await SecureStorage.setLoginGoogle(google);
     return usuario;
   }
 

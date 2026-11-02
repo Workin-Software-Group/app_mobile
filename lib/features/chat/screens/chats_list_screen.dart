@@ -6,7 +6,10 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/option_filter_sheet.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../requests/widgets/solicitacoes_widgets.dart';
 import '../models/chat_model.dart';
 import '../providers/chat_contato_provider.dart';
 
@@ -24,65 +27,209 @@ final chatsProvider = FutureProvider<List<ChatModel>>((ref) async {
       .toList(growable: false);
 });
 
-class ChatsListScreen extends ConsumerWidget {
+class ChatsListScreen extends ConsumerStatefulWidget {
   const ChatsListScreen({super.key, this.souPrestador = false});
 
   /// Área do prestador mostra o contratante; a do contratante, o prestador.
   final bool souPrestador;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ChatsListScreen> createState() => _ChatsListScreenState();
+}
+
+class _ChatsListScreenState extends ConsumerState<ChatsListScreen> {
+  static const _ordenacoes = <(String, String)>[
+    ('recentes', 'Mais recentes'),
+    ('nao_lidas', 'Não lidas primeiro'),
+  ];
+
+  final _buscaCtrl = TextEditingController();
+  bool _somenteNaoLidas = false;
+  String _ordenacao = 'recentes';
+  String _busca = '';
+
+  @override
+  void dispose() {
+    _buscaCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _abrirFiltros() async {
+    final escolhida = await showOptionFilterSheet(
+      context: context,
+      sectionLabel: 'ORDENAR',
+      selected: _ordenacao,
+      options: _ordenacoes,
+    );
+    if (!mounted || escolhida == null) return;
+    setState(() => _ordenacao = escolhida);
+  }
+
+  String _nomeDe(ChatModel chat) {
+    final contato = ref
+        .watch(
+          contatoDaOrdemProvider((
+            ordemServicoId: chat.ordemServicoId,
+            souPrestador: widget.souPrestador,
+          )),
+        )
+        .valueOrNull;
+    return contato?.nome ??
+        (widget.souPrestador ? null : chat.outroNome) ??
+        (widget.souPrestador ? 'Contratante' : 'Usuário');
+  }
+
+  List<ChatModel> _filtrar(List<ChatModel> chats) {
+    final termo = _busca.trim().toLowerCase();
+    final lista = chats.where((chat) {
+      if (_somenteNaoLidas && chat.unreadCount == 0) return false;
+      if (termo.isEmpty) return true;
+      return _nomeDe(chat).toLowerCase().contains(termo) ||
+          chat.codigoOs.toLowerCase().contains(termo) ||
+          (chat.ultimaMensagem ?? '').toLowerCase().contains(termo);
+    }).toList();
+    if (_ordenacao == 'nao_lidas') {
+      lista.sort((a, b) {
+        if ((a.unreadCount > 0) != (b.unreadCount > 0)) {
+          return a.unreadCount > 0 ? -1 : 1;
+        }
+        return 0;
+      });
+    }
+    return lista;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final chatsAsync = ref.watch(chatsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Mensagens')),
-      body: chatsAsync.when(
-        loading: () => const _ChatsLoadingSkeleton(),
-        error: (_, _) => _ErroAoCarregar(
-          onTentarNovamente: () => ref.invalidate(chatsProvider),
-        ),
-        data: (chats) {
-          if (chats.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+      backgroundColor: AppColors.surface,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
+              child: Row(
                 children: [
-                  const Icon(
-                    Icons.chat_bubble_outline_rounded,
-                    size: 64,
-                    color: AppColors.border,
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Nenhuma conversa ainda',
-                    style: TextStyle(color: AppColors.textSecondary),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Mensagens aparecem aqui após uma OS ser criada',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textTertiary,
+                  const Expanded(
+                    child: Text(
+                      'Mensagens',
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
+                  ),
+                  BotaoFiltroRedondo(
+                    ativo: _ordenacao != 'recentes',
+                    tooltip: 'Filtrar conversas',
+                    onPressed: _abrirFiltros,
                   ),
                 ],
               ),
-            );
-          }
-          return RefreshIndicator(
-            color: AppColors.primary,
-            onRefresh: () => ref.refresh(chatsProvider.future),
-            child: ListView.separated(
-              itemCount: chats.length,
-              separatorBuilder: (_, _) => const Divider(height: 1, indent: 72),
-              itemBuilder: (_, i) => _ChatTile(
-                key: ValueKey(chats[i].id),
-                chat: chats[i],
-                souPrestador: souPrestador,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: TextField(
+                controller: _buscaCtrl,
+                onChanged: (v) => setState(() => _busca = v),
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Buscar conversa',
+                  hintStyle: const TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textTertiary,
+                  ),
+                  prefixIcon: const Icon(
+                    Icons.search_rounded,
+                    color: AppColors.textSecondary,
+                  ),
+                  suffixIcon: _busca.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          onPressed: () {
+                            _buscaCtrl.clear();
+                            setState(() => _busca = '');
+                          },
+                        ),
+                  filled: true,
+                  fillColor: AppColors.surfaceVariant,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
               ),
             ),
-          );
-        },
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: PilulasFiltro<bool>(
+                  opcoes: const [(false, 'Todas'), (true, 'Não lidas')],
+                  selecionada: _somenteNaoLidas,
+                  onSelecionar: (v) => setState(() => _somenteNaoLidas = v),
+                ),
+              ),
+            ),
+            Expanded(
+              child: chatsAsync.when(
+                loading: () => const _ChatsLoadingSkeleton(),
+                error: (_, _) => _ErroAoCarregar(
+                  onTentarNovamente: () => ref.invalidate(chatsProvider),
+                ),
+                data: (chats) {
+                  if (chats.isEmpty) {
+                    return const EmptyState(
+                      type: EmptyStateType.chat,
+                      title: 'Nenhuma conversa ainda',
+                      subtitle:
+                          'Mensagens aparecem aqui após uma OS ser criada.',
+                    );
+                  }
+                  final visiveis = _filtrar(chats);
+                  if (visiveis.isEmpty) {
+                    return EmptyState(
+                      type: EmptyStateType.search,
+                      title: 'Nenhuma conversa encontrada',
+                      subtitle: _busca.trim().isNotEmpty
+                          ? 'Nada corresponde a "${_busca.trim()}".'
+                          : 'Você não tem conversas não lidas.',
+                    );
+                  }
+                  return RefreshIndicator(
+                    color: AppColors.dark,
+                    onRefresh: () => ref.refresh(chatsProvider.future),
+                    child: ListView.separated(
+                      itemCount: visiveis.length,
+                      separatorBuilder: (_, _) =>
+                          const Divider(height: 1, indent: 72),
+                      itemBuilder: (_, i) => _ChatTile(
+                        key: ValueKey(visiveis[i].id),
+                        chat: visiveis[i],
+                        souPrestador: widget.souPrestador,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -234,7 +381,7 @@ class _ChatTile extends ConsumerWidget {
               margin: const EdgeInsets.only(left: 6),
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: const BoxDecoration(
-                color: AppColors.primary,
+                color: AppColors.dark,
                 shape: BoxShape.circle,
               ),
               child: Text(
@@ -242,7 +389,7 @@ class _ChatTile extends ConsumerWidget {
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: AppColors.dark,
+                  color: Colors.white,
                 ),
               ),
             ),

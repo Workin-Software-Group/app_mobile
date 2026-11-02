@@ -3,18 +3,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/speech/voice_dictation.dart';
-import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/home_notice.dart';
+import '../../../core/widgets/kyc_banner.dart';
 import '../../../core/widgets/voice_input_button.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../notifications/widgets/notification_bell_icon.dart';
+import '../../discovery/widgets/ai_search_processing_view.dart';
 import '../../discovery/widgets/provider_horizontal_card.dart';
 import '../../discovery/widgets/ai_response_text.dart';
 import '../../discovery/models/provider_model.dart';
 import '../../discovery/services/search_ia_service.dart';
 import '../../discovery/services/search_ia_session.dart';
+import '../../profile/local_cadastro.dart';
 import '../../profile/screens/addresses_screen.dart';
 import '../providers/home_provider.dart';
 import '../services/platform_settings_service.dart';
+import '../widgets/inicio_widgets.dart';
+import '../../../core/utils/categoria_icone.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 final _homeSettingsProvider = FutureProvider.autoDispose<PlatformSettings>(
   (ref) => PlatformSettingsService().load(),
@@ -24,6 +30,8 @@ typedef AiProviderSearch =
     Future<SearchIAResult> Function({
       required String message,
       required String sessionId,
+      String? estado,
+      String? cidade,
     });
 
 class ClientHomeScreen extends ConsumerStatefulWidget {
@@ -55,7 +63,7 @@ class _AiHomeState {
   });
 
   bool get visible =>
-      loading || response != null || error != null || providers.isNotEmpty;
+      !loading && (response != null || error != null || providers.isNotEmpty);
 }
 
 class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
@@ -117,6 +125,15 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
     _aiState.value = _AiHomeState(loading: true, query: query);
 
     try {
+      final local = await ref.read(localCadastroProvider.future);
+      if (!mounted || searchId != _aiSearchId) return;
+      if (local == null) {
+        _aiState.value = _AiHomeState(
+          query: query,
+          error: 'Cadastre seu endereço para buscar prestadores do seu estado.',
+        );
+        return;
+      }
       final result =
           await (widget.aiProviderSearch ?? _searchIA.searchProviders)(
             message: query,
@@ -124,6 +141,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
               ref.read(authProvider).user?.id,
               scope: 'home',
             ),
+            estado: local.estado,
           );
       if (!mounted || searchId != _aiSearchId) return;
       final response = result.response.trim();
@@ -149,6 +167,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final providers = ref.watch(homeProvidersProvider);
+    final local = ref.watch(localCadastroProvider);
     final orders = ref.watch(homeOrdersProvider);
     final proposals = ref.watch(homeProposalsProvider);
     final user = ref.watch(authProvider.select((state) => state.user));
@@ -180,7 +199,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
     }
     final topPadding = MediaQuery.paddingOf(context).top;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: AppColors.surface,
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(homeOrdersProvider);
@@ -197,143 +216,32 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
             SliverToBoxAdapter(
-              child: Container(
-                width: double.infinity,
-                padding: EdgeInsets.fromLTRB(20, topPadding + 20, 20, 26),
-                decoration: const BoxDecoration(
-                  color: Color(0xFF1C0B2E),
-                  borderRadius: BorderRadius.only(
-                    bottomLeft: Radius.circular(28),
-                    bottomRight: Radius.circular(28),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(20, topPadding + 16, 12, 0),
+                child: TopoInicio(
+                  nome: name,
+                  fotoUrl: user?.fotoPerfil,
+                  linha1: name.isEmpty
+                      ? saudacaoDoHorario(DateTime.now())
+                      : '${saudacaoDoHorario(DateTime.now())}, ${name.split(' ').first}',
+                  linha2: location.isEmpty ? 'Definir endereço' : location,
+                  onPerfil: () => context.push('/profile'),
+                  onLinha2: () => context.push('/profile/addresses'),
+                  onNotificacoes: () => context.push('/notifications'),
+                  sino: const NotificationBellIcon(
+                    color: AppColors.textPrimary,
                   ),
-                ),
-                child: Row(
-                  children: [
-                    Tooltip(
-                      message: 'Meu perfil',
-                      child: GestureDetector(
-                        onTap: () => context.push('/profile'),
-                        child: AppAvatar(
-                          name: name.isEmpty ? 'Perfil' : name,
-                          imageUrl: user?.fotoPerfil,
-                          radius: 26,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            DateTime.now().hour < 12
-                                ? 'BOM DIA ✨'
-                                : DateTime.now().hour < 18
-                                ? 'BOA TARDE ✨'
-                                : 'BOA NOITE ✨',
-                            style: const TextStyle(
-                              color: Colors.white54,
-                              fontSize: 11,
-                              letterSpacing: 0.2,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            name.isEmpty
-                                ? 'Olá!'
-                                : 'Olá, ${name.split(' ').first}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 20,
-                              height: 1.1,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Tooltip(
-                      message: 'Notificações',
-                      child: GestureDetector(
-                        onTap: () => context.push('/notifications'),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(
-                            Icons.notifications_outlined,
-                            size: 20,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               sliver: SliverToBoxAdapter(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: () => context.push('/profile/addresses'),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 4,
-                          vertical: 10,
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.location_on_outlined,
-                              size: 17,
-                              color: AppColors.primary,
-                            ),
-                            const SizedBox(width: 5),
-                            Expanded(
-                              child: Text(
-                                location.isEmpty
-                                    ? 'Definir endereço'
-                                    : location,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            const Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              size: 18,
-                              color: AppColors.textTertiary,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    const TituloSecao('Qual serviço você precisa?'),
                     const SizedBox(height: 10),
-                    const Text(
-                      'Qual serviço você precisa?',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
                     Row(
                       children: [
                         Expanded(
@@ -355,48 +263,64 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                         IconButton(
                           tooltip: 'Filtrar prestadores',
                           onPressed: () => _search(filters: true),
-                          style: searchBarIconStyle(),
-                          icon: const Icon(Icons.tune_rounded, size: 22),
+                          style: IconButton.styleFrom(
+                            backgroundColor: AppColors.surfaceVariant,
+                            foregroundColor: AppColors.primary,
+                            fixedSize: const Size(48, 48),
+                          ),
+                          icon: const WorkinIcon(WorkinIcons.filtros, size: 22),
                         ),
                       ],
                     ),
                     ValueListenableBuilder<_AiHomeState>(
                       valueListenable: _aiState,
-                      builder: (context, ai, _) => AnimatedSize(
-                        duration: const Duration(milliseconds: 280),
-                        curve: Curves.easeOutCubic,
-                        child: ai.visible
-                            ? Padding(
-                                padding: const EdgeInsets.only(top: 12),
-                                child: _AiSearchBubble(
-                                  query: ai.query,
-                                  loading: ai.loading,
-                                  response: ai.response,
-                                  error: ai.error,
-                                  providers: ai.providers,
-                                  onClose: _closeAiSearch,
-                                  onRetry: () => _searchWithAi(ai.query),
-                                ),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
+                      builder: (context, ai, _) {
+                        if (ai.loading) {
+                          return AiSearchProcessingView(
+                            key: const ValueKey('ai-search-processing'),
+                            onCancel: _closeAiSearch,
+                          );
+                        }
+                        return AnimatedSize(
+                          duration: const Duration(milliseconds: 280),
+                          curve: Curves.easeOutCubic,
+                          alignment: Alignment.topCenter,
+                          child: ai.visible
+                              ? Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: _AiSearchBubble(
+                                    query: ai.query,
+                                    response: ai.response,
+                                    error: ai.error,
+                                    providers: ai.providers,
+                                    onClose: _closeAiSearch,
+                                    onRetry: () => _searchWithAi(ai.query),
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        );
+                      },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
+                    const KycBanner(
+                      textoAprovacao:
+                          'Sem ela você não consegue publicar solicitações.',
+                    ),
                     const _PremiumOfferCard(),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 20),
                     _CategorySection(
                       categories: categories
                           .take(settings.visibleCategories)
                           .map((name) => _HomeCategory(name: name))
                           .toList(growable: false),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     if (orders.asData?.value.isNotEmpty == true)
                       HomeNotice(
                         label:
                             orders.asData!.value.first.servicoTitulo ??
                             'Serviço em andamento',
-                        icon: Icons.event_available_outlined,
+                        icon: WorkinIcons.agendaConfirmada,
                         onTap: () => context.push(
                           '/client/orders/${Uri.encodeComponent(orders.asData!.value.first.id)}',
                         ),
@@ -405,41 +329,62 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                       HomeNotice(
                         label:
                             '${proposals.asData!.value.length} proposta(s) aguardando resposta',
-                        icon: Icons.mark_email_unread_outlined,
+                        icon: WorkinIcons.emailNovo,
                         onTap: () => context.push('/client/requests'),
                       ),
                     if (orders.hasError || proposals.hasError)
                       HomeNotice(
                         label:
                             'Não foi possível atualizar seus pedidos. Tentar novamente',
-                        icon: Icons.refresh,
+                        icon: WorkinIcons.atualizar,
                         onTap: () {
                           ref.invalidate(homeOrdersProvider);
                           ref.invalidate(homeProposalsProvider);
                         },
                       ),
-                    Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'Mais bem avaliados',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => context.push('/search'),
-                          child: const Text('Ver todos'),
-                        ),
-                      ],
+                    const SizedBox(height: 8),
+                    TituloSecao(
+                      'Mais bem avaliados',
+                      acao: 'Ver todos',
+                      onAcao: () => context.push('/search'),
                     ),
                   ],
                 ),
               ),
             ),
-            providers.when(
+            local.when(
+              loading: () => const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+              ),
+              error: (_, _) => SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: HomeNotice(
+                    label:
+                        'Não foi possível carregar sua localização. Tentar novamente',
+                    icon: WorkinIcons.atualizar,
+                    onTap: () => ref.invalidate(addressesProvider),
+                  ),
+                ),
+              ),
+              data: (cadastro) {
+                if (cadastro == null) {
+                  return SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: HomeNotice(
+                        label:
+                            'Cadastre seu endereço para ver prestadores do seu estado',
+                        icon: WorkinIcons.localizacao,
+                        onTap: () => context.push('/profile/addresses'),
+                      ),
+                    ),
+                  );
+                }
+                return providers.when(
               loading: () => const SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.all(32),
@@ -452,7 +397,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                   child: HomeNotice(
                     label:
                         'Não foi possível carregar os prestadores. Tentar novamente',
-                    icon: Icons.refresh,
+                    icon: WorkinIcons.atualizar,
                     onTap: () => ref.invalidate(homeProvidersProvider),
                   ),
                 ),
@@ -464,7 +409,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                         child: HomeNotice(
                           label:
                               'Nenhum prestador disponível no momento. Buscar serviços',
-                          icon: Icons.search,
+                          icon: WorkinIcons.buscar,
                           onTap: _search,
                         ),
                       ),
@@ -472,7 +417,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                   : SliverToBoxAdapter(
                       child: SizedBox(
                         height:
-                            148 + MediaQuery.textScalerOf(context).scale(64),
+                            124 + MediaQuery.textScalerOf(context).scale(68),
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
@@ -485,6 +430,11 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                         ),
                       ),
                     ),
+                );
+              },
+            ),
+            SliverToBoxAdapter(
+              child: SizedBox(height: MediaQuery.paddingOf(context).bottom),
             ),
           ],
         ),
@@ -524,11 +474,11 @@ class _SearchField extends StatelessWidget {
           duration: const Duration(milliseconds: 160),
           height: 48,
           decoration: BoxDecoration(
-            color: AppColors.surface,
+            color: AppColors.surfaceVariant,
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-              color: active ? AppColors.primary : AppColors.border,
-              width: active ? 1.5 : 1,
+              color: active ? AppColors.primary : Colors.transparent,
+              width: 1.5,
             ),
           ),
           child: Row(
@@ -538,7 +488,7 @@ class _SearchField extends StatelessWidget {
                 tooltip: 'Buscar com IA',
                 onPressed: onSearch,
                 style: searchBarIconStyle(color: AppColors.primary),
-                icon: const Icon(Icons.auto_awesome_rounded, size: 20),
+                icon: const WorkinIcon(WorkinIcons.ia, size: 20),
               ),
               Expanded(
                 child: TextField(
@@ -549,7 +499,9 @@ class _SearchField extends StatelessWidget {
                   onSubmitted: (_) => onSearch(),
                   style: const TextStyle(fontSize: 15),
                   decoration: InputDecoration(
-                    hintText: dictating.value ? 'Pode falar...' : 'Busca com IA',
+                    hintText: dictating.value
+                        ? 'Pode falar...'
+                        : 'Busca com IA',
                     counterText: '',
                     isDense: true,
                     filled: false,
@@ -574,7 +526,7 @@ class _SearchField extends StatelessWidget {
                 tooltip: 'Buscar serviço',
                 onPressed: onSearch,
                 style: searchBarIconStyle(),
-                icon: const Icon(Icons.arrow_forward_rounded, size: 20),
+                icon: const WorkinIcon(WorkinIcons.avancar, size: 20),
               ),
               const SizedBox(width: 4),
             ],
@@ -587,7 +539,6 @@ class _SearchField extends StatelessWidget {
 
 class _AiSearchBubble extends StatelessWidget {
   final String query;
-  final bool loading;
   final String? response;
   final String? error;
   final List<ProviderModel> providers;
@@ -596,7 +547,6 @@ class _AiSearchBubble extends StatelessWidget {
 
   const _AiSearchBubble({
     required this.query,
-    required this.loading,
     required this.response,
     required this.error,
     required this.providers,
@@ -633,8 +583,8 @@ class _AiSearchBubble extends StatelessWidget {
                   color: AppColors.primary,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
-                  Icons.auto_awesome_rounded,
+                child: const WorkinIcon(
+                  WorkinIcons.ia,
                   color: Colors.white,
                   size: 16,
                 ),
@@ -650,8 +600,8 @@ class _AiSearchBubble extends StatelessWidget {
                 tooltip: 'Fechar resposta da IA',
                 onPressed: onClose,
                 visualDensity: VisualDensity.compact,
-                icon: const Icon(
-                  Icons.close_rounded,
+                icon: const WorkinIcon(
+                  WorkinIcons.fechar,
                   size: 19,
                   color: AppColors.textSecondary,
                 ),
@@ -660,9 +610,7 @@ class _AiSearchBubble extends StatelessWidget {
           ),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 250),
-            child: loading
-                ? const _AiThinkingLine(key: ValueKey('thinking'))
-                : error != null
+            child: error != null
                 ? _AiSearchError(
                     key: const ValueKey('error'),
                     error: error!,
@@ -674,67 +622,6 @@ class _AiSearchBubble extends StatelessWidget {
                     response: response,
                     providers: providers,
                   ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AiThinkingLine extends StatefulWidget {
-  const _AiThinkingLine({super.key});
-
-  @override
-  State<_AiThinkingLine> createState() => _AiThinkingLineState();
-}
-
-class _AiThinkingLineState extends State<_AiThinkingLine>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _animation;
-
-  @override
-  void initState() {
-    super.initState();
-    _animation = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    )..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _animation.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(39, 2, 4, 12),
-      child: Row(
-        children: [
-          const Expanded(
-            child: Text(
-              'A IA está pensando e procurando os melhores prestadores...',
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.35,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          AnimatedBuilder(
-            animation: _animation,
-            builder: (_, _) => SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(
-                value: _animation.value,
-                strokeWidth: 2.2,
-                color: AppColors.primary,
-              ),
-            ),
           ),
         ],
       ),
@@ -764,6 +651,12 @@ class _AiSearchError extends StatelessWidget {
   );
 }
 
+String? _textoDaResposta(String? response) {
+  final bruto = response?.trim() ?? '';
+  if (bruto.isEmpty) return null;
+  return bruto;
+}
+
 class _AiSearchAnswer extends StatelessWidget {
   final String query;
   final String? response;
@@ -777,84 +670,14 @@ class _AiSearchAnswer extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(39, 2, 0, 0),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context) {
+    final texto = _textoDaResposta(response);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (providers.isNotEmpty) ...[
-          Material(
-            color: Colors.white.withValues(alpha: .72),
-            borderRadius: BorderRadius.circular(12),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: providers.first.id.isEmpty
-                  ? null
-                  : () => context.push(
-                      '/providers/${Uri.encodeComponent(providers.first.id)}',
-                    ),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AppAvatar(
-                      name: providers.first.nome,
-                      imageUrl: providers.first.fotoPerfil,
-                      radius: 25,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            providers.first.nome,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          AiResponseText(
-                            text: response ?? 'Encontrei opções para “$query”.',
-                          ),
-                          const SizedBox(height: 8),
-                          const Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  'Ver prestador',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                              ),
-                              SizedBox(width: 2),
-                              Icon(
-                                Icons.arrow_forward_rounded,
-                                size: 15,
-                                color: AppColors.primary,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
         if (providers.isEmpty)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.fromLTRB(39, 2, 4, 10),
             child: AiResponseText(
               text:
                   response ??
@@ -862,120 +685,44 @@ class _AiSearchAnswer extends StatelessWidget {
             ),
           )
         else ...[
-          Text(
-            '${providers.length} prestadores recomendados',
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 4),
-          const SizedBox(height: 8),
-          _AiProviderSuggestions(providers: providers, query: query),
-        ],
-      ],
-    ),
-  );
-}
-
-class _AiProviderSuggestions extends StatelessWidget {
-  static const _limite = 4;
-
-  final List<ProviderModel> providers;
-  final String query;
-
-  const _AiProviderSuggestions({required this.providers, required this.query});
-
-  @override
-  Widget build(BuildContext context) {
-    final sugestoes = providers.take(_limite).toList(growable: false);
-    final restantes = providers.length - sugestoes.length;
-
-    return Column(
-      key: const ValueKey('ai-provider-results'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var i = 0; i < _limite; i++)
-              Expanded(
-                child: i < sugestoes.length
-                    ? _AiProviderSuggestion(provider: sugestoes[i])
-                    : const SizedBox.shrink(),
-              ),
-          ],
-        ),
-        if (restantes > 0)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: () => context.push(
-                Uri(
-                  path: '/ai-recommendations',
-                  queryParameters: {'q': query},
-                ).toString(),
-                extra: providers,
-              ),
-              icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-              label: Text('Ver mais ($restantes)'),
+          if (texto != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(39, 2, 4, 0),
+              child: AiResponseText(text: texto),
             ),
-          ),
-        const SizedBox(height: 8),
+          const SizedBox(height: 12),
+          _AiProviderSuggestions(providers: providers),
+          const SizedBox(height: 8),
+        ],
       ],
     );
   }
 }
 
-class _AiProviderSuggestion extends StatelessWidget {
-  final ProviderModel provider;
+class _AiProviderSuggestions extends StatelessWidget {
+  final List<ProviderModel> providers;
 
-  const _AiProviderSuggestion({required this.provider});
+  const _AiProviderSuggestions({required this.providers});
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Abrir perfil de ${provider.nome}',
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: provider.id.isEmpty
-            ? null
-            : () => context.push(
-                '/providers/${Uri.encodeComponent(provider.id)}',
-              ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-          child: Column(
-            children: [
-              AppAvatar(
-                name: provider.nome,
-                imageUrl: provider.fotoPerfil,
-                radius: 28,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                provider.nome,
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              if (provider.categorias.isNotEmpty)
-                Text(
-                  provider.categorias.first,
-                  maxLines: 1,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-            ],
-          ),
-        ),
+    return SizedBox(
+      key: const ValueKey('ai-provider-results'),
+      width: double.infinity,
+      height: 160 + MediaQuery.textScalerOf(context).scale(72),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        primary: false,
+        padding: EdgeInsets.zero,
+        itemCount: providers.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (_, index) {
+          final provider = providers[index];
+          return ProviderHorizontalCard(
+            key: ValueKey(provider.id),
+            provider: provider,
+          );
+        },
       ),
     );
   }
@@ -992,42 +739,52 @@ class _CategorySection extends StatelessWidget {
 
   const _CategorySection({required this.categories});
 
+  /// Uma linha de 5: as categorias visíveis (configuração da plataforma,
+  /// no máximo 4) + "Mais".
+  static const _colunas = 5;
+
   @override
   Widget build(BuildContext context) {
+    final visiveis = categories.take(_colunas - 1).toList(growable: false);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Categorias',
-                style: TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: () => context.push('/search?filters=1'),
-              child: const Text('Ver todas'),
-            ),
-          ],
+        TituloSecao(
+          'Categorias',
+          acao: 'Ver todas',
+          onAcao: () => context.push('/search?filters=1'),
         ),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 82 + MediaQuery.textScalerOf(context).scale(32),
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: EdgeInsets.zero,
-            itemCount: categories.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final category = categories[index];
-              return _CategoryTile(category: category);
-            },
-          ),
+        const SizedBox(height: 4),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const espaco = 8.0;
+            final largura =
+                (constraints.maxWidth - espaco * (_colunas - 1)) / _colunas;
+            return Wrap(
+              key: const Key('grade-categorias'),
+              spacing: espaco,
+              runSpacing: 14,
+              children: [
+                for (final category in visiveis)
+                  _CategoryTile(
+                    width: largura,
+                    label: category.name,
+                    icon: iconeDaCategoria(category.name),
+                    semanticLabel: 'Buscar ${category.name}',
+                    onTap: () => context.push(
+                      '/search?categoria=${Uri.encodeQueryComponent(category.name)}',
+                    ),
+                  ),
+                _CategoryTile(
+                  width: largura,
+                  label: 'Mais',
+                  icon: WorkinIcons.categoria,
+                  semanticLabel: 'Ver todas as categorias',
+                  onTap: () => context.push('/search?filters=1'),
+                ),
+              ],
+            );
+          },
         ),
       ],
     );
@@ -1035,55 +792,66 @@ class _CategorySection extends StatelessWidget {
 }
 
 class _CategoryTile extends StatelessWidget {
-  final _HomeCategory category;
+  final double width;
+  final String label;
+  final WorkinIcons icon;
+  final String semanticLabel;
+  final VoidCallback onTap;
 
-  const _CategoryTile({required this.category});
+  const _CategoryTile({
+    required this.width,
+    required this.label,
+    required this.icon,
+    required this.semanticLabel,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Buscar ${category.name}',
+      label: semanticLabel,
       excludeSemantics: true,
       child: Tooltip(
-        message: category.name,
+        message: label,
         child: SizedBox(
-          width: 80,
+          width: width,
           child: Material(
             color: Colors.transparent,
             child: InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () => context.push(
-                '/search?categoria=${Uri.encodeQueryComponent(category.name)}',
-              ),
+              borderRadius: BorderRadius.circular(16),
+              onTap: onTap,
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Column(
                   children: [
                     Ink(
-                      width: 64,
-                      height: 64,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFF0EAF4),
-                        shape: BoxShape.circle,
+                      width: width < 60 ? width : 60,
+                      height: width < 60 ? width : 60,
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceVariant,
+                        borderRadius: BorderRadius.circular(18),
                       ),
-                      child: Icon(
-                        _categoryIcon(category.name),
-                        color: Color(0xFF593669),
-                        size: 28,
+                      child: Center(
+                        child: WorkinIcon(
+                          icon,
+                          color: AppColors.textPrimary,
+                          maskColor: AppColors.surfaceVariant,
+                          size: 30,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     Text(
-                      category.name,
+                      label,
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: AppColors.textPrimary,
                         fontSize: 12,
-                        height: 1.3,
-                        fontWeight: FontWeight.w600,
+                        height: 1.25,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],
@@ -1094,30 +862,6 @@ class _CategoryTile extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  static IconData _categoryIcon(String name) {
-    final normalized = name.toLowerCase();
-    if (normalized.contains('eletri')) return Icons.electrical_services_rounded;
-    if (normalized.contains('encan') || normalized.contains('hidra')) {
-      return Icons.plumbing_rounded;
-    }
-    if (normalized.contains('limp')) return Icons.cleaning_services_rounded;
-    if (normalized.contains('pint')) return Icons.format_paint_rounded;
-    if (normalized.contains('marcen') || normalized.contains('mont')) {
-      return Icons.chair_rounded;
-    }
-    if (normalized.contains('jardin')) return Icons.grass_rounded;
-    if (normalized.contains('ar-cond') || normalized.contains('ar cond')) {
-      return Icons.ac_unit_rounded;
-    }
-    if (normalized.contains('chave')) return Icons.key_rounded;
-    if (normalized.contains('inform')) return Icons.computer_rounded;
-    if (normalized.contains('dedet')) return Icons.pest_control_rounded;
-    if (normalized.contains('reform') || normalized.contains('obra')) {
-      return Icons.handyman_rounded;
-    }
-    return Icons.home_repair_service_rounded;
   }
 }
 
@@ -1137,8 +881,8 @@ class _PremiumOfferCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.workspace_premium_outlined,
+              const WorkinIcon(
+                WorkinIcons.premio,
                 size: 36,
                 color: Color(0xFF593669),
               ),
@@ -1183,53 +927,10 @@ class _PremiumOfferCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: const Color(0xFF251830),
-      borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => _abrirPremium(context),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-          child: Row(
-            children: [
-              Icon(
-                Icons.workspace_premium_outlined,
-                size: 32,
-                color: Color(0xFFE3C999),
-              ),
-              SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Seja Premium',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
-                      'Oferta especial em breve',
-                      style: TextStyle(fontSize: 11, color: Color(0xFFD3C9DA)),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(width: 8),
-              Icon(
-                Icons.arrow_forward_rounded,
-                size: 19,
-                color: Color(0xFFE3C999),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return FaixaDestaque(
+      icone: WorkinIcons.premio,
+      texto: 'Workin Premium · oferta especial em breve',
+      onTap: () => _abrirPremium(context),
     );
   }
 }

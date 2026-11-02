@@ -5,7 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/unidades_federativas.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/utils/texto.dart';
+import '../../../core/widgets/workin_icon.dart';
+import '../raio_atuacao_local.dart';
 import '../services/profile_response_parser.dart';
 import '../../auth/providers/auth_provider.dart';
 
@@ -21,6 +25,7 @@ class AddressModel {
   final String estado;
   final String cep;
   final bool isPrincipal;
+  final int raioAtuacaoKm;
 
   const AddressModel({
     required this.id,
@@ -33,6 +38,7 @@ class AddressModel {
     required this.estado,
     required this.cep,
     this.isPrincipal = false,
+    this.raioAtuacaoKm = 10,
   });
 
   factory AddressModel.fromJson(Map<String, dynamic> j) => AddressModel(
@@ -49,106 +55,316 @@ class AddressModel {
     estado: profileString(j['estado']),
     cep: profileString(j['cep']),
     isPrincipal: profileBool(j['is_principal'] ?? j['principal']),
+    raioAtuacaoKm: raioAtuacaoDe(j['raio_atuacao_km']),
   );
 
   String get fullAddress =>
       '$logradouro, $numero${complemento != null ? ' · $complemento' : ''} · $bairro · $cidade-$estado · $cep';
   String get shortAddress => '$logradouro, $numero · $bairro · $cidade-$estado';
+
+  String get localResumo {
+    final cidadeEstado = [
+      cidade.trim(),
+      estado.trim(),
+    ].where((parte) => parte.isNotEmpty).join('-');
+    return [
+      bairro.trim(),
+      cidadeEstado,
+    ].where((parte) => parte.isNotEmpty).join(' · ');
+  }
+
+  AddressModel comRaio(int raio) => AddressModel(
+    id: id,
+    apelido: apelido,
+    logradouro: logradouro,
+    numero: numero,
+    complemento: complemento,
+    bairro: bairro,
+    cidade: cidade,
+    estado: estado,
+    cep: cep,
+    isPrincipal: isPrincipal,
+    raioAtuacaoKm: raio,
+  );
+}
+
+Future<void> lembrarRaioDaResposta(
+  Object? data,
+  int km, {
+  String? enderecoId,
+}) async {
+  final corpo = data is Map ? (data['data'] ?? data) : null;
+  final id = corpo is Map
+      ? profileString(corpo['id'], fallback: enderecoId ?? '')
+      : (enderecoId ?? '');
+  if (id.isEmpty) return;
+  await RaiosAtuacaoLocal.gravar(
+    id,
+    km,
+    confirmado: RaiosAtuacaoLocal.respostaConfirmou(data, km),
+  );
+}
+
+void mostrarFormularioEndereco(
+  BuildContext context,
+  WidgetRef ref, {
+  AddressModel? address,
+  bool mostrarRaio = false,
+  bool principalInicial = false,
+}) {
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => _AddressFormSheet(
+      address: address,
+      mostrarRaio: mostrarRaio,
+      principalInicial: principalInicial,
+      onSaved: () => ref.invalidate(addressesProvider),
+    ),
+  );
 }
 
 // ── Provider ──────────────────────────────────────────────────────────────────
 final addressesProvider = FutureProvider<List<AddressModel>>((ref) async {
   ref.watch(authProvider.select((state) => state.user?.id));
   final res = await ApiClient.dio.get('/addresses');
-  return profileListFromResponse(
-    res.data,
-    'addresses',
-  ).map(AddressModel.fromJson).toList(growable: false);
+  final locais = await RaiosAtuacaoLocal.ler();
+  final lista = [
+    for (final item in profileListFromResponse(res.data, 'addresses'))
+      _enderecoComRaio(item, locais),
+  ];
+  // Principal sempre no topo; o resto mantém a ordem do backend.
+  return [
+    ...lista.where((e) => e.isPrincipal),
+    ...lista.where((e) => !e.isPrincipal),
+  ];
 });
 
+// ── Busca ─────────────────────────────────────────────────────────────────────
+/// Filtra por rua, número, bairro, cidade, apelido ou complemento, sem
+/// diferenciar acentos e maiúsculas. Cada palavra do termo precisa aparecer.
+List<AddressModel> filtrarEnderecos(List<AddressModel> lista, String termo) {
+  final palavras = semAcento(
+    termo.toLowerCase(),
+  ).split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+  if (palavras.isEmpty) return lista;
+  return lista
+      .where((e) {
+        final texto = semAcento(
+          [
+            e.logradouro,
+            e.numero,
+            e.bairro,
+            e.cidade,
+            e.apelido,
+            e.complemento ?? '',
+          ].join(' ').toLowerCase(),
+        );
+        return palavras.every(texto.contains);
+      })
+      .toList(growable: false);
+}
+
+String _linha1(AddressModel e) =>
+    [e.logradouro, e.numero].where((t) => t.trim().isNotEmpty).join(', ');
+
+String _linha2(AddressModel e) {
+  final local = [e.bairro, e.cidade].where((t) => t.trim().isNotEmpty);
+  final uf = e.estado.trim();
+  return [local.join(', '), if (uf.isNotEmpty) uf].join(' - ');
+}
+
+String _linha3(AddressModel e) => [
+  e.apelido,
+  e.complemento ?? '',
+].where((t) => t.trim().isNotEmpty).join(' · ');
+
+AddressModel _enderecoComRaio(
+  Map<String, dynamic> item,
+  Map<String, RaioGuardado> locais,
+) {
+  final endereco = AddressModel.fromJson(item);
+  final raio = RaiosAtuacaoLocal.escolher(
+    id: endereco.id,
+    json: item,
+    locais: locais,
+    padrao: endereco.raioAtuacaoKm,
+  );
+  return raio == endereco.raioAtuacaoKm ? endereco : endereco.comRaio(raio);
+}
+
 // ── Screen ────────────────────────────────────────────────────────────────────
-class AddressesScreen extends ConsumerWidget {
+class AddressesScreen extends ConsumerStatefulWidget {
   const AddressesScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AddressesScreen> createState() => _AddressesScreenState();
+}
+
+class _AddressesScreenState extends ConsumerState<AddressesScreen> {
+  final _buscaCtrl = TextEditingController();
+  String _busca = '';
+
+  @override
+  void dispose() {
+    _buscaCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final addressesAsync = ref.watch(addressesProvider);
+    // A busca some com a lista vazia ou com erro; o termo some junto, para
+    // não filtrar escondido quando a lista voltar.
+    ref.listen(addressesProvider, (_, prox) {
+      final semLista = prox.hasError || (prox.valueOrNull?.isEmpty ?? false);
+      if (semLista && _busca.isNotEmpty) {
+        _buscaCtrl.clear();
+        setState(() => _busca = '');
+      }
+    });
+    final temEnderecos = addressesAsync.valueOrNull?.isNotEmpty ?? false;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: AppColors.surface,
-        leading: BackButton(onPressed: () => context.pop()),
-        title: const Text(
-          'Meus endereços',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        surfaceTintColor: AppColors.surface,
+        centerTitle: true,
+        leading: IconButton(
+          tooltip: 'Voltar',
+          onPressed: () => context.pop(),
+          icon: const WorkinIcon(
+            WorkinIcons.chevronEsquerda,
+            size: 24,
+            color: AppColors.primary,
+          ),
         ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1),
+        title: const Text(
+          'MEUS ENDEREÇOS',
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.4,
+            color: AppColors.textPrimary,
+          ),
         ),
       ),
-      body: addressesAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
-        error: (_, _) => _AddressesLoadError(
-          onRetry: () => ref.invalidate(addressesProvider),
-        ),
-        data: (addresses) => Column(
-          children: [
-            Expanded(
-              child: addresses.isEmpty
-                  ? _EmptyAddresses()
-                  : RefreshIndicator(
-                      color: AppColors.primary,
-                      onRefresh: () => ref.refresh(addressesProvider.future),
-                      child: ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                        children: [
-                          Text(
-                            '${addresses.length} cadastrado${addresses.length != 1 ? 's' : ''}',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: AppColors.textSecondary,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          ...addresses.map(
-                            (addr) => Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: _AddressCard(
-                                address: addr,
-                                onEdit: () => _showAddressSheet(
-                                  context,
-                                  ref,
-                                  address: addr,
-                                ),
-                                onRemove: () =>
-                                    _confirmRemove(context, ref, addr),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 80),
-                        ],
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Área branca do topo: busca e adicionar.
+          Container(
+            color: AppColors.surface,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (temEnderecos) ...[
+                  TextField(
+                    controller: _buscaCtrl,
+                    onChanged: (v) => setState(() => _busca = v),
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: 'Buscar endereço e número',
+                      filled: true,
+                      fillColor: AppColors.surfaceVariant,
+                      prefixIcon: const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 12),
+                        child: WorkinIcon(
+                          WorkinIcons.buscar,
+                          size: 22,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      prefixIconConstraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(color: AppColors.primary),
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                _LinhaAdicionar(onTap: () => _showAddressSheet(context, ref)),
+              ],
             ),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddressSheet(context, ref),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_location_alt_outlined),
-        label: const Text(
-          'Adicionar novo endereço',
-          style: TextStyle(fontWeight: FontWeight.w600),
-        ),
+          ),
+          Expanded(
+            child: addressesAsync.when(
+              loading: () => const Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              ),
+              error: (_, _) => _AddressesLoadError(
+                onRetry: () => ref.invalidate(addressesProvider),
+              ),
+              data: (addresses) {
+                if (addresses.isEmpty) return const _EmptyAddresses();
+                final visiveis = filtrarEnderecos(addresses, _busca);
+                return RefreshIndicator(
+                  color: AppColors.primary,
+                  onRefresh: () => ref.refresh(addressesProvider.future),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 32),
+                    children: [
+                      if (visiveis.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.all(32),
+                          child: Text(
+                            'Nenhum endereço encontrado',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: AppColors.textSecondary),
+                          ),
+                        ),
+                      for (final addr in visiveis)
+                        Padding(
+                          key: ValueKey(addr.id),
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _AddressCard(
+                            address: addr,
+                            onTap: addr.isPrincipal
+                                ? null
+                                : () => _definirPrincipal(addr),
+                            onEdit: () =>
+                                _showAddressSheet(context, ref, address: addr),
+                            onPrincipal: () => _definirPrincipal(addr),
+                            onRemove: () => _confirmRemove(context, ref, addr),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
+  }
+
+  Future<void> _definirPrincipal(AddressModel addr) async {
+    try {
+      await ApiClient.dio.put(
+        '/addresses/${Uri.encodeComponent(addr.id)}',
+        data: {'is_principal': true},
+      );
+      ref.invalidate(addressesProvider);
+    } catch (_) {
+      if (mounted) _showProfileActionError(context);
+    }
   }
 
   Future<void> _confirmRemove(
@@ -201,156 +417,60 @@ class AddressesScreen extends ConsumerWidget {
     WidgetRef ref, {
     AddressModel? address,
   }) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _AddressFormSheet(
-        address: address,
-        onSaved: () {
-          ref.invalidate(addressesProvider);
-          ref.read(addressesProvider.future);
-        },
-      ),
-    );
+    mostrarFormularioEndereco(context, ref, address: address);
   }
 }
 
-// ── Address card ──────────────────────────────────────────────────────────────
-class _AddressCard extends StatelessWidget {
-  final AddressModel address;
-  final VoidCallback onEdit;
-  final VoidCallback onRemove;
+/// Linha "Adicionar novo endereço", no lugar do "Usar localização atual".
+class _LinhaAdicionar extends StatelessWidget {
+  const _LinhaAdicionar({required this.onTap});
 
-  const _AddressCard({
-    required this.address,
-    required this.onEdit,
-    required this.onRemove,
-  });
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: address.isPrincipal
-            ? AppColors.primaryLight.withValues(alpha: 0.5)
-            : AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: address.isPrincipal
-              ? AppColors.primary.withValues(alpha: 0.3)
-              : AppColors.border,
-          width: address.isPrincipal ? 1.5 : 1,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                address.apelido,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 40,
+              child: WorkinIcon(
+                WorkinIcons.adicionarLocal,
+                size: 24,
+                color: AppColors.textPrimary,
               ),
-              const SizedBox(width: 8),
-              if (address.isPrincipal)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: const Text(
-                    'PRINCIPAL',
+            ),
+            const SizedBox(width: 8),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Adicionar novo endereço',
                     style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      letterSpacing: 0.4,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
                     ),
                   ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            address.shortAddress,
-            style: const TextStyle(
-              fontSize: 13,
-              color: AppColors.textSecondary,
-              height: 1.4,
+                  Text(
+                    'Preencha pelo CEP',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              _ActionChip(
-                label: 'Editar',
-                icon: Icons.edit_outlined,
-                onTap: onEdit,
-              ),
-              const SizedBox(width: 8),
-              _ActionChip(
-                label: 'Remover',
-                icon: Icons.delete_outline_rounded,
-                onTap: onRemove,
-                isDestructive: true,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ActionChip extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-  final bool isDestructive;
-  const _ActionChip({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-    this.isDestructive = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final color = isDestructive ? AppColors.error : AppColors.textSecondary;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: isDestructive ? AppColors.errorLight : AppColors.background,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: isDestructive
-                ? AppColors.error.withValues(alpha: 0.3)
-                : AppColors.border,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: color),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
+            const WorkinIcon(
+              WorkinIcons.chevronDireita,
+              size: 18,
+              color: AppColors.textSecondary,
             ),
           ],
         ),
@@ -359,8 +479,155 @@ class _ActionChip extends StatelessWidget {
   }
 }
 
+// ── Address card ──────────────────────────────────────────────────────────────
+enum _AcaoEndereco { editar, principal, remover }
+
+class _AddressCard extends StatelessWidget {
+  final AddressModel address;
+
+  /// Nulo quando já é o principal (tocar não faz nada).
+  final VoidCallback? onTap;
+  final VoidCallback onEdit;
+  final VoidCallback onPrincipal;
+  final VoidCallback onRemove;
+
+  const _AddressCard({
+    required this.address,
+    required this.onTap,
+    required this.onEdit,
+    required this.onPrincipal,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final principal = address.isPrincipal;
+    final linha1 = _linha1(address);
+    final linha3 = _linha3(address);
+    return Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: principal ? AppColors.primary : AppColors.border,
+          width: principal ? 1.5 : 1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 4, 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: WorkinIcon(
+                  principal ? WorkinIcons.casa : WorkinIcons.localizacao,
+                  size: 22,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      linha1,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                        height: 1.3,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _linha2(address),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    if (linha3.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        linha3,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (principal)
+                Padding(
+                  key: Key('principal-${address.id}'),
+                  padding: const EdgeInsets.only(top: 12, left: 4),
+                  child: Semantics(
+                    label: 'Endereço principal',
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      decoration: const BoxDecoration(
+                        color: AppColors.primary,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const WorkinIcon(
+                        WorkinIcons.confirmar,
+                        size: 14,
+                        color: AppColors.textLight,
+                      ),
+                    ),
+                  ),
+                ),
+              PopupMenuButton<_AcaoEndereco>(
+                tooltip: 'Opções de $linha1',
+                icon: const WorkinIcon(
+                  WorkinIcons.maisOpcoes,
+                  size: 22,
+                  color: AppColors.primary,
+                ),
+                onSelected: (acao) => switch (acao) {
+                  _AcaoEndereco.editar => onEdit(),
+                  _AcaoEndereco.principal => onPrincipal(),
+                  _AcaoEndereco.remover => onRemove(),
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(
+                    value: _AcaoEndereco.editar,
+                    child: Text('Editar'),
+                  ),
+                  if (!principal)
+                    const PopupMenuItem(
+                      value: _AcaoEndereco.principal,
+                      child: Text('Definir como principal'),
+                    ),
+                  const PopupMenuItem(
+                    value: _AcaoEndereco.remover,
+                    child: Text(
+                      'Remover',
+                      style: TextStyle(color: AppColors.error),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ── Empty state ───────────────────────────────────────────────────────────────
 class _EmptyAddresses extends StatelessWidget {
+  const _EmptyAddresses();
+
   @override
   Widget build(BuildContext context) {
     return Center(
@@ -376,8 +643,8 @@ class _EmptyAddresses extends StatelessWidget {
                 color: AppColors.primaryLight,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
-                Icons.location_off_outlined,
+              child: const WorkinIcon(
+                WorkinIcons.localizacao,
                 size: 38,
                 color: AppColors.primary,
               ),
@@ -420,21 +687,21 @@ class _AddressesLoadError extends StatelessWidget {
                 color: AppColors.errorLight,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
-                Icons.wifi_off_rounded,
+              child: const WorkinIcon(
+                WorkinIcons.semConexao,
                 color: AppColors.error,
                 size: 32,
               ),
             ),
             const SizedBox(height: 16),
             const Text(
-              'Nao foi possivel carregar',
+              'Não foi possível carregar',
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 18),
             ElevatedButton.icon(
               onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
+              icon: const WorkinIcon(WorkinIcons.atualizar, size: 18),
               label: const Text('Tentar novamente'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
@@ -455,7 +722,15 @@ class _AddressesLoadError extends StatelessWidget {
 class _AddressFormSheet extends StatefulWidget {
   final AddressModel? address;
   final VoidCallback onSaved;
-  const _AddressFormSheet({this.address, required this.onSaved});
+  final bool mostrarRaio;
+  final bool principalInicial;
+
+  const _AddressFormSheet({
+    this.address,
+    required this.onSaved,
+    this.mostrarRaio = false,
+    this.principalInicial = false,
+  });
 
   @override
   State<_AddressFormSheet> createState() => _AddressFormSheetState();
@@ -472,6 +747,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
   late final TextEditingController _estadoCtrl;
   bool _isPrincipal = false;
   bool _loading = false;
+  late final ValueNotifier<int> _raio;
   bool _buscandoCep = false;
   String? _cepErro;
   String? _ultimoCepBuscado;
@@ -493,7 +769,8 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
     _bairroCtrl = TextEditingController(text: a?.bairro ?? '');
     _cidadeCtrl = TextEditingController(text: a?.cidade ?? '');
     _estadoCtrl = TextEditingController(text: a?.estado ?? '');
-    _isPrincipal = a?.isPrincipal ?? false;
+    _isPrincipal = a?.isPrincipal ?? widget.principalInicial;
+    _raio = ValueNotifier(raioAtuacaoDe(a?.raioAtuacaoKm ?? 10));
     if (_cepCtrl.text.isNotEmpty) {
       _ultimoCepBuscado = _somenteDigitos(_cepCtrl.text);
     }
@@ -503,6 +780,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
   @override
   void dispose() {
     _cepCtrl.removeListener(_onCepAlterado);
+    _raio.dispose();
     _numeroFocus.dispose();
     for (final c in [
       _apelidoCtrl,
@@ -583,6 +861,16 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
       setState(() => _cepErro = 'CEP inválido');
       return;
     }
+    final uf = normalizarUf(_estadoCtrl.text);
+    if (uf == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Informe a sigla do estado, como SP'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
 
     setState(() => _loading = true);
     try {
@@ -595,17 +883,26 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
         'complemento': _complementoCtrl.text.trim(),
         'bairro': _bairroCtrl.text.trim(),
         'cidade': _cidadeCtrl.text.trim(),
-        'estado': _estadoCtrl.text.trim(),
+        'estado': uf,
         'cep': _cepCtrl.text.trim(),
         'is_principal': _isPrincipal,
+        if (widget.mostrarRaio) 'raio_atuacao_km': _raio.value,
       };
+      final Response<dynamic> resposta;
       if (widget.address != null) {
-        await ApiClient.dio.put(
+        resposta = await ApiClient.dio.put(
           '/addresses/${Uri.encodeComponent(widget.address!.id)}',
           data: body,
         );
       } else {
-        await ApiClient.dio.post('/addresses', data: body);
+        resposta = await ApiClient.dio.post('/addresses', data: body);
+      }
+      if (widget.mostrarRaio) {
+        await lembrarRaioDaResposta(
+          resposta.data,
+          _raio.value,
+          enderecoId: widget.address?.id,
+        );
       }
       widget.onSaved();
       if (mounted) Navigator.of(context).pop();
@@ -654,8 +951,12 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                 children: [
                   Text(
                     widget.address != null
-                        ? 'Editar endereço'
-                        : 'Novo endereço',
+                        ? (widget.mostrarRaio
+                              ? 'Editar área de atuação'
+                              : 'Editar endereço')
+                        : (widget.mostrarRaio
+                              ? 'Nova área de atuação'
+                              : 'Novo endereço'),
                     style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
@@ -768,6 +1069,10 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                       ),
                     ],
                   ),
+                  if (widget.mostrarRaio) ...[
+                    const SizedBox(height: 16),
+                    _RaioCampo(raio: _raio),
+                  ],
                   const SizedBox(height: 16),
                   // Principal toggle
                   Container(
@@ -788,20 +1093,24 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                           color: AppColors.textSecondary,
                         ),
                         const SizedBox(width: 10),
-                        const Expanded(
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Definir como principal',
-                                style: TextStyle(
+                                widget.mostrarRaio
+                                    ? 'Definir como área principal'
+                                    : 'Definir como principal',
+                                style: const TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                               Text(
-                                'Usado por padrão nas solicitações',
-                                style: TextStyle(
+                                widget.mostrarRaio
+                                    ? 'É a região em que você atende primeiro'
+                                    : 'Usado por padrão nas solicitações',
+                                style: const TextStyle(
                                   fontSize: 12,
                                   color: AppColors.textSecondary,
                                 ),
@@ -856,9 +1165,13 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                           ),
                         )
                       : Text(
-                          widget.address != null
-                              ? 'Salvar endereço'
-                              : 'Adicionar endereço',
+                          widget.mostrarRaio
+                              ? (widget.address != null
+                                    ? 'Salvar área'
+                                    : 'Adicionar área')
+                              : (widget.address != null
+                                    ? 'Salvar endereço'
+                                    : 'Adicionar endereço'),
                           style: const TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 15,
@@ -870,6 +1183,74 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _RaioCampo extends StatelessWidget {
+  final ValueNotifier<int> raio;
+
+  const _RaioCampo({required this.raio});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: raio,
+      builder: (context, valor, _) {
+        return Container(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+          decoration: BoxDecoration(
+            color: AppColors.background,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'RAIO DE ATUAÇÃO',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textSecondary,
+                  letterSpacing: 0.7,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '$valor km',
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primary,
+                ),
+              ),
+              Slider(
+                value: valor.toDouble(),
+                min: 1,
+                max: 100,
+                divisions: 99,
+                activeColor: AppColors.primary,
+                label: '$valor km',
+                onChanged: (novo) => raio.value = novo.round(),
+              ),
+              const Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '1 km',
+                    style: TextStyle(fontSize: 11, color: AppColors.textTertiary),
+                  ),
+                  Text(
+                    '100 km',
+                    style: TextStyle(fontSize: 11, color: AppColors.textTertiary),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

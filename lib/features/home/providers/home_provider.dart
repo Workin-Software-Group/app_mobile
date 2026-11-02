@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../profile/local_cadastro.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../proposals/models/proposal_model.dart';
 import '../../discovery/models/provider_model.dart';
@@ -17,6 +18,7 @@ class ProviderHomeData {
   final int tempoRespostaMinutos;
   final bool isAtivo;
   final String kycStatus;
+  final bool semEndereco;
 
   const ProviderHomeData({
     required this.availableRequests,
@@ -27,6 +29,7 @@ class ProviderHomeData {
     required this.tempoRespostaMinutos,
     required this.isAtivo,
     required this.kycStatus,
+    this.semEndereco = false,
   });
 
   List<RequestModel> get openRequests => availableRequests
@@ -39,11 +42,17 @@ final homeProvidersProvider = FutureProvider.autoDispose<List<ProviderModel>>((
   ref,
 ) async {
   ref.watch(authProvider.select((state) => state.user?.id));
+  final local = await ref.watch(localCadastroProvider.future);
+  if (local == null) return const [];
   final cancelToken = CancelToken();
   ref.onDispose(cancelToken.cancel);
   final response = await ApiClient.dio.get(
     '/providers',
-    queryParameters: {'order_by': 'avaliacao', 'limit': 10},
+    queryParameters: {
+      'order_by': 'avaliacao',
+      'limit': 10,
+      'estado': local.estado,
+    },
     cancelToken: cancelToken,
   );
   return homeListFromPayload(
@@ -88,11 +97,19 @@ final homeProposalsProvider = FutureProvider.autoDispose<List<ProposalModel>>((
 
 final providerHomeProvider = FutureProvider<ProviderHomeData>((ref) async {
   final dio = ApiClient.dio;
+  final local = await ref.watch(localCadastroProvider.future);
+  final pedidos = local == null
+      ? Future<Response<dynamic>?>.value(null)
+      : dio.get<dynamic>(
+          '/requests/available',
+          queryParameters: {
+            'status': 'ABERTA',
+            'limit': 6,
+            'estado': local.estado,
+          },
+        );
   final (requestsRes, providerRes, kycRes) = await (
-    dio.get(
-      '/requests/available',
-      queryParameters: {'status': 'ABERTA', 'limit': 6},
-    ),
+    pedidos,
     dio.get('/providers/me'),
     dio.get('/kyc/status'),
   ).wait;
@@ -101,10 +118,13 @@ final providerHomeProvider = FutureProvider<ProviderHomeData>((ref) async {
   final kycData = homeMapFromPayload(kycRes.data);
 
   return ProviderHomeData(
-    availableRequests: homeListFromPayload(
-      requestsRes.data,
-      'requests',
-    ).map(RequestModel.fromJson).toList(growable: false),
+    semEndereco: local == null,
+    availableRequests: requestsRes == null
+        ? const []
+        : homeListFromPayload(
+            requestsRes.data,
+            'requests',
+          ).map(RequestModel.fromJson).toList(growable: false),
     avaliacao: homeDoubleFromValue(providerData['avaliacao']),
     totalAvaliacoes: homeIntFromValue(providerData['total_avaliacoes']),
     totalServicos: homeIntFromValue(providerData['total_servicos']),

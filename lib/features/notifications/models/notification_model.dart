@@ -4,6 +4,9 @@ class NotificationModel {
   final String corpo;
   final String tipo;
   final bool lida;
+
+  /// Destino no app, ex.: `ordem_cliente`, `chat_prestador`, `verificacao`.
+  final String? entidade;
   final String? entidadeId;
   final DateTime? criadoEm;
 
@@ -13,6 +16,7 @@ class NotificationModel {
     required this.corpo,
     required this.tipo,
     required this.lida,
+    this.entidade,
     this.entidadeId,
     this.criadoEm,
   });
@@ -24,6 +28,7 @@ class NotificationModel {
         corpo: _asString(json['corpo']),
         tipo: _asString(json['tipo']),
         lida: _asBool(json['lida']),
+        entidade: _asNullableString(json['entidade']),
         entidadeId: _asNullableString(json['entidade_id']),
         criadoEm: _asDateTime(json['criado_em']),
       );

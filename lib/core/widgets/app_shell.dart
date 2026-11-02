@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../constants/app_colors.dart';
+import 'workin_icon.dart';
 
 class ClientShell extends StatelessWidget {
   final Widget child;
@@ -70,6 +71,7 @@ class _AppShell extends StatelessWidget {
     final location = GoRouterState.of(context).uri.path;
     final index = _indiceParaCaminho(location);
     return Scaffold(
+      extendBody: true,
       body: child,
       bottomNavigationBar: _FloatingNav(
         index: index,
@@ -108,37 +110,25 @@ class _FloatingNav extends StatelessWidget {
   });
 
   static const _clientItems = [
-    _NavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
-    _NavItem(Icons.list_alt_outlined, Icons.list_alt_rounded, 'Solicitação'),
-    _NavItem(Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'OS'),
-    _NavItem(
-      Icons.chat_bubble_outline_rounded,
-      Icons.chat_bubble_rounded,
-      'Chat',
-    ),
-    _NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'Perfil'),
+    _NavItem(WorkinIcons.casaNegrito, 'Home'),
+    _NavItem(WorkinIcons.pranchetaNegrito, 'Solicitação'),
+    _NavItem(WorkinIcons.reciboNegrito, 'OS'),
+    _NavItem(WorkinIcons.chatNegrito, 'Chat'),
+    _NavItem(WorkinIcons.usuarioNegrito, 'Perfil'),
   ];
 
   static const _providerItems = [
-    _NavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
-    _NavItem(Icons.list_alt_outlined, Icons.list_alt_rounded, 'Solicitações'),
-    _NavItem(
-      Icons.receipt_long_outlined,
-      Icons.receipt_long_rounded,
-      'Minhas OS',
-    ),
-    _NavItem(
-      Icons.chat_bubble_outline_rounded,
-      Icons.chat_bubble_rounded,
-      'Chat',
-    ),
-    _NavItem(Icons.person_outline_rounded, Icons.person_rounded, 'Perfil'),
+    _NavItem(WorkinIcons.casaNegrito, 'Home'),
+    _NavItem(WorkinIcons.pranchetaNegrito, 'Solicitações'),
+    _NavItem(WorkinIcons.reciboNegrito, 'Minhas OS'),
+    _NavItem(WorkinIcons.chatNegrito, 'Chat'),
+    _NavItem(WorkinIcons.usuarioNegrito, 'Perfil'),
   ];
 
   @override
   Widget build(BuildContext context) {
     final items = isProvider ? _providerItems : _clientItems;
-    final bottom = MediaQuery.of(context).padding.bottom;
+    final bottom = MediaQuery.paddingOf(context).bottom;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 0, 20, (bottom > 0 ? bottom : 16)),
@@ -199,49 +189,44 @@ class _NavButtonState extends State<_NavButton> {
 
   @override
   Widget build(BuildContext context) {
-    final color = widget.selected ? AppColors.primary : AppColors.textTertiary;
+    final color = widget.selected ? AppColors.primary : AppColors.textSecondary;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(24),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(24),
-          splashColor: AppColors.primary.withValues(alpha: 0.14),
-          highlightColor: AppColors.primary.withValues(alpha: 0.08),
-          onTap: widget.onTap,
-          onHighlightChanged: (value) => setState(() => _pressed = value),
-          child: AnimatedScale(
-            scale: _pressed ? 0.94 : 1,
-            duration: const Duration(milliseconds: 120),
-            curve: Curves.easeOut,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
-                  child: Icon(
-                    widget.selected ? widget.item.activeIcon : widget.item.icon,
-                    key: ValueKey(widget.selected),
-                    size: 22,
-                    color: color,
+    // Sem rótulo visível: o nome fica no tooltip (toque longo) e na semântica.
+    return Semantics(
+      label: widget.item.label,
+      button: true,
+      selected: widget.selected,
+      excludeSemantics: true,
+      onTap: widget.onTap,
+      child: Tooltip(
+        message: widget.item.label,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(24),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(24),
+              splashColor: AppColors.primary.withValues(alpha: 0.14),
+              highlightColor: AppColors.primary.withValues(alpha: 0.08),
+              onTap: widget.onTap,
+              onHighlightChanged: (value) => setState(() => _pressed = value),
+              child: AnimatedScale(
+                scale: _pressed ? 0.94 : 1,
+                duration: const Duration(milliseconds: 120),
+                curve: Curves.easeOut,
+                child: Center(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    child: WorkinIcon(
+                      widget.item.icon,
+                      key: ValueKey(widget.selected),
+                      size: 26,
+                      color: color,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 2),
-                AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 180),
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: widget.selected
-                        ? FontWeight.w700
-                        : FontWeight.w500,
-                    color: color,
-                    letterSpacing: 0.2,
-                  ),
-                  child: Text(widget.item.label),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -251,9 +236,8 @@ class _NavButtonState extends State<_NavButton> {
 }
 
 class _NavItem {
-  final IconData icon;
-  final IconData activeIcon;
+  final WorkinIcons icon;
   final String label;
 
-  const _NavItem(this.icon, this.activeIcon, this.label);
+  const _NavItem(this.icon, this.label);
 }

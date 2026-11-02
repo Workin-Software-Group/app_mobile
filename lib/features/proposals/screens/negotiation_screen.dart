@@ -11,6 +11,7 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../orders/screens/orders_list_screen.dart';
 import '../models/proposal_model.dart';
 import '../services/proposal_response_parser.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 final proposalHistoryProvider =
     FutureProvider.family<List<ProposalModel>, String>((ref, id) async {
@@ -186,13 +187,6 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
           'mensagem': _msgCtrl.text.trim(),
         },
       );
-      _valorCtrl.clear();
-      _msgCtrl.clear();
-      setState(() {
-        _showCounter = false;
-      });
-      ref.invalidate(proposalHistoryProvider(widget.proposalId));
-      _scrollBottom();
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -202,9 +196,19 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
           ),
         );
       }
-    } finally {
       if (mounted) setState(() => _isLoading = false);
+      return;
     }
+    // Enviada com sucesso: daqui em diante nada pode virar "erro de envio".
+    ref.invalidate(proposalHistoryProvider(widget.proposalId));
+    if (!mounted) return;
+    _valorCtrl.clear();
+    _msgCtrl.clear();
+    setState(() {
+      _showCounter = false;
+      _isLoading = false;
+    });
+    _scrollBottom();
   }
 
   Future<bool> _confirm(String title, String body) async {
@@ -429,7 +433,7 @@ class _TurnBanner extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Icons.bolt_rounded, color: AppColors.primary, size: 20),
+          const WorkinIcon(WorkinIcons.raio, color: AppColors.primary, size: 20),
         ],
       ),
     );
@@ -513,39 +517,6 @@ class _NegoBubble extends StatelessWidget {
                           height: 1.4,
                         ),
                       ),
-                      // Banner garantia (só no provider)
-                      if (isProvider && isLast) ...[
-                        const SizedBox(height: 10),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.check_circle_rounded,
-                                size: 14,
-                                color: AppColors.success,
-                              ),
-                              SizedBox(width: 6),
-                              Text(
-                                'Inclui garantia 90 dias',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.white70,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -764,7 +735,7 @@ class _CounterSheet extends StatelessWidget {
               const Spacer(),
               IconButton(
                 onPressed: onCancel,
-                icon: const Icon(Icons.close_rounded, size: 20),
+                icon: const WorkinIcon(WorkinIcons.fechar, size: 20),
               ),
             ],
           ),

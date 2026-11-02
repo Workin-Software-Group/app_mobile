@@ -1,16 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/app_links.dart';
 import '../../../core/providers/kyc_status_provider.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../core/widgets/app_avatar.dart';
-import '../../auth/models/user_model.dart';
+import '../../../core/widgets/confirmacao_sheet.dart';
+import '../../../core/widgets/workin_icon.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../notifications/widgets/notification_bell_icon.dart';
 
 import '../../providers/providers/provider_profile_provider.dart';
 import '../../requests/models/request_model.dart';
 import '../../requests/screens/requests_list_screen.dart';
+import '../../reviews/screens/sent_reviews_screen.dart';
+import '../widgets/perfil_widgets.dart';
 import 'addresses_screen.dart';
 
 class _RequestsSummary {
@@ -79,6 +85,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
       ),
     );
+    final sentReviewsCount = widget.isProvider
+        ? null
+        : ref.watch(
+            // -1: falhou ao carregar; null: carregando.
+            sentReviewsProvider.select(
+              (r) => r.hasError ? -1 : r.valueOrNull?.length,
+            ),
+          );
     final requestsSummary = widget.isProvider
         ? null
         : ref.watch(
@@ -97,6 +111,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           : providerProfile['id']?.toString();
     }
     final topPad = MediaQuery.paddingOf(context).top;
+    final bottomPad = MediaQuery.paddingOf(context).bottom + 32;
 
     if (user == null) {
       return const Scaffold(
@@ -112,224 +127,195 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       body: RefreshIndicator(
         color: AppColors.primary,
         onRefresh: () async {
-          ref.invalidate(authProvider);
+          await ref.read(authProvider.notifier).init();
           ref.invalidate(addressesProvider);
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: 32),
+          padding: EdgeInsets.only(bottom: bottomPad),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               SizedBox(height: topPad),
-
-              // ── Top title row ─────────────────────────────────────────
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 16, 16),
+                padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
                 child: Row(
                   children: [
-                    const Text(
-                      'Minha conta',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF1A1A1A),
+                    const Expanded(
+                      child: Text(
+                        'Perfil',
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
                     ),
-                    const Spacer(),
-                    GestureDetector(
-                      onTap: () => context.push('/notifications'),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF5F5F5),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.notifications_outlined,
-                          size: 20,
-                          color: Color(0xFF1A1A1A),
-                        ),
+                    IconButton(
+                      tooltip: 'Notificações',
+                      onPressed: () => context.push('/notifications'),
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.surfaceVariant,
+                        fixedSize: const Size(44, 44),
+                        overlayColor: AppColors.dark,
+                      ),
+                      icon: const NotificationBellIcon(
+                        color: AppColors.dark,
                       ),
                     ),
                   ],
                 ),
               ),
-
-              // ── User card (dark gradient) ─────────────────────────────
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _UserCard(
-                  user: user,
-                  isProvider: widget.isProvider,
-                  addressesCount: addressesCount,
-                ),
+              CabecalhoPerfil(
+                nome: user.nome,
+                tipoConta: widget.isProvider ? 'Prestador' : 'Cliente',
+                fotoUrl: user.fotoPerfil,
+                onTap: () => context.push('/profile/edit'),
               ),
 
-              const SizedBox(height: 24),
-
-              // ── Conta ────────────────────────────────────────────────
-              _Section(
-                title: 'Conta',
-                items: [
-                  _Item(
-                    icon: Icons.person_outline_rounded,
-                    title: 'Dados pessoais',
-                    subtitle: 'Nome, telefone, foto',
-                    onTap: () => context.push('/profile/edit'),
-                  ),
-                  _Item(
-                    icon: Icons.location_on_outlined,
-                    title: 'Meus endereços',
-                    subtitle: addressesCount == null
-                        ? 'Carregando...'
-                        : '$addressesCount cadastrado${addressesCount == 1 ? '' : 's'}',
-                    onTap: () => context.push('/profile/addresses'),
-                  ),
-                  _Item(
-                    icon: Icons.lock_outline_rounded,
-                    title: 'Segurança & senha',
-                    subtitle: user.senhaAlteradaEm != null
-                        ? 'Última alteração ${AppFormatters.relativeLong(user.senhaAlteradaEm!)}'
-                        : 'Senha nunca foi alterada',
-                    onTap: () => context.push('/profile/security'),
-                  ),
-                ],
+              const RotuloSecao('Conta'),
+              LinhaPerfil(
+                icone: WorkinIcons.usuario,
+                titulo: 'Dados pessoais',
+                subtitulo: 'Nome, telefone, foto',
+                onTap: () => context.push('/profile/edit'),
+              ),
+              LinhaPerfil(
+                icone: WorkinIcons.localizacao,
+                titulo: 'Meus endereços',
+                subtitulo: addressesCount == null
+                    ? 'Carregando...'
+                    : '$addressesCount cadastrado${addressesCount == 1 ? '' : 's'}',
+                onTap: () => context.push('/profile/addresses'),
+              ),
+              LinhaPerfil(
+                icone: WorkinIcons.cadeado,
+                titulo: 'Segurança & senha',
+                subtitulo: user.senhaAlteradaEm != null
+                    ? 'Última alteração ${AppFormatters.relativeLong(user.senhaAlteradaEm!)}'
+                    : 'Senha nunca foi alterada',
+                onTap: () => context.push('/profile/security'),
               ),
 
-              const SizedBox(height: 20),
-
-              // ── Role-specific sections ─────────────────────────────────
               if (widget.isProvider) ...[
-                _Section(
-                  title: 'Atuação profissional',
-                  trailing: GestureDetector(
-                    onTap: providerId == null || providerId.isEmpty
-                        ? null
-                        : () => _openPublicProfile(providerId!),
-                    child: const Text(
-                      'Ver perfil público',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppColors.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                const RotuloSecao('Atuação profissional'),
+                LinhaPerfil(
+                  icone: WorkinIcons.reparos,
+                  titulo: 'Perfil profissional',
+                  subtitulo: 'Bio, especialidades, área',
+                  onTap: () => context.push('/provider/professional-profile'),
+                ),
+                if (providerId != null && providerId.isNotEmpty)
+                  LinhaPerfil(
+                    icone: WorkinIcons.mostrar,
+                    titulo: 'Ver perfil público',
+                    subtitulo: 'Como os clientes veem você',
+                    onTap: () => _openPublicProfile(providerId!),
                   ),
-                  items: [
-                    _Item(
-                      icon: Icons.work_outline_rounded,
-                      title: 'Perfil profissional',
-                      subtitle: 'Bio, especialidades, área',
-                      onTap: () =>
-                          context.push('/provider/professional-profile'),
-                    ),
-                    _Item(
-                      icon: Icons.verified_user_outlined,
-                      title: 'Verificação KYC',
-                      subtitle: 'Identidade e documentos',
-                      badge: _KycBadge(status: kycStatus),
-                      onTap: () => context.push('/onboarding/kyc'),
-                    ),
-                  ],
+                LinhaPerfil(
+                  icone: WorkinIcons.documentoVerificado,
+                  titulo: 'Verificação KYC',
+                  subtitulo: 'Identidade e documentos',
+                  selo: _seloKyc(kycStatus),
+                  onTap: () => context.push('/onboarding/kyc'),
                 ),
               ] else ...[
-                _Section(
-                  title: 'Minhas contratações',
-                  items: [
-                    _Item(
-                      icon: Icons.receipt_long_outlined,
-                      title: 'Minhas solicitações',
-                      subtitle: requestsSummary?.label ?? 'Carregando...',
-                      onTap: () => context.push('/client/requests'),
-                    ),
-                    _Item(
-                      icon: Icons.verified_user_outlined,
-                      title: 'Verificação KYC',
-                      subtitle: 'Identidade e documentos',
-                      badge: _KycBadge(status: kycStatus),
-                      onTap: () => context.push('/onboarding/kyc'),
-                    ),
-                    _Item(
-                      icon: Icons.calendar_today_outlined,
-                      title: 'Agenda',
-                      subtitle: 'Marque e acompanhe serviços agendados',
-                      onTap: () => context.push('/client/schedule'),
-                    ),
-                    _Item(
-                      icon: Icons.star_outline_rounded,
-                      title: 'Avaliações que enviei',
-                      subtitle: '11 prestadores avaliados',
-                      onTap: () => context.push('/profile/reviews'),
-                    ),
-                  ],
+                const RotuloSecao('Minhas contratações'),
+                LinhaPerfil(
+                  icone: WorkinIcons.prancheta,
+                  titulo: 'Minhas solicitações',
+                  subtitulo: requestsSummary?.label ?? 'Carregando...',
+                  onTap: () => context.push('/client/requests'),
+                ),
+                LinhaPerfil(
+                  icone: WorkinIcons.documentoVerificado,
+                  titulo: 'Verificação KYC',
+                  subtitulo: 'Identidade e documentos',
+                  selo: _seloKyc(kycStatus),
+                  onTap: () => context.push('/onboarding/kyc'),
+                ),
+                LinhaPerfil(
+                  icone: WorkinIcons.agenda,
+                  titulo: 'Agenda',
+                  subtitulo: 'Marque e acompanhe serviços agendados',
+                  onTap: () => context.push('/client/schedule'),
+                ),
+                LinhaPerfil(
+                  icone: WorkinIcons.estrela,
+                  titulo: 'Avaliações que enviei',
+                  subtitulo: switch (sentReviewsCount) {
+                    null => 'Carregando...',
+                    -1 => 'Veja os prestadores que você avaliou',
+                    0 => 'Nenhuma avaliação enviada',
+                    1 => '1 prestador avaliado',
+                    final n => '$n prestadores avaliados',
+                  },
+                  onTap: () => context.push('/profile/reviews'),
                 ),
               ],
 
-              const SizedBox(height: 20),
-
-              // ── Preferências ──────────────────────────────────────────
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 8),
-                      child: Text(
-                        'Preferências',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFEEEEEE)),
-                      ),
-                      child: Column(
-                        children: [
-                          ValueListenableBuilder<bool>(
-                            valueListenable: _notifEnabled,
-                            builder: (context, habilitado, _) => _ToggleItem(
-                              icon: Icons.notifications_outlined,
-                              title: 'Notificações',
-                              subtitle: 'Avisos de OS, mensagens e promoções',
-                              value: habilitado,
-                              trackOutlineColor: _trilhoSemBorda,
-                              onChanged: (v) => _notifEnabled.value = v,
-                            ),
-                          ),
-                          const Divider(height: 1, indent: 56),
-                          _NavItem(
-                            icon: Icons.tune_rounded,
-                            title: 'Configuracao plataforma',
-                            onTap: () =>
-                                context.push('/profile/platform-settings'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+              const RotuloSecao('Preferências'),
+              ValueListenableBuilder<bool>(
+                valueListenable: _notifEnabled,
+                builder: (context, habilitado, _) => LinhaPerfil(
+                  icone: WorkinIcons.sino,
+                  titulo: 'Notificações',
+                  subtitulo: 'Avisos de OS, mensagens e promoções',
+                  trailing: Switch(
+                    value: habilitado,
+                    onChanged: (v) => _notifEnabled.value = v,
+                    activeTrackColor: AppColors.dark,
+                    activeThumbColor: Colors.white,
+                    inactiveThumbColor: Colors.white,
+                    inactiveTrackColor: const Color(0xFFDDDDDD),
+                    trackOutlineColor: _trilhoSemBorda,
+                  ),
                 ),
               ),
-
-              const SizedBox(height: 24),
-
-              // ── Logout ─────────────────────────────────────────────────
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _LogoutButton(),
+              LinhaPerfil(
+                icone: WorkinIcons.filtros,
+                titulo: 'Configurações da plataforma',
+                onTap: () => context.push('/profile/platform-settings'),
               ),
+              LinhaPerfil(
+                icone: WorkinIcons.info,
+                titulo: 'Central de ajuda',
+                onTap: () => context.push('/profile/help'),
+              ),
+              LinhaPerfil(
+                icone: WorkinIcons.documento,
+                titulo: 'Termos de uso',
+                onTap: () => _abrirLink(urlTermosDeUso),
+              ),
+              LinhaPerfil(
+                icone: WorkinIcons.escudo,
+                titulo: 'Política de privacidade',
+                onTap: () => _abrirLink(urlPoliticaDePrivacidade),
+              ),
+              LinhaPerfil(
+                icone: WorkinIcons.sair,
+                titulo: 'Sair',
+                mostrarSeta: false,
+                onTap: _sair,
+              ),
+              const _Versao(),
             ],
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _abrirLink(String url) async {
+    final aberto = await launchUrl(
+      Uri.parse(url),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!aberto && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Não foi possível abrir o link')),
+      );
+    }
   }
 
   void _openPublicProfile(String providerId) {
@@ -337,618 +323,57 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (GoRouterState.of(context).uri.toString() == target) return;
     context.push(target);
   }
-}
 
-// ── User card ─────────────────────────────────────────────────────────────────
-class _UserCard extends StatelessWidget {
-  final UserModel user;
-  final bool isProvider;
-  final int? addressesCount;
-
-  const _UserCard({
-    required this.user,
-    required this.isProvider,
-    required this.addressesCount,
-  });
-
-  int get _completion {
-    var score = 0;
-    if (user.nome.trim().isNotEmpty) score += 20;
-    if (user.email.trim().isNotEmpty) score += 20;
-    if ((user.telefone ?? '').trim().isNotEmpty) score += 20;
-    if ((user.fotoPerfil ?? '').trim().isNotEmpty) score += 20;
-
-    if (isProvider) {
-      if (user.isVerificado) score += 20;
-    } else {
-      if ((addressesCount ?? 0) > 0) score += 20;
-    }
-
-    return score.clamp(0, 100);
-  }
-
-  String get _nextRoute {
-    if ((user.telefone ?? '').trim().isEmpty ||
-        (user.fotoPerfil ?? '').trim().isEmpty) {
-      return '/profile/edit';
-    }
-    if (!isProvider && (addressesCount ?? 0) == 0) {
-      return '/profile/addresses';
-    }
-    if (isProvider && !user.isVerificado) {
-      return '/onboarding/kyc';
-    }
-    return '/profile/edit';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final completion = _completion;
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1C0B2E), Color(0xFF2D0A4E)],
-        ),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Avatar + info row
-          Row(
-            children: [
-              // Avatar with + button
-              Stack(
-                children: [
-                  AppAvatar(
-                    name: user.nome,
-                    imageUrl: user.fotoPerfil,
-                    radius: 30,
-                  ),
-                  Positioned(
-                    right: 0,
-                    bottom: 0,
-                    child: GestureDetector(
-                      onTap: () => context.push('/profile/edit'),
-                      child: Container(
-                        width: 22,
-                        height: 22,
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: const Color(0xFF1C0B2E),
-                            width: 2,
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.add_rounded,
-                          size: 13,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(width: 14),
-
-              // Name + email + badge
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      user.nome,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      user.email,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.white.withValues(alpha: 0.65),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 8),
-                    // Role badge
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        isProvider ? 'PRESTADOR' : 'CLIENTE',
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // Progress bar row
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'PERFIL · $completion% COMPLETO',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white.withValues(alpha: 0.65),
-                        letterSpacing: 0.4,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    LinearProgressIndicator(
-                      value: completion / 100,
-                      minHeight: 5,
-                      borderRadius: BorderRadius.circular(4),
-                      backgroundColor: Colors.white.withValues(alpha: 0.15),
-                      color: AppColors.primary,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 14),
-              GestureDetector(
-                onTap: () => context.push(_nextRoute),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text(
-                    'Completar',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+  Future<void> _sair() async {
+    final confirmou = await mostrarConfirmacao(
+      context,
+      titulo: 'Tem certeza que deseja sair?',
+      mensagem: 'Você vai precisar entrar com seu e-mail e senha novamente.',
     );
+    if (!confirmou) return;
+    await ref.read(authProvider.notifier).logout();
+    if (mounted) context.go('/login');
   }
-}
 
-// ── Section ───────────────────────────────────────────────────────────────────
-class _Section extends StatelessWidget {
-  final String title;
-  final Widget? trailing;
-  final List<_Item> items;
-  const _Section({required this.title, this.trailing, required this.items});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              if (trailing != null) ...[const Spacer(), trailing!],
-            ],
-          ),
-          const SizedBox(height: 8),
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFEEEEEE)),
-            ),
-            child: Column(
-              children: List.generate(items.length * 2 - 1, (i) {
-                if (i.isOdd) return const Divider(height: 1, indent: 56);
-                final item = items[i ~/ 2];
-                final isFirst = i == 0;
-                final isLast = i == items.length * 2 - 2;
-                return _MenuRow(
-                  icon: item.icon,
-                  title: item.title,
-                  subtitle: item.subtitle,
-                  badge: item.badge,
-                  onTap: item.onTap,
-                  isFirst: isFirst,
-                  isLast: isLast,
-                );
-              }),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Item {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Widget? badge;
-  final VoidCallback onTap;
-  const _Item({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    this.badge,
-    required this.onTap,
-  });
-}
-
-// ── Menu row ──────────────────────────────────────────────────────────────────
-class _MenuRow extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Widget? badge;
-  final VoidCallback onTap;
-  final bool isFirst;
-  final bool isLast;
-
-  const _MenuRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    this.badge,
-    required this.onTap,
-    required this.isFirst,
-    required this.isLast,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.only(
-        topLeft: Radius.circular(isFirst ? 16 : 0),
-        topRight: Radius.circular(isFirst ? 16 : 0),
-        bottomLeft: Radius.circular(isLast ? 16 : 0),
-        bottomRight: Radius.circular(isLast ? 16 : 0),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF5F5F5),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, size: 18, color: AppColors.textSecondary),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF1A1A1A),
-                    ),
-                  ),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (badge != null)
-              badge!
-            else
-              const Icon(
-                Icons.chevron_right_rounded,
-                size: 18,
-                color: AppColors.textTertiary,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Toggle item ───────────────────────────────────────────────────────────────
-class _ToggleItem extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-  final WidgetStateProperty<Color?> trackOutlineColor;
-
-  const _ToggleItem({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-    required this.trackOutlineColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: const Color(0xFFF5F5F5),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 18, color: AppColors.textSecondary),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeTrackColor: AppColors.primary,
-            activeThumbColor: Colors.white,
-            inactiveThumbColor: Colors.white,
-            inactiveTrackColor: const Color(0xFFDDDDDD),
-            trackOutlineColor: trackOutlineColor,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Nav item (no toggle) ──────────────────────────────────────────────────────
-class _NavItem extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final VoidCallback onTap;
-
-  const _NavItem({
-    required this.icon,
-    required this.title,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF5F5F5),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, size: 18, color: AppColors.textSecondary),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              size: 18,
-              color: AppColors.textTertiary,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── KYC badge ─────────────────────────────────────────────────────────────────
-class _KycBadge extends StatelessWidget {
-  final KycStatus? status;
-  const _KycBadge({required this.status});
-
-  Color get _cor => switch (status) {
-    KycStatus.aprovado => AppColors.success,
-    KycStatus.recusado => AppColors.error,
-    _ => AppColors.warning,
+  Widget? _seloKyc(KycStatus? status) => switch (status) {
+    KycStatus.aprovado => const SeloPerfil(
+      texto: 'Verificado',
+      cor: AppColors.success,
+    ),
+    KycStatus.pendente => const SeloPerfil(
+      texto: 'Pendente',
+      cor: AppColors.warning,
+    ),
+    KycStatus.recusado => const SeloPerfil(
+      texto: 'Recusado',
+      cor: AppColors.error,
+    ),
+    KycStatus.naoEnviado => const SeloPerfil(
+      texto: 'Não enviado',
+      cor: AppColors.textSecondary,
+    ),
+    null => null,
   };
+}
 
-  IconData get _icone => switch (status) {
-    KycStatus.aprovado => Icons.check_circle_rounded,
-    KycStatus.recusado => Icons.gpp_bad_rounded,
-    _ => Icons.hourglass_empty_rounded,
-  };
-
-  String get _rotulo => switch (status) {
-    KycStatus.aprovado => 'APROVADO',
-    KycStatus.recusado => 'RECUSADO',
-    KycStatus.pendente => 'PENDENTE',
-    _ => 'NÃO ENVIADO',
-  };
+class _Versao extends StatelessWidget {
+  const _Versao();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: _cor.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(_icone, size: 11, color: _cor),
-          const SizedBox(width: 3),
-          Text(
-            _rotulo,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              color: _cor,
-              letterSpacing: 0.3,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Logout ────────────────────────────────────────────────────────────────────
-class _LogoutButton extends ConsumerWidget {
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return GestureDetector(
-      onTap: () async {
-        final ok = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            title: const Text(
-              'Sair da conta',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('Tem certeza que deseja sair?'),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () => ctx.pop(true),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.error,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                    ),
-                    child: const Text('Sair'),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: TextButton(
-                    onPressed: () => ctx.pop(false),
-                    child: const Text('Cancelar'),
-                  ),
-                ),
-              ],
-            ),
+    return FutureBuilder<PackageInfo>(
+      future: PackageInfo.fromPlatform(),
+      builder: (context, snap) {
+        final info = snap.data;
+        if (info == null) return const SizedBox(height: 24);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+          child: Text(
+            'Versão ${info.version} (${info.buildNumber})',
+            style: const TextStyle(fontSize: 13, color: AppColors.textTertiary),
           ),
         );
-        if (ok == true) {
-          await ref.read(authProvider.notifier).logout();
-          if (context.mounted) context.go('/login');
-        }
       },
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 9),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFDEDEC),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppColors.error.withValues(alpha: 0.2)),
-        ),
-        child: const Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.logout_rounded, size: 16, color: AppColors.error),
-            SizedBox(width: 6),
-            Text(
-              'Sair da conta',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.error,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

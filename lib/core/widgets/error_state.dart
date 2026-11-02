@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
+import 'workin_icon.dart';
 
 // ── Error state ───────────────────────────────────────────────────────────────
 class ErrorState extends StatefulWidget {
@@ -155,7 +156,7 @@ class _ErrorStateState extends State<ErrorState>
                   _ctrl.forward();
                   widget.onRetry();
                 },
-                icon: const Icon(Icons.refresh_rounded, size: 18),
+                icon: const WorkinIcon(WorkinIcons.atualizar, size: 18),
                 label: Text(widget.retryLabel),
                 style: ElevatedButton.styleFrom(
                   minimumSize: const Size.fromHeight(52),
@@ -215,8 +216,8 @@ class _ErrorIllustration extends StatelessWidget {
                 ),
               ],
             ),
-            child: const Icon(
-              Icons.smartphone_rounded,
+            child: const WorkinIcon(
+              WorkinIcons.celular,
               size: 40,
               color: Color(0xFFBBBBBB),
             ),
@@ -234,8 +235,8 @@ class _ErrorIllustration extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(color: Colors.white, width: 3),
               ),
-              child: const Icon(
-                Icons.close_rounded,
+              child: const WorkinIcon(
+                WorkinIcons.fechar,
                 size: 18,
                 color: Colors.white,
               ),
@@ -248,8 +249,8 @@ class _ErrorIllustration extends StatelessWidget {
             top: 38,
             child: Transform.rotate(
               angle: -0.3,
-              child: Icon(
-                Icons.bolt_rounded,
+              child: WorkinIcon(
+                WorkinIcons.raio,
                 size: 28,
                 color: const Color(0xFFFFB800).withValues(alpha: 0.9),
               ),
@@ -262,8 +263,8 @@ class _ErrorIllustration extends StatelessWidget {
             bottom: 34,
             child: Transform.rotate(
               angle: 0.2,
-              child: Icon(
-                Icons.bolt_rounded,
+              child: WorkinIcon(
+                WorkinIcons.raio,
                 size: 22,
                 color: const Color(0xFFFFB800).withValues(alpha: 0.7),
               ),

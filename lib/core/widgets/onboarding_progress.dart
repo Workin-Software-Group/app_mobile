@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../constants/app_colors.dart';
+import 'workin_icon.dart';
 
 class OnboardingProgress extends StatelessWidget {
   final int step;
@@ -28,8 +29,8 @@ class OnboardingProgress extends StatelessWidget {
               color: AppColors.primaryLight,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(
-              Icons.emoji_events_outlined,
+            child: const WorkinIcon(
+              WorkinIcons.trofeu,
               size: 18,
               color: AppColors.primary,
             ),

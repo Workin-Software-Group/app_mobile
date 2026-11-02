@@ -4,23 +4,33 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../core/widgets/solicitante_info.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
-import '../../../core/widgets/option_filter_sheet.dart';
+import '../../../core/utils/categoria_icone.dart';
 import '../../../core/widgets/skeleton.dart';
-import '../../../core/widgets/status_chip.dart';
+import '../../../core/widgets/workin_icon.dart';
+import '../../profile/local_cadastro.dart';
+import '../../profile/screens/addresses_screen.dart';
 import '../../proposals/models/proposal_model.dart';
+import '../filtro_solicitacoes.dart';
 import '../models/request_model.dart';
 import '../services/request_response_parser.dart';
+import '../utils/agrupar_por_dia.dart';
+import '../widgets/pedidos_filtro_sheet.dart';
+import '../widgets/solicitacoes_widgets.dart';
 
 final providerAvailableRequestsProvider =
-    FutureProvider.family<List<RequestModel>, String>((
+    FutureProvider.family<List<RequestModel>, FiltroSolicitacoes>((
       ref,
-      urgenciaFilter,
+      filtro,
     ) async {
-      final params = <String, dynamic>{'limit': 50};
-      if (urgenciaFilter.isNotEmpty) params['urgencia'] = urgenciaFilter;
+      if (filtro.estado.isEmpty) return const [];
+      final params = <String, dynamic>{
+        'limit': 50,
+        'estado': filtro.estado,
+        if (filtro.urgencia.isNotEmpty) 'urgencia': filtro.urgencia,
+        if (filtro.cidade.isNotEmpty) 'cidade': filtro.cidade,
+      };
       final res = await ApiClient.dio.get(
         '/requests/available',
         queryParameters: params,
@@ -54,26 +64,28 @@ class ProviderRequestsScreen extends ConsumerStatefulWidget {
 
 class _ProviderRequestsScreenState
     extends ConsumerState<ProviderRequestsScreen> {
-  static const _urgencyOptions = <(String, String)>[
-    ('', 'Todas'),
-    ('ALTA', 'Urgente'),
-    ('MEDIA', 'Média'),
-    ('BAIXA', 'Baixa'),
-  ];
   late final ValueNotifier<int> _tab;
   late final ValueNotifier<String> _urgenciaFilter;
+  late final ValueNotifier<String> _estado;
+  late final ValueNotifier<String> _cidade;
+  String? _estadoPadrao;
+  String? _cidadeDoCadastro;
 
   @override
   void initState() {
     super.initState();
     _tab = ValueNotifier(0);
     _urgenciaFilter = ValueNotifier('');
+    _estado = ValueNotifier('');
+    _cidade = ValueNotifier('');
   }
 
   @override
   void dispose() {
     _tab.dispose();
     _urgenciaFilter.dispose();
+    _estado.dispose();
+    _cidade.dispose();
     super.dispose();
   }
 
@@ -81,129 +93,188 @@ class _ProviderRequestsScreenState
     if (_tab.value != index) _tab.value = index;
   }
 
+  void _aplicarCadastro(LocalCadastro local) {
+    _estadoPadrao ??= local.estado;
+    _cidadeDoCadastro ??= local.cidade;
+    if (_estado.value.isEmpty) _estado.value = local.estado;
+  }
+
   Future<void> _openFilters() async {
-    final selected = await showOptionFilterSheet(
-      context: context,
-      sectionLabel: 'URGÊNCIA',
-      selected: _urgenciaFilter.value,
-      options: _urgencyOptions,
+    final estadoPadrao = _estadoPadrao;
+    if (estadoPadrao == null) return;
+    final atual = FiltroSolicitacoes(
+      urgencia: _urgenciaFilter.value,
+      estado: _estado.value,
+      cidade: _cidade.value,
     );
-    if (!mounted || selected == null) return;
-    if (_urgenciaFilter.value != selected) _urgenciaFilter.value = selected;
+    final selecionado = await showPedidosFiltroSheet(
+      context: context,
+      atual: atual,
+      estadoPadrao: estadoPadrao,
+      cidadeDoCadastro: _cidadeDoCadastro,
+    );
+    if (!mounted || selecionado == null) return;
+    _urgenciaFilter.value = selecionado.urgencia;
+    _estado.value = selecionado.estado;
+    _cidade.value = selecionado.cidade;
+  }
+
+  void _limparFiltros() {
+    _urgenciaFilter.value = '';
+    _cidade.value = '';
+    final padrao = _estadoPadrao;
+    if (padrao != null) _estado.value = padrao;
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.surface,
-        automaticallyImplyLeading: false,
-        title: const Text(
-          'Solicitações',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-        ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1),
-        ),
-      ),
-      body: Column(
-        children: [
-          ColoredBox(
-            color: AppColors.surface,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-              child: ValueListenableBuilder<int>(
-                valueListenable: _tab,
-                builder: (context, tab, _) {
-                  return Row(
+      backgroundColor: AppColors.surface,
+      body: SafeArea(
+        bottom: false,
+        child: ref.watch(localCadastroProvider).when(
+          loading: () => const Center(
+            child: CircularProgressIndicator(color: AppColors.primary),
+          ),
+          error: (error, _) => Center(
+            child: ErrorState(
+              subtitle: 'Não conseguimos carregar sua localização.',
+              errorCode: _providerRequestsErrorCode(error),
+              onRetry: () => ref.invalidate(addressesProvider),
+            ),
+          ),
+          data: (local) {
+            if (local == null) {
+              return EmptyState(
+                type: EmptyStateType.proposals,
+                title: 'Complete seu endereço',
+                subtitle:
+                    'As solicitações aparecem só no estado do seu cadastro.',
+                buttonLabel: 'Cadastrar endereço',
+                onButton: () => context.push('/profile/addresses'),
+              );
+            }
+            _aplicarCadastro(local);
+            final estadoPadrao = _estadoPadrao ?? local.estado;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
+                  child: Row(
                     children: [
-                      Expanded(
-                        child: _SectionTab(
-                          label: 'Disponíveis',
-                          selected: tab == 0,
-                          onTap: () => _selectTab(0),
+                      const Expanded(
+                        child: Text(
+                          'Solicitações',
+                          style: TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _ProposalsTab(
-                          selected: tab == 1,
-                          onTap: () => _selectTab(1),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      ValueListenableBuilder<String>(
-                        valueListenable: _urgenciaFilter,
-                        builder: (context, urgency, _) {
-                          return FilterTuneButton(
-                            active: urgency.isNotEmpty,
+                      ListenableBuilder(
+                        listenable: Listenable.merge([
+                          _urgenciaFilter,
+                          _estado,
+                          _cidade,
+                        ]),
+                        builder: (context, _) {
+                          final ativo = FiltroSolicitacoes(
+                            urgencia: _urgenciaFilter.value,
+                            estado: _estado.value,
+                            cidade: _cidade.value,
+                          ).restringe(estadoPadrao);
+                          return BotaoFiltroRedondo(
+                            ativo: ativo,
                             tooltip: 'Filtrar solicitações',
                             onPressed: _openFilters,
                           );
                         },
                       ),
                     ],
-                  );
-                },
-              ),
-            ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: ValueListenableBuilder<int>(
-              valueListenable: _tab,
-              builder: (context, tab, _) {
-                if (tab == 1) return const _MyProposalsPane();
-                return ValueListenableBuilder<String>(
-                  valueListenable: _urgenciaFilter,
-                  builder: (context, urgency, _) => _AvailableRequestsPane(
-                    urgency: urgency,
-                    onClear: () {
-                      if (_urgenciaFilter.value.isNotEmpty) {
-                        _urgenciaFilter.value = '';
-                      }
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Consumer(
+                      builder: (context, ref, _) {
+                        final propostas =
+                            ref
+                                .watch(providerMyProposalsProvider)
+                                .valueOrNull
+                                ?.length ??
+                            0;
+                        return ValueListenableBuilder<int>(
+                          valueListenable: _tab,
+                          builder: (context, tab, _) => PilulasFiltro<int>(
+                            opcoes: [
+                              (0, 'Disponíveis'),
+                              (
+                                1,
+                                propostas > 0
+                                    ? 'Minhas propostas ($propostas)'
+                                    : 'Minhas propostas',
+                              ),
+                            ],
+                            selecionada: tab,
+                            onSelecionar: _selectTab,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: _tab,
+                    builder: (context, tab, _) {
+                      if (tab == 1) return const _MyProposalsPane();
+                      return ListenableBuilder(
+                        listenable: Listenable.merge([
+                          _urgenciaFilter,
+                          _estado,
+                          _cidade,
+                        ]),
+                        builder: (context, _) => _AvailableRequestsPane(
+                          filtro: FiltroSolicitacoes(
+                            urgencia: _urgenciaFilter.value,
+                            estado: _estado.value,
+                            cidade: _cidade.value,
+                          ),
+                          estadoPadrao: estadoPadrao,
+                          onClear: _limparFiltros,
+                        ),
+                      );
                     },
                   ),
-                );
-              },
-            ),
-          ),
-        ],
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
 }
 
-class _ProposalsTab extends ConsumerWidget {
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _ProposalsTab({required this.selected, required this.onTap});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final count =
-        ref.watch(providerMyProposalsProvider).valueOrNull?.length ?? 0;
-    return _SectionTab(
-      label: 'Minhas propostas',
-      badge: count > 0 ? '$count' : null,
-      selected: selected,
-      onTap: onTap,
-    );
-  }
-}
-
 class _AvailableRequestsPane extends ConsumerWidget {
-  final String urgency;
+  final FiltroSolicitacoes filtro;
+  final String estadoPadrao;
   final VoidCallback onClear;
 
-  const _AvailableRequestsPane({required this.urgency, required this.onClear});
+  const _AvailableRequestsPane({
+    required this.filtro,
+    required this.estadoPadrao,
+    required this.onClear,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final requestsAsync = ref.watch(providerAvailableRequestsProvider(urgency));
+    final requestsAsync = ref.watch(providerAvailableRequestsProvider(filtro));
+    final restringe = filtro.restringe(estadoPadrao);
     return requestsAsync.when(
       loading: () => const _ProviderRequestsSkeleton(),
       error: (error, _) => Center(
@@ -211,7 +282,7 @@ class _AvailableRequestsPane extends ConsumerWidget {
           subtitle: 'Não conseguimos carregar as solicitações disponíveis.',
           errorCode: _providerRequestsErrorCode(error),
           onRetry: () =>
-              ref.invalidate(providerAvailableRequestsProvider(urgency)),
+              ref.invalidate(providerAvailableRequestsProvider(filtro)),
         ),
       ),
       data: (requests) {
@@ -219,22 +290,21 @@ class _AvailableRequestsPane extends ConsumerWidget {
           return EmptyState(
             type: EmptyStateType.proposals,
             title: 'Nenhuma solicitação disponível',
-            subtitle: urgency.isEmpty
-                ? 'Não há solicitações abertas no momento. Verifique mais tarde.'
-                : 'Nenhuma solicitação com essa urgência. Tente outro filtro.',
-            buttonLabel: urgency.isNotEmpty ? 'Ver todas' : null,
-            onButton: urgency.isNotEmpty ? onClear : null,
+            subtitle: restringe
+                ? 'Nenhuma solicitação com esses filtros. Tente outro estado ou cidade.'
+                : 'Não há solicitações abertas em $estadoPadrao no momento.',
+            buttonLabel: restringe ? 'Limpar filtros' : null,
+            onButton: restringe ? onClear : null,
           );
         }
         return RefreshIndicator(
           color: AppColors.primary,
           onRefresh: () =>
-              ref.refresh(providerAvailableRequestsProvider(urgency).future),
-          child: ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: requests.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (_, index) => _RequestCard(request: requests[index]),
+              ref.refresh(providerAvailableRequestsProvider(filtro).future),
+          child: _ListaPorDia(
+            grupos: agruparPorDia(requests, (r) => r.criadoEm),
+            chave: (r) => r.id,
+            card: (r) => _cardDisponivel(context, r),
           ),
         );
       },
@@ -269,12 +339,10 @@ class _MyProposalsPane extends ConsumerWidget {
         return RefreshIndicator(
           color: AppColors.primary,
           onRefresh: () => ref.refresh(providerMyProposalsProvider.future),
-          child: ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: proposals.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (_, index) =>
-                _MyProposalCard(proposal: proposals[index]),
+          child: _ListaPorDia(
+            grupos: agruparPorDia(proposals, (p) => p.criadoEm),
+            chave: (p) => p.id,
+            card: (p) => _cardProposta(context, p),
           ),
         );
       },
@@ -305,312 +373,6 @@ String _providerRequestsErrorCode(Object error) {
   return 'REQUESTS_LOAD_ERROR';
 }
 
-// ── Section tab ───────────────────────────────────────────────────────────────
-class _SectionTab extends StatelessWidget {
-  final String label;
-  final String? badge;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _SectionTab({
-    required this.label,
-    this.badge,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.dark : AppColors.background,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: selected ? Colors.white : AppColors.textSecondary,
-              ),
-            ),
-            if (badge != null) ...[
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: selected
-                      ? AppColors.primary
-                      : AppColors.primary.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  badge!,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: selected ? Colors.white : AppColors.primary,
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Request card ───────────────────────────────────────────────────────────────
-class _RequestCard extends StatelessWidget {
-  final RequestModel request;
-
-  const _RequestCard({required this.request});
-
-  @override
-  Widget build(BuildContext context) {
-    final nomeSolicitante = request.clienteNome ?? 'Cliente';
-
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: () => context.push(
-          '/provider/requests/${Uri.encodeComponent(request.id)}',
-        ),
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: request.urgencia == 'ALTA'
-                  ? AppColors.error.withValues(alpha: 0.3)
-                  : AppColors.border,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  UrgencyChip(urgency: request.urgencia),
-                  if (request.categoriaNome != null) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.background,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        request.categoriaNome!,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                  const Spacer(),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    color: AppColors.textTertiary,
-                    size: 20,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                request.titulo,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  height: 1.25,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                request.descricao,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textSecondary,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: SolicitanteInfo(
-                      name: nomeSolicitante,
-                      photoUrl: request.clienteFoto,
-                    ),
-                  ),
-                  if (request.enderecoBairro != null) ...[
-                    const SizedBox(width: 10),
-                    const Icon(
-                      Icons.location_on_outlined,
-                      size: 14,
-                      color: AppColors.textTertiary,
-                    ),
-                    const SizedBox(width: 2),
-                    Flexible(
-                      child: Text(
-                        request.enderecoBairro!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (request.criadoEm != null)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 10),
-                      child: Text(
-                        AppFormatters.timeAgo(request.criadoEm!),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textTertiary,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── My proposal card ─────────────────────────────────────────────────────────
-class _MyProposalCard extends StatelessWidget {
-  final ProposalModel proposal;
-
-  const _MyProposalCard({required this.proposal});
-
-  @override
-  Widget build(BuildContext context) {
-    final isCounter = proposal.status == 'CONTRAPROPOSTA';
-    final nomeSolicitante = proposal.clienteNome ?? 'Cliente';
-    final statusLabel = isCounter
-        ? 'Contraproposta do cliente'
-        : 'Aguardando resposta do cliente';
-    final statusColor = isCounter ? AppColors.warning : AppColors.info;
-
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        onTap: () => context.push(
-          '/proposals/${proposal.id}/negotiate?title=${Uri.encodeComponent(proposal.solicitacaoTitulo ?? 'Negociação')}&role=provider',
-        ),
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      statusLabel,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: statusColor,
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    color: AppColors.textTertiary,
-                    size: 20,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                proposal.solicitacaoTitulo ?? 'Solicitação',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  height: 1.25,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: SolicitanteInfo(
-                      name: nomeSolicitante,
-                      photoUrl: proposal.clienteFoto,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Prazo: ${proposal.prazoLabel}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'R\$ ${proposal.valor.toStringAsFixed(2)}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Skeleton ───────────────────────────────────────────────────────────────────
 class _RequestCardSkeleton extends StatelessWidget {
   const _RequestCardSkeleton();
 
@@ -649,4 +411,98 @@ class _RequestCardSkeleton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Lista com cabeçalho "Dom, 11/10/2026" por dia.
+class _ListaPorDia<T> extends StatelessWidget {
+  const _ListaPorDia({
+    required this.grupos,
+    required this.chave,
+    required this.card,
+  });
+
+  final List<GrupoDoDia<T>> grupos;
+  final String Function(T) chave;
+  final Widget Function(T) card;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+      children: [
+        for (final grupo in grupos) ...[
+          CabecalhoDia(grupo.rotulo),
+          for (final item in grupo.itens)
+            Padding(
+              key: ValueKey(chave(item)),
+              padding: const EdgeInsets.only(bottom: 12),
+              child: card(item),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+Widget _cardDisponivel(BuildContext context, RequestModel request) {
+  void abrir() =>
+      context.push('/provider/requests/${Uri.encodeComponent(request.id)}');
+  final local = [
+    request.enderecoBairro,
+    request.enderecoCidade,
+  ].whereType<String>().where((t) => t.trim().isNotEmpty).join(' · ');
+  return CardSolicitacao(
+    icone: iconeDaCategoria(request.categoriaNome ?? ''),
+    titulo: request.titulo.isEmpty ? 'Solicitação sem título' : request.titulo,
+    status: StatusVisual(
+      request.criadoEm == null
+          ? (request.clienteNome ?? 'Cliente')
+          : '${request.clienteNome ?? 'Cliente'} · ${AppFormatters.timeAgo(request.criadoEm!)}',
+      AppColors.textSecondary,
+      WorkinIcons.usuario,
+    ),
+    descricao: request.descricao.isEmpty ? null : request.descricao,
+    local: local.isEmpty ? null : local,
+    urgencia: request.urgencia,
+    onTap: abrir,
+    acoes: [
+      AcaoCard('Ver detalhes', abrir),
+      AcaoCard('Enviar proposta', abrir),
+    ],
+  );
+}
+
+Widget _cardProposta(BuildContext context, ProposalModel proposal) {
+  final contraproposta = proposal.status == 'CONTRAPROPOSTA';
+  void negociar() => context.push(
+    '/proposals/${proposal.id}/negotiate?title=${Uri.encodeComponent(proposal.solicitacaoTitulo ?? 'Negociação')}&role=provider',
+  );
+  void detalhes() => context.push(
+    '/provider/requests/${Uri.encodeComponent(proposal.solicitacaoId)}',
+  );
+  return CardSolicitacao(
+    icone: WorkinIcons.propostas,
+    titulo: proposal.solicitacaoTitulo ?? 'Solicitação',
+    status: contraproposta
+        ? const StatusVisual(
+            'Contraproposta do cliente',
+            corTextoAviso,
+            WorkinIcons.conversa,
+          )
+        : const StatusVisual(
+            'Aguardando resposta do cliente',
+            corTextoInfo,
+            WorkinIcons.ampulheta,
+          ),
+    descricao:
+        '${AppFormatters.currency(proposal.valor)} · prazo ${proposal.prazoLabel}'
+        '${proposal.clienteNome == null ? '' : ' · ${proposal.clienteNome}'}',
+    urgencia: proposal.solicitacaoUrgencia,
+    onTap: negociar,
+    acoes: [
+      AcaoCard('Ver detalhes', detalhes),
+      AcaoCard('Abrir negociação', negociar),
+    ],
+  );
 }

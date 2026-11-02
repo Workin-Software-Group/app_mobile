@@ -1,3 +1,5 @@
+import '../../../core/utils/data_api.dart';
+
 class RequestModel {
   final String id;
   final String titulo;
@@ -8,6 +10,7 @@ class RequestModel {
   final String? enderecoLabel;
   final String? enderecoBairro;
   final String? enderecoCidade;
+  final String? enderecoEstado;
   final String urgencia;
   final String status;
   final String clienteId;
@@ -16,6 +19,7 @@ class RequestModel {
   final DateTime? criadoEm;
   final int? totalPropostas;
   final String? minhaPropostaId;
+  final List<String> fotos;
 
   const RequestModel({
     required this.id,
@@ -27,6 +31,7 @@ class RequestModel {
     this.enderecoLabel,
     this.enderecoBairro,
     this.enderecoCidade,
+    this.enderecoEstado,
     required this.urgencia,
     required this.status,
     required this.clienteId,
@@ -35,6 +40,7 @@ class RequestModel {
     this.criadoEm,
     this.totalPropostas,
     this.minhaPropostaId,
+    this.fotos = const [],
   });
 
   factory RequestModel.fromJson(Map<String, dynamic> json) {
@@ -54,6 +60,7 @@ class RequestModel {
           : null,
       enderecoBairro: _asNullableString(endereco?['bairro']),
       enderecoCidade: _asNullableString(endereco?['cidade']),
+      enderecoEstado: _asNullableString(endereco?['estado']),
       urgencia: _asString(json['urgencia'], fallback: 'MEDIA'),
       status: _asString(json['status'], fallback: 'ABERTA'),
       clienteId: _asString(cliente?['id'] ?? json['cliente_id']),
@@ -62,7 +69,25 @@ class RequestModel {
       criadoEm: _asDateTime(json['criado_em']),
       totalPropostas: _asNullableInt(json['total_propostas']),
       minhaPropostaId: _asNullableString(minhaProposta?['id']),
+      fotos: [
+        if (json['fotos'] is List)
+          for (final f in json['fotos'] as List)
+            if (f != null && f.toString().isNotEmpty) f.toString(),
+      ],
     );
+  }
+
+  String? get localResumo {
+    final partes = <String>[
+      if (enderecoBairro != null && enderecoBairro!.trim().isNotEmpty)
+        enderecoBairro!.trim(),
+      if (enderecoCidade != null && enderecoCidade!.trim().isNotEmpty)
+        enderecoCidade!.trim(),
+      if (enderecoEstado != null && enderecoEstado!.trim().isNotEmpty)
+        enderecoEstado!.trim(),
+    ];
+    if (partes.isEmpty) return null;
+    return partes.join(' · ');
   }
 
   String get normalizedStatus {
@@ -107,8 +132,4 @@ int? _asNullableInt(Object? value) => switch (value) {
   _ => null,
 };
 
-DateTime? _asDateTime(Object? value) => value is DateTime
-    ? value
-    : value is String
-    ? DateTime.tryParse(value)
-    : null;
+DateTime? _asDateTime(Object? value) => dataDaApi(value);

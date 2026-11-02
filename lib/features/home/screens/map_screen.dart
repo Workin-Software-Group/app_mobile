@@ -3,9 +3,11 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/utils/formatters.dart';
 import '../../discovery/models/provider_model.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 class MapItem {
   final String id;
@@ -56,7 +58,7 @@ class _MapScreenState extends State<MapScreen>
   static const _initialCenter = LatLng(-23.5505, -46.6333);
   static const _initialZoom = 13.0;
   static const _markerColors = [
-    Color(0xFF8A05BE),
+    AppColors.primary,
     Color(0xFF1ABC9C),
     Color(0xFF3498DB),
     Color(0xFFE67E22),
@@ -130,8 +132,8 @@ class _MapScreenState extends State<MapScreen>
                 point: _initialCenter,
                 radius: widget.radiusKm! * 1000,
                 useRadiusInMeter: true,
-                color: const Color(0xFF8A05BE).withValues(alpha: 0.14),
-                borderColor: const Color(0xFF8A05BE).withValues(alpha: 0.55),
+                color: AppColors.primary.withValues(alpha: 0.14),
+                borderColor: AppColors.primary.withValues(alpha: 0.55),
                 borderStrokeWidth: 2,
               ),
             ],
@@ -204,7 +206,7 @@ class _MapScreenState extends State<MapScreen>
           initials: 'CM',
           label: 'R\$ 120',
           location: LatLng(-23.5489, -46.6388),
-          color: Color(0xFF8A05BE),
+          color: AppColors.primary,
         ),
         MapItem(
           id: 'demo-ml',
@@ -320,7 +322,11 @@ class _MapMarker extends StatelessWidget {
           Positioned(
             left: 24,
             top: 26,
-            child: Icon(Icons.location_on, color: item.color, size: 18),
+            child: WorkinIcon(
+              WorkinIcons.localizacao,
+              color: item.color,
+              size: 18,
+            ),
           ),
         ],
       ),
@@ -340,7 +346,7 @@ class _UserLocationMarker extends StatelessWidget {
           width: 74,
           height: 74,
           decoration: BoxDecoration(
-            color: const Color(0xFF8A05BE).withValues(alpha: 0.14),
+            color: AppColors.primary.withValues(alpha: 0.14),
             shape: BoxShape.circle,
           ),
         ),
@@ -350,7 +356,7 @@ class _UserLocationMarker extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.white,
             shape: BoxShape.circle,
-            border: Border.all(color: const Color(0xFF8A05BE), width: 3),
+            border: Border.all(color: AppColors.primary, width: 3),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.18),
@@ -359,9 +365,9 @@ class _UserLocationMarker extends StatelessWidget {
               ),
             ],
           ),
-          child: const Icon(
-            Icons.my_location_rounded,
-            color: Color(0xFF8A05BE),
+          child: const WorkinIcon(
+            WorkinIcons.minhaLocalizacao,
+            color: AppColors.primary,
             size: 22,
           ),
         ),

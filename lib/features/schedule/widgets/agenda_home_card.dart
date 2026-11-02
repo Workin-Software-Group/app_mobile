@@ -9,6 +9,7 @@ import '../providers/schedule_provider.dart';
 import 'agendar_servico_sheet.dart';
 import 'schedule_event_tile.dart';
 import 'schedule_refresh_errors.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 class AgendaHomeCard extends ConsumerStatefulWidget {
   const AgendaHomeCard({super.key});
@@ -76,7 +77,7 @@ class _AgendaHomeCardState extends ConsumerState<AgendaHomeCard> {
                         const Duration(days: 7),
                       ),
                     ),
-                    icon: const Icon(Icons.chevron_left_rounded),
+                    icon: const WorkinIcon(WorkinIcons.chevronEsquerda),
                   ),
                   Expanded(
                     child: Text(
@@ -93,7 +94,7 @@ class _AgendaHomeCardState extends ConsumerState<AgendaHomeCard> {
                     onPressed: () => setState(
                       () => _selected = _selected.add(const Duration(days: 7)),
                     ),
-                    icon: const Icon(Icons.chevron_right_rounded),
+                    icon: const WorkinIcon(WorkinIcons.chevronDireita),
                   ),
                 ],
               ),
@@ -117,7 +118,7 @@ class _AgendaHomeCardState extends ConsumerState<AgendaHomeCard> {
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           decoration: BoxDecoration(
                             color: isSel
-                                ? AppColors.primary
+                                ? AppColors.dark
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(10),
                           ),
@@ -129,7 +130,7 @@ class _AgendaHomeCardState extends ConsumerState<AgendaHomeCard> {
                                   fontSize: 9,
                                   fontWeight: FontWeight.w700,
                                   color: isSel
-                                      ? AppColors.dark
+                                      ? Colors.white
                                       : AppColors.textTertiary,
                                 ),
                               ),
@@ -140,7 +141,7 @@ class _AgendaHomeCardState extends ConsumerState<AgendaHomeCard> {
                                   fontSize: 14,
                                   fontWeight: FontWeight.w800,
                                   color: isSel
-                                      ? AppColors.dark
+                                      ? Colors.white
                                       : isToday
                                       ? AppColors.primary
                                       : AppColors.textPrimary,
@@ -153,7 +154,7 @@ class _AgendaHomeCardState extends ConsumerState<AgendaHomeCard> {
                                 decoration: BoxDecoration(
                                   color: hasEvents
                                       ? (isSel
-                                            ? AppColors.dark
+                                            ? Colors.white
                                             : AppColors.primary)
                                       : Colors.transparent,
                                   shape: BoxShape.circle,
@@ -182,7 +183,7 @@ class _AgendaHomeCardState extends ConsumerState<AgendaHomeCard> {
             ),
           ),
           error: (_, _) => HomeNotice(
-            icon: Icons.refresh_rounded,
+            icon: WorkinIcons.atualizar,
             label: 'Não foi possível carregar a agenda. Tentar novamente',
             onTap: () => invalidateSchedule(ref),
           ),
@@ -222,6 +223,10 @@ class _AgendaHomeCardState extends ConsumerState<AgendaHomeCard> {
                                 context,
                                 initialDate: _selected,
                               ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.dark,
+                                foregroundColor: Colors.white,
+                              ),
                               child: const Text('Agendar'),
                             ),
                           ),
@@ -247,7 +252,7 @@ class _AgendaHomeCardState extends ConsumerState<AgendaHomeCard> {
                       context,
                       initialDate: _selected,
                     ),
-                    icon: const Icon(Icons.add_rounded, size: 18),
+                    icon: const WorkinIcon(WorkinIcons.mais, size: 18),
                     label: const Text('Agendar'),
                   ),
                 ),

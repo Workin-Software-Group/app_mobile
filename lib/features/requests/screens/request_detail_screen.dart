@@ -9,6 +9,8 @@ import '../../../core/widgets/status_chip.dart';
 import '../../proposals/models/proposal_model.dart';
 import '../models/request_model.dart';
 import '../services/request_response_parser.dart';
+import '../widgets/fotos_solicitacao.dart';
+import '../../../core/widgets/workin_icon.dart';
 
 final requestDetailProvider = FutureProvider.family<RequestModel, String>((
   ref,
@@ -167,22 +169,23 @@ class _RequestDetailBodyState extends ConsumerState<_RequestDetailBody> {
                   color: AppColors.textSecondary,
                 ),
               ),
+              FotosSolicitacao(fotos: request.fotos),
               const SizedBox(height: 22),
               _InfoCard(
                 children: [
                   _InfoRow(
-                    icon: Icons.category_outlined,
+                    icon: WorkinIcons.categoria,
                     label: 'Categoria',
                     value: request.categoriaNome ?? 'Categoria selecionada',
                   ),
                   _InfoRow(
-                    icon: Icons.location_on_outlined,
+                    icon: WorkinIcons.localizacao,
                     label: 'Endereco',
                     value: request.enderecoLabel ?? 'Endereco selecionado',
                   ),
                   if (request.criadoEm != null)
                     _InfoRow(
-                      icon: Icons.schedule_outlined,
+                      icon: WorkinIcons.relogio,
                       label: 'Criada em',
                       value: AppFormatters.dateTime(request.criadoEm!),
                     ),
@@ -273,9 +276,9 @@ class _FlowTracker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const steps = [
-      ('Solicitacao', Icons.edit_note_rounded),
-      ('Propostas', Icons.handshake_outlined),
-      ('OS', Icons.receipt_long_rounded),
+      ('Solicitacao', WorkinIcons.anotacao),
+      ('Propostas', WorkinIcons.acordo),
+      ('OS', WorkinIcons.recibo),
     ];
 
     return Container(
@@ -310,7 +313,7 @@ class _FlowTracker extends StatelessWidget {
 
 class _StepItem extends StatelessWidget {
   final String label;
-  final IconData icon;
+  final WorkinIcons icon;
   final bool isActive;
 
   const _StepItem({
@@ -333,7 +336,7 @@ class _StepItem extends StatelessWidget {
                 ? AppColors.primary.withValues(alpha: 0.14)
                 : AppColors.surfaceVariant,
           ),
-          child: Icon(icon, size: 20, color: color),
+          child: WorkinIcon(icon, size: 20, color: color),
         ),
         const SizedBox(height: 6),
         Text(
@@ -362,22 +365,22 @@ class _NextStepPanel extends StatelessWidget {
       'EM_NEGOCIACAO' => (
         'Compare as propostas',
         'Veja valor, prazo e mensagem do prestador. Ao aceitar, a solicitacao vira uma ordem de servico.',
-        Icons.handshake_outlined,
+        WorkinIcons.acordo,
       ),
       'FECHADA' => (
         'Ordem de servico criada',
         'A proposta foi aceita. Agora acompanhe pagamento, agendamento e execucao pela area de OS.',
-        Icons.receipt_long_rounded,
+        WorkinIcons.recibo,
       ),
       'CANCELADA' => (
         'Solicitacao cancelada',
         'Essa solicitacao nao recebe mais propostas. Voce pode criar outra quando quiser.',
-        Icons.cancel_outlined,
+        WorkinIcons.cancelado,
       ),
       _ => (
         'Aguardando propostas',
         'Sua solicitacao esta publicada. Quando um prestador responder, as propostas aparecem aqui.',
-        Icons.hourglass_top_rounded,
+        WorkinIcons.ampulheta,
       ),
     };
 
@@ -391,7 +394,7 @@ class _NextStepPanel extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: AppColors.primary),
+          WorkinIcon(icon, color: AppColors.primary),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -448,7 +451,7 @@ class _ProposalsSection extends StatelessWidget {
             ),
             IconButton(
               onPressed: onRefresh,
-              icon: const Icon(Icons.refresh_rounded),
+              icon: const WorkinIcon(WorkinIcons.atualizar),
               tooltip: 'Atualizar',
             ),
           ],
@@ -457,14 +460,14 @@ class _ProposalsSection extends StatelessWidget {
         proposalsAsync.when(
           loading: () => const _ProposalLoadingCard(),
           error: (error, stackTrace) => _ProposalInfoCard(
-            icon: Icons.wifi_off_rounded,
+            icon: WorkinIcons.semConexao,
             title: 'Nao foi possivel carregar propostas',
             body: 'Toque em atualizar para tentar novamente.',
           ),
           data: (proposals) {
             if (proposals.isEmpty) {
               return const _ProposalInfoCard(
-                icon: Icons.inbox_outlined,
+                icon: WorkinIcons.propostas,
                 title: 'Nenhuma proposta ainda',
                 body:
                     'Assim que algum prestador enviar uma proposta, ela aparece nesta tela para voce negociar.',
@@ -500,6 +503,8 @@ class _ProposalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final providerName = proposal.prestadorNome ?? 'Prestador';
+    final negociavel =
+        proposal.status == 'ENVIADA' || proposal.status == 'CONTRAPROPOSTA';
     return Material(
       color: AppColors.surface,
       borderRadius: BorderRadius.circular(14),
@@ -537,13 +542,13 @@ class _ProposalCard extends StatelessWidget {
               Row(
                 children: [
                   _ProposalMetric(
-                    icon: Icons.payments_outlined,
+                    icon: WorkinIcons.dinheiro,
                     label: 'Valor',
                     value: AppFormatters.currency(proposal.valor),
                   ),
                   const SizedBox(width: 10),
                   _ProposalMetric(
-                    icon: Icons.event_available_outlined,
+                    icon: WorkinIcons.agendaConfirmada,
                     label: 'Prazo',
                     value: proposal.prazoLabel,
                   ),
@@ -561,19 +566,19 @@ class _ProposalCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              const Row(
+              Row(
                 children: [
                   Text(
-                    'Negociar ou aceitar',
-                    style: TextStyle(
+                    negociavel ? 'Negociar ou aceitar' : 'Ver histórico',
+                    style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w800,
                       color: AppColors.primary,
                     ),
                   ),
-                  SizedBox(width: 4),
-                  Icon(
-                    Icons.arrow_forward_rounded,
+                  const SizedBox(width: 4),
+                  const WorkinIcon(
+                    WorkinIcons.avancar,
                     size: 16,
                     color: AppColors.primary,
                   ),
@@ -588,7 +593,7 @@ class _ProposalCard extends StatelessWidget {
 }
 
 class _ProposalMetric extends StatelessWidget {
-  final IconData icon;
+  final WorkinIcons icon;
   final String label;
   final String value;
 
@@ -609,7 +614,7 @@ class _ProposalMetric extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: AppColors.textSecondary),
+            WorkinIcon(icon, size: 18, color: AppColors.textSecondary),
             const SizedBox(width: 8),
             Expanded(
               child: Column(
@@ -642,7 +647,7 @@ class _ProposalMetric extends StatelessWidget {
 }
 
 class _ProposalInfoCard extends StatelessWidget {
-  final IconData icon;
+  final WorkinIcons icon;
   final String title;
   final String body;
 
@@ -665,7 +670,7 @@ class _ProposalInfoCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: AppColors.textSecondary),
+          WorkinIcon(icon, color: AppColors.textSecondary),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -735,7 +740,7 @@ class _InfoCard extends StatelessWidget {
 }
 
 class _InfoRow extends StatelessWidget {
-  final IconData icon;
+  final WorkinIcons icon;
   final String label;
   final String value;
 
@@ -751,7 +756,7 @@ class _InfoRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: AppColors.textSecondary),
+          WorkinIcon(icon, size: 20, color: AppColors.textSecondary),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -794,8 +799,8 @@ class _RequestError extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              Icons.error_outline_rounded,
+            const WorkinIcon(
+              WorkinIcons.erro,
               color: AppColors.error,
               size: 40,
             ),

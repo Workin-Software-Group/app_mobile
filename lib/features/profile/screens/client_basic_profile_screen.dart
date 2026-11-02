@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/constants/unidades_federativas.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/widgets/onboarding_progress.dart';
 import '../../../core/widgets/app_text_field.dart';
@@ -26,6 +27,7 @@ class _ClientBasicProfileScreenState
   final _cepCtrl = TextEditingController();
   final _ruaCtrl = TextEditingController();
   final _numeroCtrl = TextEditingController();
+  final _complementoCtrl = TextEditingController();
   final _bairroCtrl = TextEditingController();
   final _cidadeCtrl = TextEditingController();
   final _estadoCtrl = TextEditingController();
@@ -91,6 +93,7 @@ class _ClientBasicProfileScreenState
       _cepCtrl,
       _ruaCtrl,
       _numeroCtrl,
+      _complementoCtrl,
       _bairroCtrl,
       _cidadeCtrl,
       _estadoCtrl,
@@ -174,9 +177,11 @@ class _ClientBasicProfileScreenState
           'apelido': 'Principal',
           'rua': _ruaCtrl.text.trim(),
           'numero': _numeroCtrl.text.trim(),
+          if (_complementoCtrl.text.trim().isNotEmpty)
+            'complemento': _complementoCtrl.text.trim(),
           'bairro': _bairroCtrl.text.trim(),
           'cidade': _cidadeCtrl.text.trim(),
-          'estado': _estadoCtrl.text.trim().toUpperCase(),
+          'estado': normalizarUf(_estadoCtrl.text) ?? _estadoCtrl.text.trim(),
           'cep': _cepCtrl.text.replaceAll(RegExp(r'\D'), ''),
           'is_principal': true,
         },
@@ -365,6 +370,21 @@ class _ClientBasicProfileScreenState
                           const SizedBox(height: 16),
                           AppTextField(
                             onboarding: true,
+                            label: 'COMPLEMENTO (OPCIONAL)',
+                            hint: 'Apto, Bloco, Sala...',
+                            controller: _complementoCtrl,
+                            prefixIcon: const Icon(
+                              Icons.domain_outlined,
+                              size: 18,
+                              color: AppColors.textTertiary,
+                            ),
+                            validator: (v) => (v ?? '').trim().length > 100
+                                ? 'Use no máximo 100 caracteres'
+                                : null,
+                          ),
+                          const SizedBox(height: 16),
+                          AppTextField(
+                            onboarding: true,
                             label: 'BAIRRO',
                             hint: 'Seu bairro',
                             controller: _bairroCtrl,
@@ -398,7 +418,14 @@ class _ClientBasicProfileScreenState
                               size: 18,
                               color: AppColors.textTertiary,
                             ),
-                            validator: (v) => _required(v, 'o estado', 50),
+                            validator: (v) {
+                              final obrigatorio = _required(v, 'o estado', 50);
+                              if (obrigatorio != null) return obrigatorio;
+                              if (normalizarUf(v) == null) {
+                                return 'Use a sigla, como SP';
+                              }
+                              return null;
+                            },
                           ),
                         ],
                       ),

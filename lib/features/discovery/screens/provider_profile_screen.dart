@@ -1,15 +1,25 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/utils/categoria_icone.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/kyc_guard.dart';
 import '../../../core/utils/midia_url.dart';
 import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/imagem_rede.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../../core/widgets/workin_icon.dart';
+import '../../auth/providers/auth_provider.dart';
+import '../../chat/screens/chats_list_screen.dart' show chatsProvider;
+import '../../profile/screens/addresses_screen.dart'
+    show addressesProvider, AddressModel;
 import '../../providers/services/provider_response_parser.dart';
+import '../../requests/screens/requests_list_screen.dart'
+    show clientRequestsProvider;
 import '../../../core/widgets/star_rating.dart';
 import '../models/provider_model.dart';
 
@@ -123,6 +133,7 @@ class _ServicoPerfil {
     required this.descricao,
     required this.precoLabel,
     this.tituloOriginal,
+    this.categoriaId,
   });
 
   factory _ServicoPerfil.fromJson(Map<String, dynamic> service) {
@@ -134,6 +145,7 @@ class _ServicoPerfil {
     return _ServicoPerfil(
       titulo: titulo ?? 'Servico',
       tituloOriginal: titulo,
+      categoriaId: service['categoria_id']?.toString(),
       descricao: service['descricao']?.toString() ?? '',
       precoLabel: maxPrice > minPrice && minPrice > 0
           ? '${AppFormatters.currency(minPrice)} – ${AppFormatters.currency(maxPrice)}'
@@ -143,6 +155,7 @@ class _ServicoPerfil {
 
   final String titulo;
   final String? tituloOriginal;
+  final String? categoriaId;
   final String descricao;
   final String precoLabel;
 }
@@ -183,7 +196,7 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen>
   @override
   void initState() {
     super.initState();
-    _tab = TabController(length: 3, vsync: this);
+    _tab = TabController(length: 4, vsync: this);
   }
 
   @override
@@ -197,7 +210,7 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen>
     final providerAsync = ref.watch(providerPublicProvider(widget.providerId));
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.surface,
       body: providerAsync.when(
         loading: () => const _ProfileLoadingSkeleton(),
         error: (error, stackTrace) => _ProfileError(
@@ -214,7 +227,7 @@ class _ProviderProfileScreenState extends ConsumerState<ProviderProfileScreen>
   }
 }
 
-class _ProfileBody extends StatelessWidget {
+class _ProfileBody extends ConsumerWidget {
   final ProviderModel provider;
   final String providerId;
   final TabController tabController;
@@ -226,8 +239,10 @@ class _ProfileBody extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final ehProprioPerfil =
+        ref.watch(currentUserProvider)?.id == provider.userId;
 
     return Column(
       children: [
@@ -236,27 +251,10 @@ class _ProfileBody extends StatelessWidget {
             headerSliverBuilder: (context, innerBoxIsScrolled) => [
               SliverToBoxAdapter(child: _Header(provider: provider)),
               SliverToBoxAdapter(child: _Metrics(provider: provider)),
+              SliverToBoxAdapter(child: _Selos(provider: provider)),
               SliverPersistentHeader(
                 pinned: true,
-                delegate: _TabHeaderDelegate(
-                  TabBar(
-                    controller: tabController,
-                    labelColor: AppColors.textPrimary,
-                    unselectedLabelColor: AppColors.textTertiary,
-                    indicatorColor: AppColors.primary,
-                    indicatorWeight: 2,
-                    dividerColor: AppColors.border,
-                    labelStyle: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                    tabs: const [
-                      Tab(text: 'Servicos'),
-                      Tab(text: 'Portfolio'),
-                      Tab(text: 'Avaliacoes'),
-                    ],
-                  ),
-                ),
+                delegate: _TabHeaderDelegate(_SegmentedTabs(tabController)),
               ),
             ],
             body: TabBarView(
@@ -268,55 +266,103 @@ class _ProfileBody extends StatelessWidget {
                 ),
                 _PortfolioTab(providerId: providerId),
                 _ReviewsTab(providerId: providerId, rating: provider.avaliacao),
+                SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 100),
+                  child: _Apresentacao(provider: provider),
+                ),
               ],
             ),
           ),
         ),
-        Container(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, bottomInset + 8),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(top: BorderSide(color: AppColors.border)),
-          ),
-          child: SizedBox(
-            width: double.infinity,
-            height: 42,
-            child: ElevatedButton.icon(
-              onPressed: provider.isAtivo
-                  ? () => context.push(
-                      rotaNovaSolicitacao(
-                        prestadorId: provider.id,
-                        prestadorNome: provider.nome,
+        if (!ehProprioPerfil)
+          Container(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, bottomInset + 8),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(top: BorderSide(color: AppColors.border)),
+            ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 52,
+                  height: 52,
+                  child: OutlinedButton(
+                    onPressed: () => _abrirChat(context, ref),
+                    style: OutlinedButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      foregroundColor: AppColors.dark,
+                      side: const BorderSide(color: AppColors.border),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                    )
-                  : null,
-              icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-              label: Text(
-                provider.isAtivo
-                    ? 'Solicitar servico'
-                    : 'Prestador indisponivel',
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: provider.isAtivo
-                    ? AppColors.primary
-                    : AppColors.border,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(0, 42),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                textStyle: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
+                    ),
+                    child: const Icon(Icons.chat_bubble_outline_rounded),
+                  ),
                 ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(21),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: SizedBox(
+                    height: 52,
+                    child: ElevatedButton(
+                      onPressed: provider.isAtivo
+                          ? () => context.push(
+                              rotaNovaSolicitacao(
+                                prestadorId: provider.id,
+                                prestadorNome: provider.nome,
+                              ),
+                            )
+                          : null,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.dark,
+                        disabledBackgroundColor: AppColors.border,
+                        foregroundColor: Colors.white,
+                        textStyle: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        elevation: 0,
+                      ),
+                      child: Text(
+                        provider.isAtivo
+                            ? 'Solicitar orçamento'
+                            : 'Prestador indisponível',
+                      ),
+                    ),
+                  ),
                 ),
-                elevation: 0,
-              ),
+              ],
             ),
           ),
-        ),
       ],
     );
+  }
+
+  /// O chat nasce com a OS: abre a conversa existente com este prestador.
+  Future<void> _abrirChat(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    try {
+      final chats = await ref.read(chatsProvider.future);
+      final chat = chats.where((c) => c.prestadorId == providerId).firstOrNull;
+      if (chat != null) {
+        router.push('/chat/${chat.id}');
+        return;
+      }
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'A conversa é liberada quando você tiver uma OS com este prestador.',
+          ),
+        ),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Não foi possível abrir a conversa.')),
+      );
+    }
   }
 }
 
@@ -325,99 +371,111 @@ class _Header extends StatelessWidget {
 
   const _Header({required this.provider});
 
+  String get _iniciais {
+    final partes = provider.nome.trim().split(RegExp(r'\s+'));
+    if (partes.length >= 2) {
+      return '${partes.first.characters.first}${partes.last.characters.first}'
+          .toUpperCase();
+    }
+    return provider.nome.trim().characters.take(2).toString().toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
     final topPad = MediaQuery.paddingOf(context).top;
+    final semFoto = (provider.fotoPerfil ?? '').trim().isEmpty;
+    final subtitulo = provider.categorias.isEmpty
+        ? null
+        : provider.categorias.first;
 
     return Container(
-      color: const Color(0xFF260035),
-      padding: EdgeInsets.fromLTRB(20, topPad + 8, 20, 24),
+      color: AppColors.surface,
+      padding: EdgeInsets.fromLTRB(20, topPad + 8, 20, 16),
       child: Column(
         children: [
           Row(
             children: [
-              _HeaderButton(
-                icon: Icons.arrow_back_ios_new_rounded,
-                onTap: () => voltar(context),
+              IconButton(
+                onPressed: () => voltar(context),
+                icon: const Icon(Icons.arrow_back_rounded),
+                padding: EdgeInsets.zero,
+                alignment: Alignment.centerLeft,
               ),
-              const Expanded(
-                child: Text(
-                  'Perfil profissional',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              _HeaderButton(
-                icon: Icons.more_horiz_rounded,
-                onTap: () => _showProfileMenu(context),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Denunciar perfil',
+                onPressed: () => _showReportSheet(context),
+                icon: const Icon(Icons.flag_outlined),
+                padding: EdgeInsets.zero,
+                alignment: Alignment.centerRight,
               ),
             ],
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 12),
           Row(
             children: [
-              Stack(
-                children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.primary, width: 2),
-                    ),
-                    child: AppAvatar(
-                      name: provider.nome,
-                      imageUrl: provider.fotoPerfil,
-                      radius: 36,
+              if (semFoto)
+                CircleAvatar(
+                  radius: 40,
+                  backgroundColor: AppColors.surfaceVariant,
+                  child: Text(
+                    _iniciais,
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.dark,
                     ),
                   ),
-                  if (provider.isVerificado)
-                    Positioned(
-                      right: 0,
-                      bottom: 2,
-                      child: Container(
-                        width: 20,
-                        height: 20,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF3B9EFF),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.check_rounded,
-                          color: Colors.white,
-                          size: 13,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(width: 14),
+                )
+              else
+                AppAvatar(
+                  name: provider.nome,
+                  imageUrl: provider.fotoPerfil,
+                  radius: 40,
+                ),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      provider.nome,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            provider.nome,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.textPrimary,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              height: 1.2,
+                            ),
+                          ),
+                        ),
+                        if (provider.isVerificado)
+                          const Padding(
+                            padding: EdgeInsets.only(left: 6),
+                            child: Icon(
+                              Icons.verified_outlined,
+                              size: 18,
+                              color: AppColors.dark,
+                            ),
+                          ),
+                      ],
                     ),
-                    const SizedBox(height: 5),
-                    StarRating(rating: provider.avaliacao, size: 18),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${provider.avaliacao.toStringAsFixed(1)} · ${provider.totalAvaliacoes} avaliacoes',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.72),
-                        fontSize: 13,
+                    if (subtitulo != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitulo,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 14,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
@@ -428,49 +486,180 @@ class _Header extends StatelessWidget {
     );
   }
 
-  void _showProfileMenu(BuildContext context) {
+  void _showReportSheet(BuildContext context) {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.share_outlined),
-              title: const Text('Compartilhar perfil'),
-              onTap: () => Navigator.pop(context),
-            ),
-            ListTile(
-              leading: const Icon(Icons.flag_outlined, color: AppColors.error),
-              title: const Text(
-                'Denunciar',
-                style: TextStyle(color: AppColors.error),
-              ),
-              onTap: () => Navigator.pop(context),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => _ReportSheet(prestadorId: provider.id),
     );
   }
 }
 
-class _HeaderButton extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onTap;
+class _ReportSheet extends StatefulWidget {
+  final String prestadorId;
 
-  const _HeaderButton({required this.icon, required this.onTap});
+  const _ReportSheet({required this.prestadorId});
+
+  @override
+  State<_ReportSheet> createState() => _ReportSheetState();
+}
+
+class _ReportSheetState extends State<_ReportSheet> {
+  static const _motivos = {
+    'PERFIL_FALSO': 'Perfil falso',
+    'GOLPE': 'Golpe ou fraude',
+    'COMPORTAMENTO_ABUSIVO': 'Comportamento abusivo',
+    'CONTEUDO_INADEQUADO': 'Conteúdo inadequado',
+    'OUTRO': 'Outro',
+  };
+
+  final _descricaoCtrl = TextEditingController();
+  String? _motivo;
+  bool _enviando = false;
+
+  /// Exibido dentro da folha: um SnackBar ficaria escondido atrás dela.
+  String? _erro;
+
+  @override
+  void dispose() {
+    _descricaoCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _enviar() async {
+    setState(() {
+      _enviando = true;
+      _erro = null;
+    });
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ApiClient.dio.post(
+        '/reports',
+        data: {
+          'prestador_id': widget.prestadorId,
+          'motivo': _motivo,
+          'descricao': _descricaoCtrl.text.trim(),
+        },
+      );
+      if (!mounted) return;
+      Navigator.pop(context);
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Denúncia enviada. Nossa equipe vai analisar.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } on DioException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _enviando = false;
+        _erro = ApiException.fromDio(e).message;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return IconButton.filledTonal(
-      onPressed: onTap,
-      icon: Icon(icon, size: 18),
-      style: IconButton.styleFrom(
-        backgroundColor: Colors.white.withValues(alpha: 0.14),
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        MediaQuery.viewInsetsOf(context).bottom + 20,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Denunciar perfil',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Sua denúncia é anônima para o prestador.',
+              style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 8),
+            RadioGroup<String>(
+              groupValue: _motivo,
+              onChanged: (v) => setState(() => _motivo = v),
+              child: Column(
+                children: [
+                  for (final MapEntry(:key, :value) in _motivos.entries)
+                    RadioListTile<String>(
+                      value: key,
+                      title: Text(value),
+                      contentPadding: EdgeInsets.zero,
+                      activeColor: AppColors.dark,
+                    ),
+                ],
+              ),
+            ),
+            TextField(
+              controller: _descricaoCtrl,
+              maxLines: 3,
+              maxLength: 1000,
+              decoration: const InputDecoration(
+                hintText: 'Conte o que aconteceu (opcional)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            if (_erro != null) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.errorLight,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppColors.error.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      size: 18,
+                      color: AppColors.error,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _erro!,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.error,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 4),
+            ],
+            const SizedBox(height: 8),
+            FilledButton(
+              onPressed: _motivo == null || _enviando ? null : _enviar,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.error,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              child: _enviando
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text('Enviar denúncia'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -483,43 +672,350 @@ class _Metrics extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      child: Row(
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            _MetricItem(
+              value: provider.avaliacao.toStringAsFixed(1).replaceAll('.', ','),
+              star: true,
+              label: '${provider.totalAvaliacoes} avaliações',
+            ),
+            const _MetricDivider(),
+            _MetricItem(
+              value: '${provider.totalServicos}',
+              label: 'serviços',
+            ),
+            const _MetricDivider(),
+            _MetricItem(
+              value: provider.tempoRespostaLabel,
+              label: 'resposta',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Selos extends StatelessWidget {
+  final ProviderModel provider;
+
+  const _Selos({required this.provider});
+
+  @override
+  Widget build(BuildContext context) {
+    final itens = <(Widget?, String)>[
+      if (provider.isVerificado)
+        (
+          const Icon(
+            Icons.shield_outlined,
+            size: 14,
+            color: AppColors.textPrimary,
+          ),
+          'Documentos verificados',
+        ),
+      for (final c in provider.categorias)
+        (
+          WorkinIcon(
+            iconeDaCategoria(c),
+            size: 14,
+            color: AppColors.textPrimary,
+          ),
+          c,
+        ),
+    ];
+    if (itens.isEmpty) return const SizedBox(height: 16);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (icone, texto) in itens)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceVariant,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (icone != null) ...[
+                      icone,
+                      const SizedBox(width: 6),
+                    ],
+                    Text(
+                      texto,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SegmentedTabs extends StatelessWidget implements PreferredSizeWidget {
+  final TabController controller;
+
+  const _SegmentedTabs(this.controller);
+
+  @override
+  Size get preferredSize => const Size.fromHeight(60);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppColors.surfaceVariant,
+          borderRadius: BorderRadius.circular(22),
+        ),
+        padding: const EdgeInsets.all(4),
+        child: TabBar(
+          controller: controller,
+          dividerColor: Colors.transparent,
+          indicatorSize: TabBarIndicatorSize.tab,
+          indicator: BoxDecoration(
+            color: AppColors.dark,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          labelColor: Colors.white,
+          unselectedLabelColor: AppColors.textSecondary,
+          labelPadding: EdgeInsets.zero,
+          splashBorderRadius: BorderRadius.circular(18),
+          labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          unselectedLabelStyle: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+          tabs: const [
+            Tab(height: 38, text: 'Serviços'),
+            Tab(height: 38, text: 'Portfólio'),
+            Tab(height: 38, text: 'Avaliações'),
+            Tab(height: 38, text: 'Sobre'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Apresentacao extends ConsumerWidget {
+  final ProviderModel provider;
+
+  const _Apresentacao({required this.provider});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bio = provider.descricao?.trim();
+    final usuario = ref.watch(currentUserProvider);
+    final souEu =
+        usuario != null &&
+        usuario.id.isNotEmpty &&
+        usuario.id == provider.userId;
+    final enderecos = souEu
+        ? ref.watch(addressesProvider).valueOrNull
+        : null;
+    final areas = AreaAtendimento.porCidadeEstado(
+      enderecos == null
+          ? provider.areas
+          : [
+              for (final endereco in _enderecosOrdenados(enderecos))
+                AreaAtendimento(
+                  cidade: endereco.cidade,
+                  estado: endereco.estado,
+                  principal: endereco.isPrincipal,
+                  raioKm: endereco.raioAtuacaoKm,
+                ),
+            ],
+    );
+    return Padding(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _MetricItem(
-            icon: Icons.emoji_events_outlined,
-            value: '${provider.totalServicos}',
-            label: 'servicos',
+          const _SecaoTitulo('Sobre'),
+          const SizedBox(height: 6),
+          Text(
+            bio == null || bio.isEmpty
+                ? 'Este prestador ainda não escreveu uma apresentação.'
+                : bio,
+            style: const TextStyle(
+              fontSize: 14,
+              height: 1.45,
+              color: AppColors.textSecondary,
+            ),
           ),
-          const _MetricDivider(),
-          _MetricItem(
-            icon: Icons.timer_outlined,
-            value: provider.tempoRespostaLabel,
-            label: 'resp. media',
-          ),
-          const _MetricDivider(),
-          _MetricItem(
-            icon: Icons.remove_circle_outline_rounded,
-            value: '${provider.taxaCancelamento.toStringAsFixed(0)}%',
-            label: 'cancelam.',
-          ),
+          const SizedBox(height: 16),
+          const _SecaoTitulo('Categorias'),
+          const SizedBox(height: 8),
+          provider.categorias.isEmpty
+              ? const Text(
+                  'Nenhuma categoria informada.',
+                  style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+                )
+              : Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final categoria in provider.categorias)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceVariant,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            WorkinIcon(
+                              iconeDaCategoria(categoria),
+                              size: 14,
+                              color: AppColors.textPrimary,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              categoria,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+          const SizedBox(height: 16),
+          const _SecaoTitulo('Atende em'),
+          const SizedBox(height: 6),
+          if (areas.isEmpty)
+            const Text(
+              'Local não informado.',
+              style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+            )
+          else
+            for (final area in areas) ...[
+              _AreaAtendimentoLinha(area: area),
+              if (area != areas.last) const SizedBox(height: 8),
+            ],
         ],
       ),
     );
   }
 }
 
+List<AddressModel> _enderecosOrdenados(List<AddressModel> enderecos) {
+  final copia = List<AddressModel>.of(enderecos);
+  copia.sort((a, b) {
+    if (a.isPrincipal != b.isPrincipal) return a.isPrincipal ? -1 : 1;
+    return a.apelido.toLowerCase().compareTo(b.apelido.toLowerCase());
+  });
+  return copia;
+}
+
+class _AreaAtendimentoLinha extends StatelessWidget {
+  final AreaAtendimento area;
+
+  const _AreaAtendimentoLinha({required this.area});
+
+  @override
+  Widget build(BuildContext context) {
+    final local = area.cidadeEstado;
+    if (local == null) return const SizedBox.shrink();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 2),
+          child: Icon(
+            Icons.location_on_outlined,
+            size: 16,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                local,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              Text(
+                'Raio de ${area.raioKm ?? 10} km',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SecaoTitulo extends StatelessWidget {
+  final String texto;
+
+  const _SecaoTitulo(this.texto);
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      texto,
+      style: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w800,
+        color: AppColors.textPrimary,
+      ),
+    );
+  }
+}
+
 class _MetricItem extends StatelessWidget {
-  final IconData icon;
   final String value;
   final String label;
+  final bool star;
 
   const _MetricItem({
-    required this.icon,
     required this.value,
     required this.label,
+    this.star = false,
   });
 
   @override
@@ -528,12 +1024,24 @@ class _MetricItem extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 20, color: AppColors.textSecondary),
-          const SizedBox(height: 5),
-          Text(
-            value,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (star) ...[
+                const SizedBox(width: 3),
+                const Icon(Icons.star_rounded, size: 15),
+              ],
+            ],
           ),
+          const SizedBox(height: 2),
           Text(
             label,
             style: const TextStyle(
@@ -557,7 +1065,7 @@ class _MetricDivider extends StatelessWidget {
 }
 
 class _TabHeaderDelegate extends SliverPersistentHeaderDelegate {
-  final TabBar tab;
+  final PreferredSizeWidget tab;
 
   const _TabHeaderDelegate(this.tab);
 
@@ -567,7 +1075,7 @@ class _TabHeaderDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return Container(color: Colors.white, child: tab);
+    return Container(color: AppColors.surface, child: tab);
   }
 
   @override
@@ -604,9 +1112,10 @@ class _ServicesTab extends ConsumerWidget {
               subtitle: 'Este prestador ainda nao publicou servicos.',
             )
           : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
               itemCount: services.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 10),
+              separatorBuilder: (context, index) =>
+                  const Divider(height: 1, color: AppColors.border),
               itemBuilder: (context, index) => _ServiceCard(
                 service: services[index],
                 prestadorId: providerId,
@@ -618,16 +1127,6 @@ class _ServicesTab extends ConsumerWidget {
 }
 
 class _ServiceCard extends StatelessWidget {
-  static final _radius = BorderRadius.circular(16);
-  static final _border = BoxDecoration(
-    borderRadius: _radius,
-    border: Border.all(color: const Color(0xFFEEEEEE)),
-  );
-  static final _iconBackground = BoxDecoration(
-    color: const Color(0xFFFFF3DC),
-    borderRadius: BorderRadius.circular(13),
-  );
-
   final _ServicoPerfil service;
   final String prestadorId;
   final String prestadorNome;
@@ -640,47 +1139,43 @@ class _ServiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: _radius,
-      child: InkWell(
-        onTap: () => context.push(
-          rotaNovaSolicitacao(
-            prestadorId: prestadorId,
-            prestadorNome: prestadorNome,
-            servicoTitulo: service.tituloOriginal,
-          ),
-        ),
-        borderRadius: _radius,
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: _border,
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: _iconBackground,
-                child: const Icon(
-                  Icons.bolt_rounded,
-                  color: Color(0xFFFFB800),
-                  size: 26,
-                ),
+    return InkWell(
+      // Serviço pronto: só confirma. Sem categoria cai no formulário.
+      onTap: () => service.categoriaId == null
+          ? context.push(
+              rotaNovaSolicitacao(
+                prestadorId: prestadorId,
+                prestadorNome: prestadorNome,
+                servicoTitulo: service.tituloOriginal,
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      service.titulo,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
+            )
+          : showModalBottomSheet<void>(
+              context: context,
+              showDragHandle: true,
+              builder: (_) => _ConfirmarServicoSheet(
+                service: service,
+                prestadorId: prestadorId,
+                prestadorNome: prestadorNome,
+              ),
+            ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    service.titulo,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
                     ),
+                  ),
+                  if (service.descricao.trim().isNotEmpty) ...[
                     const SizedBox(height: 3),
                     Text(
                       service.descricao,
@@ -691,23 +1186,192 @@ class _ServiceCard extends StatelessWidget {
                         color: AppColors.textSecondary,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      service.precoLabel,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
                   ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              service.precoLabel,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.textTertiary,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Confirma um serviço já cadastrado pelo prestador: título, descrição,
+/// categoria e valor vêm do serviço; o endereço é o principal do cliente.
+class _ConfirmarServicoSheet extends ConsumerStatefulWidget {
+  final _ServicoPerfil service;
+  final String prestadorId;
+  final String prestadorNome;
+
+  const _ConfirmarServicoSheet({
+    required this.service,
+    required this.prestadorId,
+    required this.prestadorNome,
+  });
+
+  @override
+  ConsumerState<_ConfirmarServicoSheet> createState() =>
+      _ConfirmarServicoSheetState();
+}
+
+class _ConfirmarServicoSheetState
+    extends ConsumerState<_ConfirmarServicoSheet> {
+  bool _enviando = false;
+  String? _erro;
+
+  Future<void> _confirmar(AddressModel endereco) async {
+    setState(() {
+      _enviando = true;
+      _erro = null;
+    });
+    final s = widget.service;
+    final router = GoRouter.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ApiClient.dio.post(
+        '/requests',
+        data: {
+          'titulo': s.titulo,
+          'descricao': [
+            if (s.descricao.trim().isNotEmpty) s.descricao.trim(),
+            'Serviço de ${widget.prestadorNome} · ${s.precoLabel}',
+          ].join('\n\n'),
+          'categoria_id': s.categoriaId,
+          'endereco_id': endereco.id,
+          'urgencia': 'MEDIA',
+          'prestador_id': widget.prestadorId,
+        },
+      );
+      if (!mounted) return;
+      ref.invalidate(clientRequestsProvider);
+      Navigator.pop(context);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Solicitação enviada')),
+      );
+      router.go('/client/requests');
+    } on DioException catch (e) {
+      if (!mounted) return;
+      final erro = ApiException.fromDio(e);
+      final kyc = isKycRequiredError(erro);
+      setState(() {
+        _enviando = false;
+        _erro = kyc ? null : erro.message;
+      });
+      if (kyc) await showKycRequiredDialog(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.service;
+    final enderecos = ref.watch(addressesProvider);
+    // A lista já vem com o principal primeiro.
+    final endereco = enderecos.valueOrNull?.firstOrNull;
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              s.titulo,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              widget.prestadorNome,
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+            if (s.descricao.trim().isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(s.descricao, style: const TextStyle(height: 1.4)),
+            ],
+            const SizedBox(height: 16),
+            Text(
+              s.precoLabel,
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 16),
+            enderecos.when(
+              loading: () =>
+                  const LinearProgressIndicator(color: AppColors.dark),
+              error: (_, _) => TextButton(
+                onPressed: () => ref.invalidate(addressesProvider),
+                child: const Text('Erro ao carregar endereço. Tentar de novo'),
+              ),
+              data: (_) => endereco == null
+                  ? OutlinedButton.icon(
+                      onPressed: () async {
+                        await context.push('/profile/addresses');
+                        ref.invalidate(addressesProvider);
+                      },
+                      icon: const Icon(Icons.add_location_alt_outlined),
+                      label: const Text('Cadastrar endereço'),
+                    )
+                  : Row(
+                      children: [
+                        const Icon(
+                          Icons.place_outlined,
+                          size: 18,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '${endereco.logradouro}, ${endereco.numero} · ${endereco.bairro}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+            if (_erro != null) ...[
+              const SizedBox(height: 12),
+              Text(_erro!, style: const TextStyle(color: AppColors.error)),
+            ],
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: endereco == null || _enviando
+                  ? null
+                  : () => _confirmar(endereco),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.dark,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textTertiary,
-              ),
-            ],
-          ),
+              child: _enviando
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text(
+                      'Confirmar solicitação',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+            ),
+          ],
         ),
       ),
     );
@@ -912,7 +1576,7 @@ class _ReviewsTab extends ConsumerWidget {
 final _cardDecoration = BoxDecoration(
   color: Colors.white,
   borderRadius: BorderRadius.circular(16),
-  border: Border.all(color: const Color(0xFFEEEEEE)),
+  border: Border.all(color: AppColors.border),
 );
 
 class _ReviewSummary extends StatelessWidget {
@@ -1018,7 +1682,7 @@ class _ProfileLoadingSkeleton extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          color: const Color(0xFF260035),
+          color: Colors.white,
           padding: EdgeInsets.fromLTRB(
             20,
             MediaQuery.paddingOf(context).top + 64,
@@ -1124,10 +1788,10 @@ class _TabEmptyState extends StatelessWidget {
               width: 72,
               height: 72,
               decoration: const BoxDecoration(
-                color: AppColors.primaryLight,
+                color: AppColors.surfaceVariant,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 32, color: AppColors.primary),
+              child: Icon(icon, size: 32, color: AppColors.dark),
             ),
             const SizedBox(height: 16),
             Text(
