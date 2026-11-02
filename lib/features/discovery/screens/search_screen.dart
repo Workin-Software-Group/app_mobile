@@ -3,10 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/utils/categoria_icone.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/voice_input_button.dart';
+import '../../../core/widgets/workin_icon.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../profile/local_cadastro.dart';
+import '../providers/categorias_catalogo_provider.dart';
 import '../widgets/estado_cidade_filtro.dart';
 import '../widgets/provider_list_card.dart';
 import '../widgets/ai_response_text.dart';
@@ -99,10 +102,8 @@ class _Filters {
     orderBy: orderBy ?? this.orderBy,
   );
 
-  _Filters limparBusca() => _Filters(
-    estado: estadoPadrao,
-    estadoPadrao: estadoPadrao,
-  );
+  _Filters limparBusca() =>
+      _Filters(estado: estadoPadrao, estadoPadrao: estadoPadrao);
 }
 
 // ── Screen ────────────────────────────────────────────────────────────────────
@@ -215,11 +216,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       _error = null;
     });
     try {
+      final categorias = await _categoriasParaBusca();
+      if (!mounted || serial != _searchSerial) return;
       final params = <String, dynamic>{
         'limit': 20,
         if (query.isNotEmpty) 'q': query,
-        if (_filters.categorias.isNotEmpty)
-          'categoria': _filters.categorias.join(','),
+        if (categorias.isNotEmpty) 'categoria': categorias.join(','),
         if (_filters.minAvaliacao > 0) 'min_avaliacao': _filters.minAvaliacao,
         if (_filters.precoRange.start > 0)
           'preco_min': _filters.precoRange.start,
@@ -290,6 +292,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
   }
 
+  Future<List<String>> _categoriasParaBusca() async {
+    final nomes = _filters.categorias.where((nome) => !nome.contains(','));
+    if (nomes.isEmpty) return const [];
+    final sub = ref.listenManual(categoriasCatalogoProvider.future, (_, _) {});
+    try {
+      final catalogo = await sub.read().timeout(const Duration(seconds: 8));
+      return categoriasCanonicas(nomes, catalogo);
+    } catch (_) {
+      return categoriasCanonicas(nomes, const []);
+    } finally {
+      sub.close();
+    }
+  }
+
   void _toggleSearchField() {
     if (_showSearch && _searchCtrl.text.isNotEmpty) {
       _searchCtrl.clear();
@@ -313,10 +329,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _FiltersSheet(
-        filters: _filters,
-        cidadeDoCadastro: _cidadeDoCadastro,
-      ),
+      builder: (_) =>
+          _FiltersSheet(filters: _filters, cidadeDoCadastro: _cidadeDoCadastro),
     );
     if (updated == null) return false;
     setState(() => _filters = updated);
@@ -326,7 +340,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   List<ProviderModel> _aplicarFiltrosLocais(List<ProviderModel> providers) {
     final categorias = _filters.categorias
-        .map((c) => c.trim().toLowerCase())
+        .map(chaveDaCategoria)
         .where((c) => c.isNotEmpty)
         .toList();
     final precoMin = _filters.precoRange.start;
@@ -335,11 +349,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
     final filtrados = providers.where((provider) {
       if (categorias.isNotEmpty && provider.categorias.isNotEmpty) {
-        final doPrestador = provider.categorias
-            .map((c) => c.trim().toLowerCase())
-            .toList();
-        final texto = '${provider.nome} ${provider.descricao ?? ''}'
-            .toLowerCase();
+        final doPrestador = provider.categorias.map(chaveDaCategoria).toList();
+        final texto = chaveDaCategoria(
+          '${provider.nome} ${provider.descricao ?? ''}',
+        );
         final combina = categorias.any(
           (categoria) =>
               doPrestador.any(
@@ -622,7 +635,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     (chip) => Padding(
                       padding: const EdgeInsets.only(left: 8),
                       child: GestureDetector(
-                        onTap: chip.removable ? () => _removeChip(chip.key) : null,
+                        onTap: chip.removable
+                            ? () => _removeChip(chip.key)
+                            : null,
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,
@@ -1223,33 +1238,22 @@ class _SemEnderecoBusca extends StatelessWidget {
   }
 }
 
-class _FiltersSheet extends StatefulWidget {
+class _FiltersSheet extends ConsumerStatefulWidget {
   final _Filters filters;
   final String? cidadeDoCadastro;
   const _FiltersSheet({required this.filters, this.cidadeDoCadastro});
 
   @override
-  State<_FiltersSheet> createState() => _FiltersSheetState();
+  ConsumerState<_FiltersSheet> createState() => _FiltersSheetState();
 }
 
-class _FiltersSheetState extends State<_FiltersSheet> {
+class _FiltersSheetState extends ConsumerState<_FiltersSheet> {
   late final ValueNotifier<List<String>> _categorias;
   late final ValueNotifier<RangeValues> _preco;
   late final ValueNotifier<double> _nota;
   late final ValueNotifier<String> _estado;
   late final ValueNotifier<String> _cidade;
   SliderThemeData? _sliderTheme;
-
-  static const _cats = [
-    'Elétrica',
-    'Encanador',
-    'Reformas',
-    'Limpeza',
-    'Pintura',
-    'Marcenaria',
-    'Jardinagem',
-    'Mudanças',
-  ];
   static const _ratings = <(double, String)>[
     (0, 'Todos'),
     (3, '★ 3+'),
@@ -1293,7 +1297,14 @@ class _FiltersSheetState extends State<_FiltersSheet> {
 
   void _toggleCat(String cat) {
     final list = List<String>.from(_categorias.value);
-    list.contains(cat) ? list.remove(cat) : list.add(cat);
+    final index = list.indexWhere(
+      (item) => chaveDaCategoria(item) == chaveDaCategoria(cat),
+    );
+    if (index >= 0) {
+      list.removeAt(index);
+    } else {
+      list.add(cat);
+    }
     _categorias.value = list;
   }
 
@@ -1384,20 +1395,11 @@ class _FiltersSheetState extends State<_FiltersSheet> {
                   const SizedBox(height: 24),
                   const _FilterLabel('CATEGORIAS'),
                   const SizedBox(height: 10),
-                  ValueListenableBuilder<List<String>>(
-                    valueListenable: _categorias,
-                    builder: (context, categorias, _) => Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final cat in _cats)
-                          _CategoryChip(
-                            label: cat,
-                            selected: categorias.contains(cat),
-                            onTap: () => _toggleCat(cat),
-                          ),
-                      ],
-                    ),
+                  _FiltroCategorias(
+                    selecionadas: _categorias,
+                    catalogo: ref.watch(categoriasCatalogoProvider),
+                    onRetry: () => ref.invalidate(categoriasCatalogoProvider),
+                    onToggle: _toggleCat,
                   ),
                   const SizedBox(height: 24),
 
@@ -1497,6 +1499,72 @@ class _FiltersSheetState extends State<_FiltersSheet> {
   }
 }
 
+class _FiltroCategorias extends StatelessWidget {
+  final ValueNotifier<List<String>> selecionadas;
+  final AsyncValue<List<String>> catalogo;
+  final VoidCallback onRetry;
+  final ValueChanged<String> onToggle;
+
+  const _FiltroCategorias({
+    required this.selecionadas,
+    required this.catalogo,
+    required this.onRetry,
+    required this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return catalogo.when(
+      loading: () => const SizedBox(
+        height: 44,
+        child: Center(
+          child: CircularProgressIndicator(
+            color: AppColors.primary,
+            strokeWidth: 2,
+          ),
+        ),
+      ),
+      error: (_, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Não foi possível carregar as categorias.',
+            style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+          ),
+          TextButton(onPressed: onRetry, child: const Text('Tentar novamente')),
+        ],
+      ),
+      data: (todas) {
+        return ValueListenableBuilder<List<String>>(
+          valueListenable: selecionadas,
+          builder: (context, atuais, _) {
+            final nomes = categoriasCanonicas([...todas, ...atuais], todas);
+            final selecionadas = atuais.map(chaveDaCategoria).toSet();
+            if (nomes.isEmpty) {
+              return const Text(
+                'Nenhuma categoria disponível.',
+                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              );
+            }
+            return Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final cat in nomes)
+                  _CategoryChip(
+                    label: cat,
+                    selected: selecionadas.contains(chaveDaCategoria(cat)),
+                    onTap: () => onToggle(cat),
+                  ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
 class _CategoryChip extends StatelessWidget {
   final String label;
   final bool selected;
@@ -1510,25 +1578,40 @@ class _CategoryChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    final cor = selected ? Colors.white : AppColors.textPrimary;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-            color: selected ? AppColors.primary : AppColors.border,
-            width: selected ? 0 : 1.5,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: selected ? AppColors.primary : AppColors.border,
+              width: selected ? 0 : 1.5,
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-            color: selected ? Colors.white : AppColors.textPrimary,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              WorkinIcon(iconeDaCategoria(label), size: 16, color: cor),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                  color: cor,
+                ),
+              ),
+            ],
           ),
         ),
       ),
