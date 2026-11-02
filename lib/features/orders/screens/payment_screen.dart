@@ -139,19 +139,23 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen>
 
   Future<void> _verificarOsPaga() async {
     ref.invalidate(orderDetailProvider(widget.orderId));
+    var mensagem = 'Esta ordem não aguarda pagamento.';
     try {
       final order = await ref.read(orderDetailProvider(widget.orderId).future);
       if (!mounted) return;
-      if (order.status != 'AGUARDANDO_AGENDAMENTO' &&
-          order.status != 'AGUARDANDO_PAGAMENTO' &&
+      if (order.status == 'AGUARDANDO_AGENDAMENTO') {
+        mensagem =
+            'O prestador ainda não marcou a data. Você paga depois que o '
+            'serviço for agendado.';
+      } else if (order.status != 'AGUARDANDO_PAGAMENTO' &&
           order.status != 'CANCELADO') {
         _concluir();
         return;
       }
     } catch (_) {
-      // Cai na mensagem genérica abaixo.
+      // Cai na mensagem genérica.
     }
-    if (mounted) setState(() => _erro = 'Esta ordem não aguarda pagamento.');
+    if (mounted) setState(() => _erro = mensagem);
   }
 
   void _concluir() {

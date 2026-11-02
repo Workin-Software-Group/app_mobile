@@ -70,7 +70,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
     });
   }
 
-  Future<void> _accept(String id, double valor) async {
+  Future<void> _accept(String id) async {
     if (_isLoading) return;
     setState(() => _isLoading = true);
     try {
@@ -92,26 +92,23 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
         )),
       );
       if (mounted) {
-        if (widget.isClient) {
-          // Vai para tela de pagamento com o valor
-          final safeOrderId = Uri.encodeComponent(orderId);
-          final query = Uri(
-            queryParameters: {
-              'valor': valor.toString(),
-              'titulo': widget.requestTitle,
-            },
-          ).query;
-          context.pushReplacement('/payment/$safeOrderId?$query');
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Proposta aceita! Aguardando pagamento do cliente.',
-              ),
+        // A OS nasce aguardando agendamento: o prestador marca a data e só
+        // então o cliente paga. Os dois vão para o detalhe da OS.
+        final safeOrderId = Uri.encodeComponent(orderId);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              widget.isClient
+                  ? 'Proposta aceita! O prestador vai agendar o serviço com você.'
+                  : 'Proposta aceita! Combine com o cliente e agende o serviço.',
             ),
-          );
-          context.pop();
-        }
+          ),
+        );
+        context.pushReplacement(
+          widget.isClient
+              ? '/client/orders/$safeOrderId'
+              : '/provider/orders/$safeOrderId',
+        );
       }
     } on DioException catch (e) {
       if (isKycRequiredError(ApiException.fromDio(e))) {
@@ -339,7 +336,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
                 _ActionBar(
                   valor: latest.valor,
                   isLoading: _isLoading,
-                  onAccept: () => _accept(latest.id, latest.valor),
+                  onAccept: () => _accept(latest.id),
                   onCounter: () => setState(() => _showCounter = true),
                   onReject: () => _reject(latest.id),
                 ),
