@@ -544,7 +544,7 @@ _OrderTrack _orderTrack(OrderModel order, {required bool isProvider}) {
           : agendada == null
           ? 'Faça o pagamento para confirmar o agendamento.'
           : 'Marcado para ${AppFormatters.dateTimeCompact(agendada)}. '
-                'Pague para confirmar.',
+                'Pague até lá, senão a OS é cancelada.',
     'PAGAMENTO_CONFIRMADO' =>
       isProvider
           ? 'Combine o horário com o cliente.'
