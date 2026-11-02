@@ -11,6 +11,7 @@ import '../../discovery/widgets/ai_search_processing_view.dart';
 import '../../discovery/widgets/provider_horizontal_card.dart';
 import '../../discovery/widgets/ai_response_text.dart';
 import '../../discovery/models/provider_model.dart';
+import '../../discovery/providers/categorias_catalogo_provider.dart';
 import '../../discovery/services/search_ia_service.dart';
 import '../../discovery/services/search_ia_session.dart';
 import '../../profile/local_cadastro.dart';
@@ -18,6 +19,7 @@ import '../../profile/screens/addresses_screen.dart';
 import '../providers/home_provider.dart';
 import '../services/platform_settings_service.dart';
 import '../widgets/inicio_widgets.dart';
+import '../widgets/mais_categorias_sheet.dart';
 import '../../../core/utils/categoria_icone.dart';
 import '../../../core/widgets/workin_icon.dart';
 
@@ -204,6 +206,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
           ref.invalidate(homeOrdersProvider);
           ref.invalidate(homeProposalsProvider);
           ref.invalidate(homeProvidersProvider);
+          ref.invalidate(categoriasCatalogoProvider);
           try {
             await ref.read(homeProvidersProvider.future);
           } catch (_) {
@@ -380,51 +383,53 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                   );
                 }
                 return providers.when(
-              loading: () => const SliverToBoxAdapter(
-                child: Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-              ),
-              error: (_, _) => SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: HomeNotice(
-                    label:
-                        'Não foi possível carregar os prestadores. Tentar novamente',
-                    icon: WorkinIcons.atualizar,
-                    onTap: () => ref.invalidate(homeProvidersProvider),
+                  loading: () => const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
                   ),
-                ),
-              ),
-              data: (items) => items.isEmpty
-                  ? SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: HomeNotice(
-                          label:
-                              'Nenhum prestador disponível no momento. Buscar serviços',
-                          icon: WorkinIcons.buscar,
-                          onTap: _search,
-                        ),
-                      ),
-                    )
-                  : SliverToBoxAdapter(
-                      child: SizedBox(
-                        height:
-                            124 + MediaQuery.textScalerOf(context).scale(68),
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                          itemCount: items.length,
-                          separatorBuilder: (_, _) => const SizedBox(width: 12),
-                          itemBuilder: (_, index) => ProviderHorizontalCard(
-                            key: ValueKey(items[index].id),
-                            provider: items[index],
-                          ),
-                        ),
+                  error: (_, _) => SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: HomeNotice(
+                        label:
+                            'Não foi possível carregar os prestadores. Tentar novamente',
+                        icon: WorkinIcons.atualizar,
+                        onTap: () => ref.invalidate(homeProvidersProvider),
                       ),
                     ),
+                  ),
+                  data: (items) => items.isEmpty
+                      ? SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: HomeNotice(
+                              label:
+                                  'Nenhum prestador disponível no momento. Buscar serviços',
+                              icon: WorkinIcons.buscar,
+                              onTap: _search,
+                            ),
+                          ),
+                        )
+                      : SliverToBoxAdapter(
+                          child: SizedBox(
+                            height:
+                                124 +
+                                MediaQuery.textScalerOf(context).scale(68),
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                              itemCount: items.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(width: 12),
+                              itemBuilder: (_, index) => ProviderHorizontalCard(
+                                key: ValueKey(items[index].id),
+                                provider: items[index],
+                              ),
+                            ),
+                          ),
+                        ),
                 );
               },
             ),
@@ -744,11 +749,7 @@ class _CategorySection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TituloSecao(
-          'Categorias',
-          acao: 'Ver todas',
-          onAcao: () => context.push('/search?filters=1'),
-        ),
+        const TituloSecao('Categorias'),
         const SizedBox(height: 4),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -774,8 +775,13 @@ class _CategorySection extends StatelessWidget {
                   width: largura,
                   label: 'Mais',
                   icon: WorkinIcons.categoria,
-                  semanticLabel: 'Ver todas as categorias',
-                  onTap: () => context.push('/search?filters=1'),
+                  semanticLabel: 'Mais categorias',
+                  onTap: () => abrirMaisCategorias(
+                    context: context,
+                    categoriasVisiveis: [
+                      for (final category in visiveis) category.name,
+                    ],
+                  ),
                 ),
               ],
             );

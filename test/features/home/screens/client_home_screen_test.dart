@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workin/core/widgets/app_avatar.dart';
 import 'package:workin/features/discovery/models/provider_model.dart';
+import 'package:workin/features/discovery/providers/categorias_catalogo_provider.dart';
 import 'package:workin/features/discovery/services/search_ia_service.dart';
 import 'package:workin/features/home/providers/home_provider.dart';
 import 'package:workin/features/home/screens/client_home_screen.dart';
@@ -33,6 +34,7 @@ void main() {
     AiProviderSearch? aiProviderSearch,
     FakeVoiceDictation? voiceDictation,
     bool ordersFail = false,
+    Future<List<String>> Function()? loadCategorias,
   }) async {
     final router = GoRouter(
       initialLocation: '/client',
@@ -107,6 +109,18 @@ void main() {
               ),
             ],
           ),
+          categoriasCatalogoProvider.overrideWith(
+            (_) =>
+                loadCategorias?.call() ??
+                Future.value(const [
+                  'Eletricista',
+                  'Encanador',
+                  'Reformas',
+                  'Limpeza',
+                  'Pintura',
+                  'Mecânico',
+                ]),
+          ),
         ],
         child: MaterialApp.router(routerConfig: router),
       ),
@@ -153,8 +167,7 @@ void main() {
             required sessionId,
             String? estado,
             String? cidade,
-          }) async =>
-          SearchIAResult(response: message, sessionId: sessionId),
+          }) async => SearchIAResult(response: message, sessionId: sessionId),
     );
     await tester.pumpAndSettle();
     const query = 'Pintura & reparos #1';
@@ -179,8 +192,7 @@ void main() {
             required sessionId,
             String? estado,
             String? cidade,
-          }) async =>
-          SearchIAResult(
+          }) async => SearchIAResult(
             response:
                 'Encontrei uma opção adequada.\n- Profissional distante — atende eletricidade.',
             sessionId: sessionId,
@@ -248,8 +260,7 @@ void main() {
             required sessionId,
             String? estado,
             String? cidade,
-          }) async =>
-          SearchIAResult(
+          }) async => SearchIAResult(
             response: 'Encontrei várias opções.',
             sessionId: sessionId,
             providers: many,
@@ -304,8 +315,7 @@ void main() {
             required sessionId,
             String? estado,
             String? cidade,
-          }) async =>
-          SearchIAResult(
+          }) async => SearchIAResult(
             response: 'Encontrei uma opção.',
             sessionId: sessionId,
             providers: const [
@@ -334,6 +344,52 @@ void main() {
     expect(find.text('Resultado: Encanador'), findsOneWidget);
   });
 
+  testWidgets(
+    'Mais abre seleção só com categorias que ainda não estão na grade',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await mount(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Mais categorias'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Mais categorias'), findsWidgets);
+      expect(
+        find.byKey(const ValueKey('mais-categorias:Pintura|Mecânico')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('mais-categoria-Pintura')), findsOneWidget);
+      expect(find.byKey(const Key('mais-categoria-Mecânico')), findsOneWidget);
+      expect(find.byKey(const Key('mais-categoria-Eletricista')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('mais-categoria-Mecânico')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Aplicar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Resultado: Mecânico'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Mais mostra erro e permite tentar de novo', (tester) async {
+    tester.view.physicalSize = const Size(390, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await mount(
+      tester,
+      loadCategorias: () async => throw Exception('falha de rede'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Mais categorias'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Não foi possível carregar as categorias.'),
+      findsOneWidget,
+    );
+    expect(find.text('Tentar novamente'), findsOneWidget);
+  });
+
   testWidgets('restores AI, filters and profile shortcuts', (tester) async {
     final router = await mount(
       tester,
@@ -343,8 +399,7 @@ void main() {
             required sessionId,
             String? estado,
             String? cidade,
-          }) async =>
-          SearchIAResult(
+          }) async => SearchIAResult(
             response: 'Encontrei prestadores para sua pintura.',
             sessionId: sessionId,
           ),
@@ -417,8 +472,7 @@ void main() {
             required sessionId,
             String? estado,
             String? cidade,
-          }) async =>
-          SearchIAResult(
+          }) async => SearchIAResult(
             response: 'Encontrei eletricistas.',
             sessionId: sessionId,
           ),
@@ -438,8 +492,13 @@ void main() {
     final pending = Completer<SearchIAResult>();
     await mount(
       tester,
-      aiProviderSearch: ({required message, required sessionId}) =>
-          pending.future,
+      aiProviderSearch:
+          ({
+            required message,
+            required sessionId,
+            String? estado,
+            String? cidade,
+          }) => pending.future,
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'chuveiro desarmando');
@@ -482,8 +541,13 @@ void main() {
     final pending = Completer<SearchIAResult>();
     await mount(
       tester,
-      aiProviderSearch: ({required message, required sessionId}) =>
-          pending.future,
+      aiProviderSearch:
+          ({
+            required message,
+            required sessionId,
+            String? estado,
+            String? cidade,
+          }) => pending.future,
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Trocar chuveiro');
@@ -508,8 +572,13 @@ void main() {
     final pending = Completer<SearchIAResult>();
     final router = await mount(
       tester,
-      aiProviderSearch: ({required message, required sessionId}) =>
-          pending.future,
+      aiProviderSearch:
+          ({
+            required message,
+            required sessionId,
+            String? estado,
+            String? cidade,
+          }) => pending.future,
     );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'chuveiro desarmando');
@@ -542,7 +611,7 @@ void main() {
     await mount(tester);
     await tester.pumpAndSettle();
 
-    expect(find.text('Definir endereço'), findsOneWidget);
+    expect(find.text('Centro · São Paulo'), findsOneWidget);
     expect(find.textContaining('✨'), findsNothing);
     expect(find.text('Seja Premium'), findsNothing);
     expect(find.text('Mais'), findsOneWidget);
@@ -558,7 +627,7 @@ void main() {
         .toSet();
     expect(tester.widgetList(tiles).length, greaterThanOrEqualTo(2));
     expect(topos, hasLength(1), reason: 'tudo numa linha só');
-    expect(find.bySemanticsLabel('Ver todas as categorias'), findsOneWidget);
+    expect(find.bySemanticsLabel('Mais categorias'), findsOneWidget);
 
     await tester.tap(find.text('Workin Premium · oferta especial em breve'));
     await tester.pumpAndSettle();
