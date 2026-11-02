@@ -11,6 +11,7 @@ String _doisDigitos(int n) => n.toString().padLeft(2, '0');
 StatusVisual statusDaOrdem(OrderModel ordem) {
   final (cor, icone) = switch (ordem.status) {
     'AGENDADO' => (corTextoInfo, WorkinIcons.agendaConfirmada),
+    'AGUARDANDO_AGENDAMENTO' => (corTextoInfo, WorkinIcons.agenda),
     'AGUARDANDO_PAGAMENTO' => (corTextoAviso, WorkinIcons.dinheiro),
     'PAGAMENTO_CONFIRMADO' => (corTextoSucesso, WorkinIcons.seloVerificado),
     'EM_ANDAMENTO' => (corTextoAviso, WorkinIcons.reparos),

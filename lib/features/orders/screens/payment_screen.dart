@@ -142,7 +142,8 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen>
     try {
       final order = await ref.read(orderDetailProvider(widget.orderId).future);
       if (!mounted) return;
-      if (order.status != 'AGUARDANDO_PAGAMENTO' &&
+      if (order.status != 'AGUARDANDO_AGENDAMENTO' &&
+          order.status != 'AGUARDANDO_PAGAMENTO' &&
           order.status != 'CANCELADO') {
         _concluir();
         return;
@@ -337,6 +338,14 @@ class _ResumoCard extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
+                if (order?.dataAgendada != null) ...[
+                  _ValueRow(
+                    label: 'Agendado para',
+                    value: AppFormatters.dateTimeCompact(order!.dataAgendada!),
+                    small: true,
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 _ValueRow(
                   label: order?.servicoTitulo ?? 'Serviço',
                   value: AppFormatters.currency(pix.valorServico),

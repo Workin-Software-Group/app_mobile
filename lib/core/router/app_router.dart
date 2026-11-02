@@ -348,7 +348,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           return SuccessScreen(
             title: 'Pagamento confirmado!',
             subtitle:
-                'O prestador foi notificado e agora poderá agendar o serviço.',
+                'Seu agendamento está confirmado. O valor fica protegido até '
+                'você aprovar o serviço.',
             buttonLabel: 'Ver minha OS →',
             onButton: () => orderId == null || orderId.isEmpty
                 ? ctx.go('/client/orders')

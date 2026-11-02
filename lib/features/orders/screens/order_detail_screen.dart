@@ -135,6 +135,7 @@ class OrderDetailScreen extends ConsumerWidget {
             error: (_, _) => const SizedBox(),
             data: (order) {
               final canCancel = [
+                'AGUARDANDO_AGENDAMENTO',
                 'AGUARDANDO_PAGAMENTO',
                 'PAGAMENTO_CONFIRMADO',
                 'AGENDADO',
@@ -344,12 +345,10 @@ class _PersonCard extends StatelessWidget {
           icon: Icons.chat_bubble_outline_rounded,
           tooltip: 'Mensagem',
           onTap: chatIdentifier == null
-              // O chat só é criado quando o pagamento é confirmado.
+              // O chat nasce com a OS; só OS muito antigas podem não ter.
               ? () => ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text(
-                      'O chat é liberado após a confirmação do pagamento.',
-                    ),
+                    content: Text('O chat desta OS ainda não está disponível.'),
                   ),
                 )
               : () => context.push(
@@ -501,21 +500,27 @@ _OrderTrack _orderTrack(OrderModel order, {required bool isProvider}) {
   final alert = order.status == 'CANCELADO' || order.status == 'EM_DISPUTA';
 
   final segundo = switch (order.status) {
+    'AGUARDANDO_AGENDAMENTO' => 'Aguardando agendamento',
     'AGUARDANDO_PAGAMENTO' => 'Aguardando pagamento',
     'PAGAMENTO_CONFIRMADO' => 'Pagamento confirmado',
     'AGENDADO' => hoje ? 'A caminho' : 'Agendado',
     _ => 'A caminho',
   };
   final active = switch (order.status) {
-    'AGUARDANDO_PAGAMENTO' || 'PAGAMENTO_CONFIRMADO' || 'AGENDADO' => 1,
+    'AGUARDANDO_AGENDAMENTO' ||
+    'AGUARDANDO_PAGAMENTO' ||
+    'PAGAMENTO_CONFIRMADO' ||
+    'AGENDADO' => 1,
     'EM_ANDAMENTO' => 2,
     'CONCLUIDO' => 3,
     'FINALIZADO' => 4,
     _ => 0,
   };
   final title = switch (order.status) {
+    'AGUARDANDO_AGENDAMENTO' =>
+      isProvider ? 'Agende o serviço' : 'Aguardando agendamento',
     'AGUARDANDO_PAGAMENTO' =>
-      isProvider ? 'Aguardando o pagamento' : 'Pagamento pendente',
+      isProvider ? 'Aguardando o pagamento' : 'Pague para confirmar',
     'PAGAMENTO_CONFIRMADO' => 'Pagamento confirmado',
     'AGENDADO' =>
       hoje && primeiro.isNotEmpty
@@ -529,10 +534,17 @@ _OrderTrack _orderTrack(OrderModel order, {required bool isProvider}) {
     _ => order.servicoTitulo ?? 'Acompanhamento',
   };
   final subtitle = switch (order.status) {
+    'AGUARDANDO_AGENDAMENTO' =>
+      isProvider
+          ? 'Combine o horário com o cliente pelo chat e marque a data.'
+          : 'Combine o horário pelo chat. O prestador vai marcar a data.',
     'AGUARDANDO_PAGAMENTO' =>
       isProvider
-          ? 'O serviço segue assim que o cliente confirmar o pagamento.'
-          : 'Confirme o pagamento para o prestador seguir com o serviço.',
+          ? 'O agendamento é confirmado quando o cliente pagar.'
+          : agendada == null
+          ? 'Faça o pagamento para confirmar o agendamento.'
+          : 'Marcado para ${AppFormatters.dateTimeCompact(agendada)}. '
+                'Pague até lá, senão a OS é cancelada.',
     'PAGAMENTO_CONFIRMADO' =>
       isProvider
           ? 'Combine o horário com o cliente.'
@@ -554,6 +566,7 @@ _OrderTrack _orderTrack(OrderModel order, {required bool isProvider}) {
     _ => order.servicoTitulo ?? '',
   };
   final pill = switch (order.status) {
+    'AGUARDANDO_AGENDAMENTO' => 'Aguardando agendamento',
     'AGUARDANDO_PAGAMENTO' => 'Aguardando pagamento',
     'AGENDADO' when hoje => 'Ao vivo',
     'EM_ANDAMENTO' => 'Ao vivo',
@@ -562,7 +575,11 @@ _OrderTrack _orderTrack(OrderModel order, {required bool isProvider}) {
     _ => AppFormatters.statusLabel(order.status),
   };
   final horaDoSegundo = switch (order.status) {
-    'AGENDADO' || 'EM_ANDAMENTO' || 'CONCLUIDO' || 'FINALIZADO' => horaAgenda,
+    'AGUARDANDO_PAGAMENTO' ||
+    'AGENDADO' ||
+    'EM_ANDAMENTO' ||
+    'CONCLUIDO' ||
+    'FINALIZADO' => horaAgenda,
     _ => null,
   };
 
@@ -1132,14 +1149,16 @@ class _ActionButtonState extends ConsumerState<_ActionButton> {
   (String?, String?) _buttonConfig(String status) {
     if (widget.isProvider) {
       return switch (status) {
+        'AGUARDANDO_AGENDAMENTO' ||
         'PAGAMENTO_CONFIRMADO' => ('Agendar serviço', 'schedule'),
+        'AGUARDANDO_PAGAMENTO' => ('Alterar data', 'schedule'),
         'AGENDADO' => ('Marcar chegada ao local ✓', 'start'),
         'EM_ANDAMENTO' => ('Marcar como concluído ✓', 'complete'),
         _ => (null, null),
       };
     } else {
       return switch (status) {
-        'AGUARDANDO_PAGAMENTO' => ('Realizar pagamento', 'payment'),
+        'AGUARDANDO_PAGAMENTO' => ('Pagar e confirmar agendamento', 'payment'),
         'CONCLUIDO' => ('Aprovar conclusão ✓', 'approve'),
         _ => (null, null),
       };

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:workin/core/constants/app_theme.dart';
 import 'package:workin/core/network/api_client.dart';
 import 'package:workin/features/orders/screens/payment_screen.dart';
@@ -36,6 +37,7 @@ const _order = {
   'codigo_os': 'OS-2026-00077',
   'status': 'AGUARDANDO_PAGAMENTO',
   'valor_final': 180.0,
+  'data_agendada': '2026-11-10T13:00:00',
   'prestador': {'nome': 'Carlos Mendes'},
 };
 
@@ -101,6 +103,8 @@ Future<void> _abrir(WidgetTester tester) async {
 }
 
 void main() {
+  setUpAll(() => initializeDateFormatting('pt_BR'));
+
   testWidgets(
     'mostra valores do servidor e confirma sozinho quando o Pix é pago',
     (tester) async {
@@ -120,6 +124,7 @@ void main() {
 
       expect(find.text('OS-2026-00077'), findsOneWidget);
       expect(find.text('Carlos Mendes'), findsOneWidget);
+      expect(find.text('Agendado para'), findsOneWidget);
       expect(find.text('Taxa Workin (2,5%)'), findsOneWidget);
       expect(find.textContaining('184,50'), findsOneWidget);
       expect(find.textContaining('Aguardando pagamento · 29:'), findsOneWidget);
@@ -188,7 +193,7 @@ void main() {
         ),
       ),
       'GET /orders/os-1': (_) => {
-        'data': {..._order, 'status': 'PAGAMENTO_CONFIRMADO'},
+        'data': {..._order, 'status': 'AGENDADO'},
       },
     });
 
