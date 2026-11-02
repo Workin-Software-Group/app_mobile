@@ -102,7 +102,7 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> {
   static const _tabs = [
     (
       'Ativas',
-      'AGUARDANDO_PAGAMENTO,PAGAMENTO_CONFIRMADO,AGENDADO,EM_ANDAMENTO,CONCLUIDO,EM_DISPUTA',
+      'AGUARDANDO_AGENDAMENTO,AGUARDANDO_PAGAMENTO,PAGAMENTO_CONFIRMADO,AGENDADO,EM_ANDAMENTO,CONCLUIDO,EM_DISPUTA',
       'ativa',
     ),
     ('Concluídas', 'FINALIZADO', 'concluída'),
@@ -110,6 +110,7 @@ class _OrdersListScreenState extends ConsumerState<OrdersListScreen> {
   ];
   static const _statusOptions = <(String, String)>[
     ('', 'Todos'),
+    ('AGUARDANDO_AGENDAMENTO', 'A agendar'),
     ('AGUARDANDO_PAGAMENTO', 'Pagamento'),
     ('PAGAMENTO_CONFIRMADO', 'Pago'),
     ('AGENDADO', 'Agendados'),

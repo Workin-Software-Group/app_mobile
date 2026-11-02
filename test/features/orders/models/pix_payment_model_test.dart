@@ -44,10 +44,14 @@ void main() {
       isTrue,
     );
     expect(
-      PixPaymentModel.fromJson(
-        _json(ordemStatus: 'PAGAMENTO_CONFIRMADO'),
-      ).isAprovado,
+      PixPaymentModel.fromJson(_json(ordemStatus: 'AGENDADO')).isAprovado,
       isTrue,
+    );
+    expect(
+      PixPaymentModel.fromJson(
+        _json(ordemStatus: 'AGUARDANDO_AGENDAMENTO'),
+      ).isAprovado,
+      isFalse,
     );
     expect(
       PixPaymentModel.fromJson(

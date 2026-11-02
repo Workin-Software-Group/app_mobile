@@ -58,6 +58,7 @@ class PixPaymentModel {
   bool get isAprovado =>
       status == 'approved' ||
       (ordemServicoStatus != null &&
+          ordemServicoStatus != 'AGUARDANDO_AGENDAMENTO' &&
           ordemServicoStatus != 'AGUARDANDO_PAGAMENTO' &&
           ordemServicoStatus != 'CANCELADO');
 
