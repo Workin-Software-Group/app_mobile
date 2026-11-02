@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../notifications/services/push_service.dart';
 import '../../profile/services/foto_perfil_service.dart';
 import '../models/user_model.dart';
 import '../repositories/auth_repository.dart';
@@ -231,6 +232,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       state = state.copyWith(clearPendingVerificationEmail: true);
 
   Future<void> logout() async {
+    await PushService.desregistrar();
     await _repositorio.logout();
     _migracaoFotoIniciada = false;
     state = const AuthState();
@@ -261,6 +263,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   AuthState _estadoAutenticado(UserModel usuario) {
     unawaited(_migrarFotoLocal(usuario));
+    unawaited(PushService.registrar());
     return state.copyWith(
       user: usuario,
       activeRole: usuario.isAmbos ? 'CLIENTE' : usuario.tipoUsuario,
