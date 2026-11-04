@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/voice_input_button.dart';
 import '../../discovery/screens/provider_profile_screen.dart';
 import '../../home/providers/home_provider.dart';
 import 'sent_reviews_screen.dart';
@@ -324,6 +325,11 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                       filled: true,
                       fillColor: AppColors.background,
                       contentPadding: const EdgeInsets.all(14),
+                      suffixIcon: VoiceInputSuffix(
+                        controller: _comentarioCtrl,
+                        maxLength: 500,
+                      ),
+                      suffixIconConstraints: VoiceInputSuffix.constraints,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
                         borderSide: const BorderSide(color: AppColors.border),

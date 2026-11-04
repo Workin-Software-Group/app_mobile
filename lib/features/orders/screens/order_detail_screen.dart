@@ -12,6 +12,7 @@ import '../providers/order_detail_provider.dart';
 import '../services/order_schedule_service.dart';
 import '../../schedule/providers/schedule_provider.dart';
 import 'orders_list_screen.dart';
+import '../../../core/widgets/voice_input_button.dart';
 import '../../../core/widgets/workin_icon.dart';
 
 Future<void> _showCancelDialog(
@@ -40,8 +41,10 @@ Future<void> _showCancelDialog(
           TextField(
             controller: motivoCtrl,
             maxLines: 2,
+            maxLength: 300,
             decoration: InputDecoration(
               hintText: 'Ex: cliente desistiu, imprevisto...',
+              counterText: '',
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
               ),
@@ -49,6 +52,12 @@ Future<void> _showCancelDialog(
                 horizontal: 12,
                 vertical: 10,
               ),
+              suffixIcon: VoiceInputSuffix(
+                controller: motivoCtrl,
+                maxLength: 300,
+                tooltip: 'Ditar motivo',
+              ),
+              suffixIconConstraints: VoiceInputSuffix.constraints,
             ),
           ),
         ],
@@ -73,10 +82,14 @@ Future<void> _showCancelDialog(
     ),
   );
 
-  if (confirmed != true || !context.mounted) return;
+  if (confirmed != true || !context.mounted) {
+    motivoCtrl.dispose();
+    return;
+  }
   final motivo = motivoCtrl.text.trim().isEmpty
       ? 'Cancelado pelo usuário'
       : motivoCtrl.text.trim();
+  motivoCtrl.dispose();
 
   try {
     await ApiClient.dio.patch(

@@ -15,6 +15,7 @@ import '../../../core/widgets/imagem_rede.dart';
 import '../../../core/widgets/onboarding_progress.dart';
 import '../../../core/widgets/star_rating.dart';
 import '../../../core/utils/categoria_icone.dart';
+import '../../../core/widgets/voice_input_button.dart';
 import '../../../core/widgets/workin_icon.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../discovery/areas_publicas.dart';
@@ -411,17 +412,22 @@ class _ProfessionalProfileScreenState
                           controller: _sobreMimCtrl,
                           maxLines: 5,
                           maxLength: _maxChars,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             hintText:
                                 'Descreva sua experiência, especialidades e diferenciais...',
-                            hintStyle: TextStyle(
+                            hintStyle: const TextStyle(
                               fontSize: 13,
                               color: AppColors.textTertiary,
                               height: 1.5,
                             ),
                             border: InputBorder.none,
-                            contentPadding: EdgeInsets.all(14),
+                            contentPadding: const EdgeInsets.all(14),
                             counterText: '',
+                            suffixIcon: VoiceInputSuffix(
+                              controller: _sobreMimCtrl,
+                              maxLength: _maxChars,
+                            ),
+                            suffixIconConstraints: VoiceInputSuffix.constraints,
                           ),
                         ),
                       ),
@@ -629,11 +635,19 @@ class _ProfessionalProfileScreenState
               TextField(
                 controller: _profissaoCtrl,
                 autofocus: true,
+                maxLength: 80,
                 textCapitalization: TextCapitalization.words,
                 decoration: InputDecoration(
+                  counterText: '',
                   hintText: 'Ex: Eletricista residencial · 8 anos',
                   filled: true,
                   fillColor: AppColors.background,
+                  suffixIcon: VoiceInputSuffix(
+                    controller: _profissaoCtrl,
+                    maxLength: 80,
+                    tooltip: 'Ditar profissão',
+                  ),
+                  suffixIconConstraints: VoiceInputSuffix.constraints,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
                     borderSide: const BorderSide(color: AppColors.border),
@@ -1410,8 +1424,16 @@ class _ServiceEditorSheetState extends ConsumerState<_ServiceEditorSheet> {
                   TextFormField(
                     controller: _name,
                     textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
+                    maxLength: 80,
+                    decoration: InputDecoration(
                       labelText: 'Nome do serviço',
+                      counterText: '',
+                      suffixIcon: VoiceInputSuffix(
+                        controller: _name,
+                        maxLength: 80,
+                        tooltip: 'Ditar nome',
+                      ),
+                      suffixIconConstraints: VoiceInputSuffix.constraints,
                     ),
                     validator: (value) => value == null || value.trim().isEmpty
                         ? 'Informe o nome do serviço'
@@ -1422,9 +1444,15 @@ class _ServiceEditorSheetState extends ConsumerState<_ServiceEditorSheet> {
                     controller: _description,
                     maxLength: 120,
                     maxLines: 2,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Descrição curta',
                       hintText: 'Ex.: instalação e materiais básicos',
+                      alignLabelWithHint: true,
+                      suffixIcon: VoiceInputSuffix(
+                        controller: _description,
+                        maxLength: 120,
+                      ),
+                      suffixIconConstraints: VoiceInputSuffix.constraints,
                     ),
                   ),
                   const SizedBox(height: 4),

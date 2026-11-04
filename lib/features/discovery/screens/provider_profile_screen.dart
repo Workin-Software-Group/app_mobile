@@ -12,6 +12,7 @@ import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/imagem_rede.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../../core/widgets/voice_input_button.dart';
 import '../../../core/widgets/workin_icon.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../chat/screens/chats_list_screen.dart' show chatsProvider;
@@ -602,9 +603,14 @@ class _ReportSheetState extends State<_ReportSheet> {
               controller: _descricaoCtrl,
               maxLines: 3,
               maxLength: 1000,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: 'Conte o que aconteceu (opcional)',
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
+                suffixIcon: VoiceInputSuffix(
+                  controller: _descricaoCtrl,
+                  maxLength: 1000,
+                ),
+                suffixIconConstraints: VoiceInputSuffix.constraints,
               ),
             ),
             if (_erro != null) ...[

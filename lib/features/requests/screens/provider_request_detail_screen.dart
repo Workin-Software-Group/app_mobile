@@ -14,6 +14,7 @@ import '../../../core/widgets/status_chip.dart';
 import '../models/request_model.dart';
 import '../services/request_response_parser.dart';
 import '../widgets/fotos_solicitacao.dart';
+import '../../../core/widgets/voice_input_button.dart';
 import '../../../core/widgets/workin_icon.dart';
 
 final _providerRequestDetailProvider =
@@ -543,6 +544,11 @@ class _ProposalSheetState extends ConsumerState<_ProposalSheet> {
                 labelText: 'Mensagem para o cliente',
                 hintText: 'Explique como você pode ajudar, sua experiência...',
                 alignLabelWithHint: true,
+                suffixIcon: VoiceInputSuffix(
+                  controller: _mensagemCtrl,
+                  maxLength: 500,
+                ),
+                suffixIconConstraints: VoiceInputSuffix.constraints,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),

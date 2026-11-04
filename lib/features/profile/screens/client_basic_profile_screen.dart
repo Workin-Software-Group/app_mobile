@@ -9,6 +9,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/utils/document_validators.dart';
 import '../../../core/widgets/onboarding_progress.dart';
 import '../../../core/widgets/app_text_field.dart';
+import '../../../core/widgets/voice_input_button.dart';
 import '../../auth/providers/auth_provider.dart';
 import 'addresses_screen.dart';
 
@@ -348,6 +349,11 @@ class _ClientBasicProfileScreenState
                             label: 'LOGRADOURO',
                             hint: 'Rua, Avenida...',
                             controller: _ruaCtrl,
+                            suffixIcon: VoiceInputSuffix(
+                              controller: _ruaCtrl,
+                              maxLength: 255,
+                              tooltip: 'Ditar endereço',
+                            ),
                             prefixIcon: const Icon(
                               Icons.signpost_outlined,
                               size: 18,
@@ -375,6 +381,11 @@ class _ClientBasicProfileScreenState
                             label: 'COMPLEMENTO (OPCIONAL)',
                             hint: 'Apto, Bloco, Sala...',
                             controller: _complementoCtrl,
+                            suffixIcon: VoiceInputSuffix(
+                              controller: _complementoCtrl,
+                              maxLength: 100,
+                              tooltip: 'Ditar endereço',
+                            ),
                             prefixIcon: const Icon(
                               Icons.domain_outlined,
                               size: 18,
@@ -390,6 +401,11 @@ class _ClientBasicProfileScreenState
                             label: 'BAIRRO',
                             hint: 'Seu bairro',
                             controller: _bairroCtrl,
+                            suffixIcon: VoiceInputSuffix(
+                              controller: _bairroCtrl,
+                              maxLength: 100,
+                              tooltip: 'Ditar endereço',
+                            ),
                             prefixIcon: const Icon(
                               Icons.location_city_outlined,
                             ),
@@ -401,6 +417,11 @@ class _ClientBasicProfileScreenState
                             label: 'CIDADE',
                             hint: 'Sua cidade',
                             controller: _cidadeCtrl,
+                            suffixIcon: VoiceInputSuffix(
+                              controller: _cidadeCtrl,
+                              maxLength: 100,
+                              tooltip: 'Ditar endereço',
+                            ),
                             prefixIcon: const Icon(
                               Icons.apartment_outlined,
                               size: 18,

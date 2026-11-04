@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/voice_input_button.dart';
 import '../services/dispute_response_parser.dart';
 
 class OpenDisputeScreen extends ConsumerStatefulWidget {
@@ -367,6 +368,11 @@ class _OpenDisputeScreenState extends ConsumerState<OpenDisputeScreen> {
                       fillColor: AppColors.background,
                       counterText: '',
                       contentPadding: const EdgeInsets.all(14),
+                      suffixIcon: VoiceInputSuffix(
+                        controller: _motivoCtrl,
+                        maxLength: 500,
+                      ),
+                      suffixIconConstraints: VoiceInputSuffix.constraints,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
                         borderSide: const BorderSide(color: AppColors.border),

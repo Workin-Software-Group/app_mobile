@@ -558,8 +558,17 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
             TextFormField(
               controller: _tituloCtrl,
               textInputAction: TextInputAction.next,
+              maxLength: 120,
               style: const TextStyle(fontSize: 15),
-              decoration: _inputDecoration('Instalar chuveiro elétrico'),
+              decoration: _inputDecoration('Instalar chuveiro elétrico').copyWith(
+                counterText: '',
+                suffixIcon: VoiceInputSuffix(
+                  controller: _tituloCtrl,
+                  maxLength: 120,
+                  tooltip: 'Ditar título',
+                ),
+                suffixIconConstraints: VoiceInputSuffix.constraints,
+              ),
               validator: (v) =>
                   (v == null || v.isEmpty) ? 'Informe o título' : null,
             ),
@@ -658,7 +667,14 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
               style: const TextStyle(fontSize: 14, height: 1.5),
               decoration: _inputDecoration(
                 'Descreva com detalhes o que precisa ser feito, materiais necessários, etc.',
-              ).copyWith(counterText: ''),
+              ).copyWith(
+                counterText: '',
+                suffixIcon: VoiceInputSuffix(
+                  controller: _descCtrl,
+                  maxLength: 500,
+                ),
+                suffixIconConstraints: VoiceInputSuffix.constraints,
+              ),
               validator: (v) =>
                   (v == null || v.length < 10) ? 'Mínimo 10 caracteres' : null,
             ),

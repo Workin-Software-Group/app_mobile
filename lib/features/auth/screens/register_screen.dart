@@ -8,6 +8,7 @@ import '../../../core/constants/app_links.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_text_field.dart';
+import '../../../core/widgets/voice_input_button.dart';
 import '../providers/auth_provider.dart';
 import '../../../core/widgets/workin_icon.dart';
 
@@ -263,6 +264,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 controller: _controladorNome,
                 textInputAction: TextInputAction.next,
                 validator: _validarNome,
+                suffixIcon: VoiceInputSuffix(
+                  controller: _controladorNome,
+                  maxLength: 120,
+                  tooltip: 'Ditar nome',
+                ),
               ),
               const SizedBox(height: 16),
               AppTextField(

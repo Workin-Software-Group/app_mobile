@@ -26,6 +26,9 @@ class VoiceInputButton extends StatefulWidget {
   final String tooltip;
   final String listeningTooltip;
 
+  /// Mantém o texto já digitado e acrescenta o que foi falado.
+  final bool append;
+
   const VoiceInputButton({
     super.key,
     required this.controller,
@@ -37,6 +40,7 @@ class VoiceInputButton extends StatefulWidget {
     this.iconSize = 20,
     this.tooltip = 'Ditar busca',
     this.listeningTooltip = 'Parar ditado',
+    this.append = false,
   });
 
   @override
@@ -46,6 +50,7 @@ class VoiceInputButton extends StatefulWidget {
 class _VoiceInputButtonState extends State<VoiceInputButton> {
   late final VoiceDictation _dictation;
   bool _busy = false;
+  String _existing = '';
 
   bool get _listening => _dictation.isListening;
 
@@ -71,6 +76,7 @@ class _VoiceInputButtonState extends State<VoiceInputButton> {
         return;
       }
       FocusManager.instance.primaryFocus?.unfocus();
+      _existing = widget.append ? widget.controller.text.trimRight() : '';
       widget.onListeningChanged?.call(true);
       if (mounted) setState(() {});
       await _dictation.start(
@@ -93,9 +99,13 @@ class _VoiceInputButtonState extends State<VoiceInputButton> {
   }
 
   void _applyText(String text) {
-    final clipped = text.length > widget.maxLength
-        ? text.substring(0, widget.maxLength)
-        : text;
+    final spoken = text.trim();
+    final combined = _existing.isEmpty
+        ? spoken
+        : (spoken.isEmpty ? _existing : '$_existing $spoken');
+    final clipped = combined.length > widget.maxLength
+        ? combined.substring(0, widget.maxLength)
+        : combined;
     widget.controller.value = TextEditingValue(
       text: clipped,
       selection: TextSelection.collapsed(offset: clipped.length),
@@ -136,6 +146,35 @@ class _VoiceInputButtonState extends State<VoiceInputButton> {
         WorkinIcons.microfone,
         size: widget.iconSize,
         color: color,
+      ),
+    );
+  }
+}
+
+/// Microfone no canto do campo, no mesmo estilo da busca com IA.
+class VoiceInputSuffix extends StatelessWidget {
+  static const constraints = BoxConstraints(minWidth: 44, minHeight: 44);
+
+  final TextEditingController controller;
+  final int maxLength;
+  final String tooltip;
+
+  const VoiceInputSuffix({
+    super.key,
+    required this.controller,
+    required this.maxLength,
+    this.tooltip = 'Ditar descrição',
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: VoiceInputButton(
+        controller: controller,
+        maxLength: maxLength,
+        append: true,
+        tooltip: tooltip,
       ),
     );
   }

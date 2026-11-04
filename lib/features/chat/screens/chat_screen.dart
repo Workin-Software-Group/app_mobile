@@ -12,6 +12,7 @@ import '../../../core/storage/secure_storage.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/midia_url.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/voice_input_button.dart';
 import '../models/chat_model.dart';
 import '../providers/chat_contato_provider.dart';
 import 'chats_list_screen.dart';
@@ -850,6 +851,7 @@ class _InputBar extends StatelessWidget {
               controller: controlador,
               minLines: 1,
               maxLines: 4,
+              maxLength: 1000,
               style: const TextStyle(fontSize: 15, height: 1.2),
               textCapitalization: TextCapitalization.sentences,
               textInputAction: TextInputAction.newline,
@@ -869,6 +871,13 @@ class _InputBar extends StatelessWidget {
                 border: _borda,
                 enabledBorder: _borda,
                 focusedBorder: _bordaFoco,
+                counterText: '',
+                suffixIcon: VoiceInputSuffix(
+                  controller: controlador,
+                  maxLength: 1000,
+                  tooltip: 'Ditar mensagem',
+                ),
+                suffixIconConstraints: VoiceInputSuffix.constraints,
               ),
             ),
           ),
