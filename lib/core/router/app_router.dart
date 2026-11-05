@@ -18,7 +18,10 @@ import '../../features/orders/screens/order_detail_screen.dart';
 import '../../features/proposals/screens/negotiation_screen.dart';
 import '../../features/chat/screens/chats_list_screen.dart';
 import '../../features/chat/screens/chat_screen.dart';
+import '../../features/wallet/screens/pix_key_screen.dart';
 import '../../features/wallet/screens/wallet_screen.dart';
+import '../../features/wallet/screens/withdraw_screen.dart';
+import '../../features/wallet/screens/withdrawal_detail_screen.dart';
 import '../../features/notifications/screens/notifications_screen.dart';
 import '../../features/profile/screens/profile_screen.dart';
 import '../../features/profile/screens/edit_profile_screen.dart';
@@ -240,6 +243,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(path: '/wallet', builder: (_, _) => const WalletScreen()),
+      GoRoute(
+        path: '/wallet/withdraw',
+        builder: (_, _) => const WithdrawScreen(),
+      ),
+      GoRoute(path: '/wallet/pix-key', builder: (_, _) => const PixKeyScreen()),
+      GoRoute(
+        path: '/wallet/withdrawals/:id',
+        builder: (_, state) =>
+            WithdrawalDetailScreen(withdrawalId: state.pathParameters['id']!),
+      ),
       GoRoute(
         path: '/notifications',
         builder: (_, _) => const NotificationsScreen(),

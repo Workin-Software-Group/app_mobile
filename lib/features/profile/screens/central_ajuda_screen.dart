@@ -133,8 +133,10 @@ const _categorias = [
       'Quando o cliente aprova a conclusão, o valor é liberado na Carteira do '
           'prestador. O prestador recebe 100% do valor combinado: a taxa '
           'Workin é paga pelo cliente.\n\n'
-          'Para sacar, é preciso ter a identidade verificada e uma conta '
-          'cadastrada. O valor mínimo de saque é R\$ 20,00.',
+          'Para sacar, é preciso ter a identidade verificada e uma chave Pix '
+          'cadastrada na Carteira. O valor mínimo de saque é R\$ 20,00 e a '
+          'transferência é feita em até 2 dias úteis. Ao trocar a chave, os '
+          'saques ficam bloqueados por 24 horas.',
     ),
     _Topico(
       'Como resolver pagamentos pendentes ou recusados',
