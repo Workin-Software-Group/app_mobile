@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/categoria_icone.dart';
+import '../../../core/utils/texto.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/voice_input_button.dart';
 import '../../../core/widgets/workin_icon.dart';
@@ -1539,24 +1540,84 @@ class _FiltroCategorias extends StatelessWidget {
           valueListenable: selecionadas,
           builder: (context, atuais, _) {
             final nomes = categoriasCanonicas([...todas, ...atuais], todas);
-            final selecionadas = atuais.map(chaveDaCategoria).toSet();
             if (nomes.isEmpty) {
               return const Text(
                 'Nenhuma categoria disponível.',
                 style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
               );
             }
-            return Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final cat in nomes)
-                  _CategoryChip(
-                    label: cat,
-                    selected: selecionadas.contains(chaveDaCategoria(cat)),
-                    onTap: () => onToggle(cat),
+            final resumo = atuais.isEmpty
+                ? 'Todas as categorias'
+                : atuais.length == 1
+                ? atuais.first
+                : '${atuais.length} categorias';
+            return Material(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () {
+                  showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: AppColors.surface,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(20),
+                      ),
+                    ),
+                    builder: (context) => _ListaFiltroCategorias(
+                      nomes: nomes,
+                      selecionadas: selecionadas,
+                      onToggle: onToggle,
+                    ),
+                  );
+                },
+                child: Ink(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 14,
                   ),
-              ],
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.border, width: 1.5),
+                  ),
+                  child: Row(
+                    children: [
+                      WorkinIcon(
+                        atuais.length == 1
+                            ? iconeDaCategoria(atuais.first)
+                            : WorkinIcons.categoria,
+                        size: 20,
+                        color: atuais.isEmpty
+                            ? AppColors.textTertiary
+                            : AppColors.textPrimary,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          resumo,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: atuais.isEmpty
+                                ? FontWeight.w400
+                                : FontWeight.w600,
+                            color: atuais.isEmpty
+                                ? AppColors.textTertiary
+                                : AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                      const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: AppColors.textSecondary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             );
           },
         );
@@ -1565,54 +1626,146 @@ class _FiltroCategorias extends StatelessWidget {
   }
 }
 
-class _CategoryChip extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
+class _ListaFiltroCategorias extends StatefulWidget {
+  final List<String> nomes;
+  final ValueNotifier<List<String>> selecionadas;
+  final ValueChanged<String> onToggle;
 
-  const _CategoryChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
+  const _ListaFiltroCategorias({
+    required this.nomes,
+    required this.selecionadas,
+    required this.onToggle,
   });
 
   @override
+  State<_ListaFiltroCategorias> createState() => _ListaFiltroCategoriasState();
+}
+
+class _ListaFiltroCategoriasState extends State<_ListaFiltroCategorias> {
+  final _busca = TextEditingController();
+  final _filtro = ValueNotifier('');
+
+  @override
+  void dispose() {
+    _busca.dispose();
+    _filtro.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final cor = selected ? Colors.white : AppColors.textPrimary;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: label,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-              color: selected ? AppColors.primary : AppColors.border,
-              width: selected ? 0 : 1.5,
+    final altura = MediaQuery.sizeOf(context).height * 0.72;
+    final inferior = MediaQuery.paddingOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SizedBox(
+        height: altura,
+        child: Column(
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.border,
+                borderRadius: BorderRadius.circular(4),
+              ),
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              WorkinIcon(iconeDaCategoria(label), size: 16, color: cor),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-                  color: cor,
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 16, 20, 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Categorias',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                 ),
               ),
-            ],
-          ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: TextField(
+                controller: _busca,
+                onChanged: (v) => _filtro.value = v,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Buscar categoria',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  isDense: true,
+                  filled: true,
+                  fillColor: AppColors.background,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: ValueListenableBuilder<String>(
+                valueListenable: _filtro,
+                builder: (context, termo, _) {
+                  final q = semAcento(termo.trim().toLowerCase());
+                  final visiveis = q.isEmpty
+                      ? widget.nomes
+                      : [
+                          for (final nome in widget.nomes)
+                            if (semAcento(nome.toLowerCase()).contains(q)) nome,
+                        ];
+                  if (visiveis.isEmpty) {
+                    return const Center(
+                      child: Text(
+                        'Nenhuma categoria encontrada',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
+                    );
+                  }
+                  return ValueListenableBuilder<List<String>>(
+                    valueListenable: widget.selecionadas,
+                    builder: (context, atuais, _) {
+                      final marcadas = atuais.map(chaveDaCategoria).toSet();
+                      return ListView.builder(
+                        padding: EdgeInsets.fromLTRB(8, 0, 8, inferior + 12),
+                        itemCount: visiveis.length,
+                        itemBuilder: (context, i) {
+                          final nome = visiveis[i];
+                          final sel = marcadas.contains(chaveDaCategoria(nome));
+                          return ListTile(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            leading: WorkinIcon(
+                              iconeDaCategoria(nome),
+                              size: 22,
+                              color: sel
+                                  ? AppColors.primary
+                                  : AppColors.textSecondary,
+                            ),
+                            title: Text(
+                              nome,
+                              style: TextStyle(
+                                fontWeight: sel
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            trailing: sel
+                                ? const Icon(
+                                    Icons.check,
+                                    color: AppColors.primary,
+                                  )
+                                : null,
+                            onTap: () => widget.onToggle(nome),
+                          );
+                        },
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );

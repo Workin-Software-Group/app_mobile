@@ -9,6 +9,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/utils/document_validators.dart';
 import '../../../core/widgets/onboarding_progress.dart';
 import '../../../core/widgets/app_text_field.dart';
+import '../../../core/widgets/voice_input_button.dart';
 import '../../auth/providers/auth_provider.dart';
 import 'addresses_screen.dart';
 
@@ -343,17 +344,23 @@ class _ClientBasicProfileScreenState
                             ),
                           ],
                           const SizedBox(height: 16),
-                          AppTextField(
+                          VoiceInputCorner(
+                            controller: _ruaCtrl,
+                            maxLength: 255,
+                            tooltip: 'Ditar endereço',
+                            child: AppTextField(
                             onboarding: true,
                             label: 'LOGRADOURO',
                             hint: 'Rua, Avenida...',
                             controller: _ruaCtrl,
+                            suffixIcon: VoiceInputCorner.spacer,
                             prefixIcon: const Icon(
                               Icons.signpost_outlined,
                               size: 18,
                               color: AppColors.textTertiary,
                             ),
                             validator: (v) => _required(v, 'o logradouro', 255),
+                            ),
                           ),
                           const SizedBox(height: 16),
                           AppTextField(
@@ -370,11 +377,16 @@ class _ClientBasicProfileScreenState
                             validator: (v) => _required(v, 'o número', 20),
                           ),
                           const SizedBox(height: 16),
-                          AppTextField(
+                          VoiceInputCorner(
+                            controller: _complementoCtrl,
+                            maxLength: 100,
+                            tooltip: 'Ditar endereço',
+                            child: AppTextField(
                             onboarding: true,
                             label: 'COMPLEMENTO (OPCIONAL)',
                             hint: 'Apto, Bloco, Sala...',
                             controller: _complementoCtrl,
+                            suffixIcon: VoiceInputCorner.spacer,
                             prefixIcon: const Icon(
                               Icons.domain_outlined,
                               size: 18,
@@ -383,30 +395,43 @@ class _ClientBasicProfileScreenState
                             validator: (v) => (v ?? '').trim().length > 100
                                 ? 'Use no máximo 100 caracteres'
                                 : null,
+                            ),
                           ),
                           const SizedBox(height: 16),
-                          AppTextField(
+                          VoiceInputCorner(
+                            controller: _bairroCtrl,
+                            maxLength: 100,
+                            tooltip: 'Ditar endereço',
+                            child: AppTextField(
                             onboarding: true,
                             label: 'BAIRRO',
                             hint: 'Seu bairro',
                             controller: _bairroCtrl,
+                            suffixIcon: VoiceInputCorner.spacer,
                             prefixIcon: const Icon(
                               Icons.location_city_outlined,
                             ),
                             validator: (v) => _required(v, 'o bairro', 100),
+                            ),
                           ),
                           const SizedBox(height: 16),
-                          AppTextField(
+                          VoiceInputCorner(
+                            controller: _cidadeCtrl,
+                            maxLength: 100,
+                            tooltip: 'Ditar endereço',
+                            child: AppTextField(
                             onboarding: true,
                             label: 'CIDADE',
                             hint: 'Sua cidade',
                             controller: _cidadeCtrl,
+                            suffixIcon: VoiceInputCorner.spacer,
                             prefixIcon: const Icon(
                               Icons.apartment_outlined,
                               size: 18,
                               color: AppColors.textTertiary,
                             ),
                             validator: (v) => _required(v, 'a cidade', 100),
+                            ),
                           ),
                           const SizedBox(height: 16),
                           AppTextField(
