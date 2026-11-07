@@ -352,27 +352,30 @@ class _OpenDisputeScreenState extends ConsumerState<OpenDisputeScreen> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  TextField(
+                  VoiceInputCorner(
                     controller: _motivoCtrl,
-                    maxLines: 5,
                     maxLength: 500,
-                    decoration: InputDecoration(
-                      hintText:
-                          'Descreva com detalhes o que aconteceu (mínimo 50 caracteres)...',
-                      hintStyle: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textTertiary,
-                        height: 1.5,
-                      ),
-                      filled: true,
-                      fillColor: AppColors.background,
-                      counterText: '',
-                      contentPadding: const EdgeInsets.all(14),
-                      suffixIcon: VoiceInputSuffix(
-                        controller: _motivoCtrl,
-                        maxLength: 500,
-                      ),
-                      suffixIconConstraints: VoiceInputSuffix.constraints,
+                    child: TextField(
+                      controller: _motivoCtrl,
+                      maxLines: 5,
+                      maxLength: 500,
+                      decoration: InputDecoration(
+                        hintText:
+                            'Descreva com detalhes o que aconteceu (mínimo 50 caracteres)...',
+                        hintStyle: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textTertiary,
+                          height: 1.5,
+                        ),
+                        filled: true,
+                        fillColor: AppColors.background,
+                        counterText: '',
+                        contentPadding: const EdgeInsets.fromLTRB(
+                          14,
+                          14,
+                          48,
+                          14,
+                        ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
                         borderSide: const BorderSide(color: AppColors.border),
@@ -388,6 +391,7 @@ class _OpenDisputeScreenState extends ConsumerState<OpenDisputeScreen> {
                           width: 2,
                         ),
                       ),
+                    ),
                     ),
                   ),
                   const SizedBox(height: 8),

@@ -555,22 +555,24 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
             // ── TÍTULO ────────────────────────────────────
             const _FieldLabel('TÍTULO'),
             const SizedBox(height: 6),
-            TextFormField(
+            VoiceInputCorner(
               controller: _tituloCtrl,
-              textInputAction: TextInputAction.next,
               maxLength: 120,
-              style: const TextStyle(fontSize: 15),
-              decoration: _inputDecoration('Instalar chuveiro elétrico').copyWith(
-                counterText: '',
-                suffixIcon: VoiceInputSuffix(
-                  controller: _tituloCtrl,
-                  maxLength: 120,
-                  tooltip: 'Ditar título',
+              tooltip: 'Ditar título',
+              child: TextFormField(
+                controller: _tituloCtrl,
+                textInputAction: TextInputAction.next,
+                maxLength: 120,
+                style: const TextStyle(fontSize: 15),
+                decoration: _inputDecoration(
+                  'Instalar chuveiro elétrico',
+                ).copyWith(
+                  counterText: '',
+                  contentPadding: const EdgeInsets.fromLTRB(16, 14, 48, 14),
                 ),
-                suffixIconConstraints: VoiceInputSuffix.constraints,
+                validator: (v) =>
+                    (v == null || v.isEmpty) ? 'Informe o título' : null,
               ),
-              validator: (v) =>
-                  (v == null || v.isEmpty) ? 'Informe o título' : null,
             ),
             const SizedBox(height: 20),
 
@@ -660,23 +662,24 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
               ],
             ),
             const SizedBox(height: 6),
-            TextFormField(
+            VoiceInputCorner(
               controller: _descCtrl,
-              maxLines: 5,
               maxLength: 500,
-              style: const TextStyle(fontSize: 14, height: 1.5),
-              decoration: _inputDecoration(
-                'Descreva com detalhes o que precisa ser feito, materiais necessários, etc.',
-              ).copyWith(
-                counterText: '',
-                suffixIcon: VoiceInputSuffix(
-                  controller: _descCtrl,
-                  maxLength: 500,
+              child: TextFormField(
+                controller: _descCtrl,
+                maxLines: 5,
+                maxLength: 500,
+                style: const TextStyle(fontSize: 14, height: 1.5),
+                decoration: _inputDecoration(
+                  'Descreva com detalhes o que precisa ser feito, materiais necessários, etc.',
+                ).copyWith(
+                  counterText: '',
+                  contentPadding: const EdgeInsets.fromLTRB(16, 14, 48, 14),
                 ),
-                suffixIconConstraints: VoiceInputSuffix.constraints,
+                validator: (v) => (v == null || v.length < 10)
+                    ? 'Mínimo 10 caracteres'
+                    : null,
               ),
-              validator: (v) =>
-                  (v == null || v.length < 10) ? 'Mínimo 10 caracteres' : null,
             ),
             const SizedBox(height: 20),
 
@@ -1245,7 +1248,7 @@ class _AiRequestSheetState extends State<_AiRequestSheet> {
                           ),
                         ),
                         child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             Expanded(
                               child: TextField(

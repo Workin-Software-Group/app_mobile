@@ -818,7 +818,7 @@ class _InputField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    final field = TextField(
       controller: controller,
       keyboardType: keyboardType,
       textCapitalization: textCapitalization,
@@ -828,22 +828,14 @@ class _InputField extends StatelessWidget {
         counterText: '',
         hintStyle: const TextStyle(color: AppColors.textTertiary, fontSize: 14),
         prefixIcon: Icon(icon, size: 18, color: AppColors.textTertiary),
-        suffixIcon: voiceMaxLength == null
-            ? null
-            : VoiceInputSuffix(
-                controller: controller,
-                maxLength: voiceMaxLength!,
-                tooltip: 'Ditar nome',
-              ),
-        suffixIconConstraints: voiceMaxLength == null
-            ? null
-            : VoiceInputSuffix.constraints,
+        contentPadding: EdgeInsets.fromLTRB(
+          14,
+          14,
+          voiceMaxLength == null ? 14 : 48,
+          14,
+        ),
         filled: true,
         fillColor: AppColors.background,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
-        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: AppColors.border),
@@ -857,6 +849,14 @@ class _InputField extends StatelessWidget {
           borderSide: const BorderSide(color: AppColors.primary, width: 2),
         ),
       ),
+    );
+    final limite = voiceMaxLength;
+    if (limite == null) return field;
+    return VoiceInputCorner(
+      controller: controller,
+      maxLength: limite,
+      tooltip: 'Ditar nome',
+      child: field,
     );
   }
 }

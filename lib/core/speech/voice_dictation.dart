@@ -118,7 +118,7 @@ class DeviceVoiceDictation implements VoiceDictation {
           _onPartial?.call(words);
         }
         if (result.finalResult) {
-          _finish(words);
+          _finish(words.trim().isNotEmpty ? words : _lastWords);
         }
       },
       listenOptions: SpeechListenOptions(

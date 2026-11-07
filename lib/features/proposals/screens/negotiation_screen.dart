@@ -764,23 +764,19 @@ class _CounterSheet extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          TextField(
+          VoiceInputCorner(
             controller: msgCtrl,
-            maxLines: 2,
             maxLength: 500,
-            decoration: InputDecoration(
-              hintText: 'Justifique sua contraproposta...',
-              border: const OutlineInputBorder(),
-              counterText: '',
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 12,
+            child: TextField(
+              controller: msgCtrl,
+              maxLines: 2,
+              maxLength: 500,
+              decoration: const InputDecoration(
+                hintText: 'Justifique sua contraproposta...',
+                border: OutlineInputBorder(),
+                counterText: '',
+                contentPadding: EdgeInsets.fromLTRB(12, 12, 48, 12),
               ),
-              suffixIcon: VoiceInputSuffix(
-                controller: msgCtrl,
-                maxLength: 500,
-              ),
-              suffixIconConstraints: VoiceInputSuffix.constraints,
             ),
           ),
           const SizedBox(height: 12),

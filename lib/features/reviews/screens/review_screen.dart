@@ -310,26 +310,30 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  TextField(
+                  VoiceInputCorner(
                     controller: _comentarioCtrl,
-                    maxLines: 4,
                     maxLength: 500,
-                    decoration: InputDecoration(
-                      hintText:
-                          'O prestador foi incrível, chegou no horário e resolveu tudo em menos de uma hora. Recomendo!',
-                      hintStyle: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textTertiary,
-                        height: 1.5,
-                      ),
-                      filled: true,
-                      fillColor: AppColors.background,
-                      contentPadding: const EdgeInsets.all(14),
-                      suffixIcon: VoiceInputSuffix(
-                        controller: _comentarioCtrl,
-                        maxLength: 500,
-                      ),
-                      suffixIconConstraints: VoiceInputSuffix.constraints,
+                    bottom: 22,
+                    child: TextField(
+                      controller: _comentarioCtrl,
+                      maxLines: 4,
+                      maxLength: 500,
+                      decoration: InputDecoration(
+                        hintText:
+                            'O prestador foi incrível, chegou no horário e resolveu tudo em menos de uma hora. Recomendo!',
+                        hintStyle: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textTertiary,
+                          height: 1.5,
+                        ),
+                        filled: true,
+                        fillColor: AppColors.background,
+                        contentPadding: const EdgeInsets.fromLTRB(
+                          14,
+                          14,
+                          48,
+                          14,
+                        ),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(14),
                         borderSide: const BorderSide(color: AppColors.border),
@@ -349,6 +353,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
                         fontSize: 11,
                         color: AppColors.textTertiary,
                       ),
+                    ),
                     ),
                   ),
                 ],

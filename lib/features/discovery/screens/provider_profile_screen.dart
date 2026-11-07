@@ -599,18 +599,19 @@ class _ReportSheetState extends State<_ReportSheet> {
                 ],
               ),
             ),
-            TextField(
+            VoiceInputCorner(
               controller: _descricaoCtrl,
-              maxLines: 3,
               maxLength: 1000,
-              decoration: InputDecoration(
-                hintText: 'Conte o que aconteceu (opcional)',
-                border: const OutlineInputBorder(),
-                suffixIcon: VoiceInputSuffix(
-                  controller: _descricaoCtrl,
-                  maxLength: 1000,
+              child: TextField(
+                controller: _descricaoCtrl,
+                maxLines: 3,
+                maxLength: 1000,
+                decoration: const InputDecoration(
+                  hintText: 'Conte o que aconteceu (opcional)',
+                  border: OutlineInputBorder(),
+                  counterText: '',
+                  contentPadding: EdgeInsets.fromLTRB(12, 16, 48, 12),
                 ),
-                suffixIconConstraints: VoiceInputSuffix.constraints,
               ),
             ),
             if (_erro != null) ...[

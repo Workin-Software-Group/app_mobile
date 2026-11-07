@@ -258,16 +258,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              AppTextField(
-                label: 'NOME COMPLETO',
-                hint: 'Seu nome',
+              VoiceInputCorner(
                 controller: _controladorNome,
-                textInputAction: TextInputAction.next,
-                validator: _validarNome,
-                suffixIcon: VoiceInputSuffix(
+                maxLength: 120,
+                tooltip: 'Ditar nome',
+                child: AppTextField(
+                  label: 'NOME COMPLETO',
+                  hint: 'Seu nome',
                   controller: _controladorNome,
-                  maxLength: 120,
-                  tooltip: 'Ditar nome',
+                  textInputAction: TextInputAction.next,
+                  validator: _validarNome,
+                  suffixIcon: VoiceInputCorner.spacer,
                 ),
               ),
               const SizedBox(height: 16),

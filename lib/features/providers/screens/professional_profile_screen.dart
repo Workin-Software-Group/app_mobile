@@ -408,26 +408,30 @@ class _ProfessionalProfileScreenState
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: AppColors.border),
                         ),
-                        child: TextField(
+                        child: VoiceInputCorner(
                           controller: _sobreMimCtrl,
-                          maxLines: 5,
                           maxLength: _maxChars,
-                          decoration: InputDecoration(
-                            hintText:
-                                'Descreva sua experiência, especialidades e diferenciais...',
-                            hintStyle: const TextStyle(
-                              fontSize: 13,
-                              color: AppColors.textTertiary,
-                              height: 1.5,
+                          child: TextField(
+                            controller: _sobreMimCtrl,
+                            maxLines: 5,
+                            maxLength: _maxChars,
+                            decoration: const InputDecoration(
+                              hintText:
+                                  'Descreva sua experiência, especialidades e diferenciais...',
+                              hintStyle: TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textTertiary,
+                                height: 1.5,
+                              ),
+                              border: InputBorder.none,
+                              contentPadding: EdgeInsets.fromLTRB(
+                                14,
+                                14,
+                                48,
+                                14,
+                              ),
+                              counterText: '',
                             ),
-                            border: InputBorder.none,
-                            contentPadding: const EdgeInsets.all(14),
-                            counterText: '',
-                            suffixIcon: VoiceInputSuffix(
-                              controller: _sobreMimCtrl,
-                              maxLength: _maxChars,
-                            ),
-                            suffixIconConstraints: VoiceInputSuffix.constraints,
                           ),
                         ),
                       ),
@@ -632,7 +636,11 @@ class _ProfessionalProfileScreenState
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 16),
-              TextField(
+              VoiceInputCorner(
+                controller: _profissaoCtrl,
+                maxLength: 80,
+                tooltip: 'Ditar profissão',
+                child: TextField(
                 controller: _profissaoCtrl,
                 autofocus: true,
                 maxLength: 80,
@@ -642,12 +650,7 @@ class _ProfessionalProfileScreenState
                   hintText: 'Ex: Eletricista residencial · 8 anos',
                   filled: true,
                   fillColor: AppColors.background,
-                  suffixIcon: VoiceInputSuffix(
-                    controller: _profissaoCtrl,
-                    maxLength: 80,
-                    tooltip: 'Ditar profissão',
-                  ),
-                  suffixIconConstraints: VoiceInputSuffix.constraints,
+                  contentPadding: const EdgeInsets.fromLTRB(14, 14, 48, 14),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
                     borderSide: const BorderSide(color: AppColors.border),
@@ -668,6 +671,7 @@ class _ProfessionalProfileScreenState
                   setState(() {});
                   Navigator.of(context).pop();
                 },
+              ),
               ),
               const SizedBox(height: 14),
               SizedBox(
@@ -1421,38 +1425,40 @@ class _ServiceEditorSheetState extends ConsumerState<_ServiceEditorSheet> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  TextFormField(
+                  VoiceInputCorner(
                     controller: _name,
-                    textCapitalization: TextCapitalization.sentences,
                     maxLength: 80,
-                    decoration: InputDecoration(
-                      labelText: 'Nome do serviço',
-                      counterText: '',
-                      suffixIcon: VoiceInputSuffix(
-                        controller: _name,
-                        maxLength: 80,
-                        tooltip: 'Ditar nome',
+                    tooltip: 'Ditar nome',
+                    child: TextFormField(
+                      controller: _name,
+                      textCapitalization: TextCapitalization.sentences,
+                      maxLength: 80,
+                      decoration: const InputDecoration(
+                        labelText: 'Nome do serviço',
+                        counterText: '',
+                        contentPadding: EdgeInsets.fromLTRB(12, 16, 48, 12),
                       ),
-                      suffixIconConstraints: VoiceInputSuffix.constraints,
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Informe o nome do serviço'
+                          : null,
                     ),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Informe o nome do serviço'
-                        : null,
                   ),
                   const SizedBox(height: 12),
-                  TextFormField(
+                  VoiceInputCorner(
                     controller: _description,
                     maxLength: 120,
-                    maxLines: 2,
-                    decoration: InputDecoration(
-                      labelText: 'Descrição curta',
-                      hintText: 'Ex.: instalação e materiais básicos',
-                      alignLabelWithHint: true,
-                      suffixIcon: VoiceInputSuffix(
-                        controller: _description,
-                        maxLength: 120,
+                    child: TextFormField(
+                      controller: _description,
+                      maxLength: 120,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: 'Descrição curta',
+                        hintText: 'Ex.: instalação e materiais básicos',
+                        alignLabelWithHint: true,
+                        counterText: '',
+                        contentPadding: EdgeInsets.fromLTRB(12, 16, 48, 12),
                       ),
-                      suffixIconConstraints: VoiceInputSuffix.constraints,
                     ),
                   ),
                   const SizedBox(height: 4),

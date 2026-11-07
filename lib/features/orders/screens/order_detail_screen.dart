@@ -38,26 +38,22 @@ Future<void> _showCancelDialog(
             style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 12),
-          TextField(
+          VoiceInputCorner(
             controller: motivoCtrl,
-            maxLines: 2,
             maxLength: 300,
-            decoration: InputDecoration(
-              hintText: 'Ex: cliente desistiu, imprevisto...',
-              counterText: '',
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
+            tooltip: 'Ditar motivo',
+            child: TextField(
+              controller: motivoCtrl,
+              maxLines: 2,
+              maxLength: 300,
+              decoration: InputDecoration(
+                hintText: 'Ex: cliente desistiu, imprevisto...',
+                counterText: '',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                contentPadding: const EdgeInsets.fromLTRB(12, 10, 48, 10),
               ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 10,
-              ),
-              suffixIcon: VoiceInputSuffix(
-                controller: motivoCtrl,
-                maxLength: 300,
-                tooltip: 'Ditar motivo',
-              ),
-              suffixIconConstraints: VoiceInputSuffix.constraints,
             ),
           ),
         ],

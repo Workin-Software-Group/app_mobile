@@ -1301,54 +1301,55 @@ class _SheetField extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        TextField(
-          controller: ctrl,
-          focusNode: focusNode,
-          keyboardType: keyboard,
-          inputFormatters: inputFormatters,
-          maxLength: voiceMaxLength,
-          style: const TextStyle(fontSize: 14),
-          decoration: InputDecoration(
-            hintText: hint,
-            counterText: '',
-            errorText: errorText,
-            prefixIcon: Icon(icon, size: 17, color: AppColors.textTertiary),
-            suffixIcon:
-                suffixIcon ??
-                (voiceMaxLength == null
-                    ? null
-                    : VoiceInputSuffix(
-                        controller: ctrl,
-                        maxLength: voiceMaxLength!,
-                        tooltip: 'Ditar endereço',
-                      )),
-            suffixIconConstraints: voiceMaxLength == null
-                ? null
-                : VoiceInputSuffix.constraints,
-            filled: true,
-            fillColor: AppColors.background,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 12,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(
-                color: AppColors.primary,
-                width: 1.5,
-              ),
-            ),
-          ),
-        ),
+        _campoEndereco(),
       ],
+    );
+  }
+
+  Widget _campoEndereco() {
+    final campo = TextField(
+      controller: ctrl,
+      focusNode: focusNode,
+      keyboardType: keyboard,
+      inputFormatters: inputFormatters,
+      maxLength: voiceMaxLength,
+      style: const TextStyle(fontSize: 14),
+      decoration: InputDecoration(
+        hintText: hint,
+        counterText: '',
+        errorText: errorText,
+        prefixIcon: Icon(icon, size: 17, color: AppColors.textTertiary),
+        suffixIcon: suffixIcon,
+        filled: true,
+        fillColor: AppColors.background,
+        contentPadding: EdgeInsets.fromLTRB(
+          14,
+          12,
+          voiceMaxLength == null ? 14 : 48,
+          12,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+        ),
+      ),
+    );
+    final limite = voiceMaxLength;
+    if (limite == null) return campo;
+    return VoiceInputCorner(
+      controller: ctrl,
+      maxLength: limite,
+      tooltip: 'Ditar endereço',
+      bottom: errorText == null ? 2 : 26,
+      child: campo,
     );
   }
 }
