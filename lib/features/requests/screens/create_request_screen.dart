@@ -15,6 +15,7 @@ import '../../discovery/services/search_ia_service.dart';
 import 'requests_list_screen.dart';
 import '../services/request_response_parser.dart';
 import '../../../core/utils/categoria_icone.dart';
+import '../../../core/utils/texto.dart';
 import '../../../core/widgets/workin_icon.dart';
 
 final categoriesProvider = FutureProvider<List<Map<String, dynamic>>>((
@@ -218,6 +219,23 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       return 'Nao foi possivel publicar agora. Tente novamente em instantes.';
     }
     return ApiException.fromDio(e).message;
+  }
+
+  Future<void> _escolherCategoria(List<Map<String, dynamic>> cats) async {
+    final id = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => _ListaCategoriasSheet(
+        categorias: cats,
+        selecionadaId: _categoriaId,
+      ),
+    );
+    if (!mounted || id == null) return;
+    setState(() => _categoriaId = id);
   }
 
   void _showSnack(String msg, {bool isError = false}) {
@@ -593,57 +611,66 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                 message: 'Erro ao carregar categorias',
                 onRetry: () => ref.invalidate(categoriesProvider),
               ),
-              data: (cats) => Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: cats.map((c) {
-                  final sel = _categoriaId == c['id']?.toString();
-                  return GestureDetector(
-                    onTap: () => setState(() {
-                      _categoriaId = c['id']?.toString();
-                    }),
-                    child: Container(
+              data: (cats) {
+                Map<String, dynamic>? selecionada;
+                for (final c in cats) {
+                  if (c['id']?.toString() == _categoriaId) {
+                    selecionada = c;
+                    break;
+                  }
+                }
+                final nome = selecionada?['nome'] as String? ?? '';
+                return Material(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => _escolherCategoria(cats),
+                    child: Ink(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
-                        vertical: 9,
+                        vertical: 14,
                       ),
                       decoration: BoxDecoration(
-                        color: sel ? AppColors.primary : AppColors.surface,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: sel ? AppColors.primary : AppColors.border,
-                          width: 1.5,
-                        ),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.border, width: 1.5),
                       ),
                       child: Row(
-                        mainAxisSize: MainAxisSize.min,
                         children: [
                           WorkinIcon(
-                            iconeDaCategoria(c['nome'] as String? ?? ''),
-                            size: 14,
-                            color: sel
-                                ? AppColors.dark
-                                : AppColors.textSecondary,
+                            nome.isEmpty
+                                ? WorkinIcons.categoria
+                                : iconeDaCategoria(nome),
+                            size: 20,
+                            color: nome.isEmpty
+                                ? AppColors.textTertiary
+                                : AppColors.textPrimary,
                           ),
-                          const SizedBox(width: 6),
-                          Text(
-                            c['nome'] as String? ?? '',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: sel
-                                  ? FontWeight.w700
-                                  : FontWeight.w400,
-                              color: sel
-                                  ? AppColors.dark
-                                  : AppColors.textPrimary,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              nome.isEmpty ? 'Escolher categoria' : nome,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: nome.isEmpty
+                                    ? FontWeight.w400
+                                    : FontWeight.w600,
+                                color: nome.isEmpty
+                                    ? AppColors.textTertiary
+                                    : AppColors.textPrimary,
+                              ),
                             ),
+                          ),
+                          const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: AppColors.textSecondary,
                           ),
                         ],
                       ),
                     ),
-                  );
-                }).toList(),
-              ),
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 20),
 
@@ -1495,6 +1522,147 @@ class _AiDraftPreview extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ListaCategoriasSheet extends StatefulWidget {
+  final List<Map<String, dynamic>> categorias;
+  final String? selecionadaId;
+
+  const _ListaCategoriasSheet({
+    required this.categorias,
+    required this.selecionadaId,
+  });
+
+  @override
+  State<_ListaCategoriasSheet> createState() => _ListaCategoriasSheetState();
+}
+
+class _ListaCategoriasSheetState extends State<_ListaCategoriasSheet> {
+  final _busca = TextEditingController();
+  final _filtro = ValueNotifier('');
+
+  @override
+  void dispose() {
+    _busca.dispose();
+    _filtro.dispose();
+    super.dispose();
+  }
+
+  List<Map<String, dynamic>> _filtrar(String termo) {
+    final q = semAcento(termo.trim().toLowerCase());
+    if (q.isEmpty) return widget.categorias;
+    return [
+      for (final c in widget.categorias)
+        if (semAcento((c['nome'] as String? ?? '').toLowerCase()).contains(q))
+          c,
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final altura = MediaQuery.sizeOf(context).height * 0.72;
+    final inferior = MediaQuery.paddingOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SizedBox(
+      height: altura,
+      child: Column(
+        children: [
+          const SizedBox(height: 10),
+          Container(
+            width: 36,
+            height: 4,
+            decoration: BoxDecoration(
+              color: AppColors.border,
+              borderRadius: BorderRadius.circular(4),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 16, 20, 12),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Categoria',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: TextField(
+              controller: _busca,
+              onChanged: (v) => _filtro.value = v,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Buscar categoria',
+                prefixIcon: const Icon(Icons.search, size: 20),
+                isDense: true,
+                filled: true,
+                fillColor: AppColors.background,
+                contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: ValueListenableBuilder<String>(
+              valueListenable: _filtro,
+              builder: (context, termo, _) {
+                final visiveis = _filtrar(termo);
+                if (visiveis.isEmpty) {
+                  return const Center(
+                    child: Text(
+                      'Nenhuma categoria encontrada',
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
+                  );
+                }
+                return ListView.builder(
+                  padding: EdgeInsets.fromLTRB(8, 0, 8, inferior + 12),
+                  itemCount: visiveis.length,
+                  itemBuilder: (context, i) {
+                    final c = visiveis[i];
+                    final id = c['id']?.toString();
+                    final nome = c['nome'] as String? ?? '';
+                    final sel = id != null && id == widget.selecionadaId;
+                    return ListTile(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      leading: WorkinIcon(
+                        iconeDaCategoria(nome),
+                        size: 22,
+                        color: sel
+                            ? AppColors.primary
+                            : AppColors.textSecondary,
+                      ),
+                      title: Text(
+                        nome,
+                        style: TextStyle(
+                          fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      trailing: sel
+                          ? const Icon(Icons.check, color: AppColors.primary)
+                          : null,
+                      onTap: id == null
+                          ? null
+                          : () => Navigator.pop(context, id),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
       ),
     );
   }
