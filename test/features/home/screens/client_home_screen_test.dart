@@ -602,7 +602,7 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
-  testWidgets('início no padrão do Perfil: topo claro, faixa Premium e grade', (
+  testWidgets('início no padrão do Perfil: topo claro e grade', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 2400);
@@ -628,9 +628,6 @@ void main() {
     expect(tester.widgetList(tiles).length, greaterThanOrEqualTo(2));
     expect(topos, hasLength(1), reason: 'tudo numa linha só');
     expect(find.bySemanticsLabel('Mais categorias'), findsOneWidget);
-
-    await tester.tap(find.text('Workin Premium · oferta especial em breve'));
-    await tester.pumpAndSettle();
-    expect(find.text('Sua assinatura está chegando.'), findsOneWidget);
+    expect(find.text('Workin Premium · oferta especial em breve'), findsNothing);
   });
 }
