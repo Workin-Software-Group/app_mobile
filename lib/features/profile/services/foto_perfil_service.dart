@@ -9,7 +9,7 @@ import '../../auth/models/user_model.dart';
 /// Envia a foto ao servidor e devolve a URL a gravar em `foto_perfil`.
 Future<String> enviarFotoPerfil(Uint8List bytes, String nomeArquivo) async {
   final resposta = await ApiClient.dio.post(
-    '/upload',
+    '/users/me/foto',
     data: FormData.fromMap({
       'file': MultipartFile.fromBytes(bytes, filename: nomeArquivo),
     }),
