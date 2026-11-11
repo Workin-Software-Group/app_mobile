@@ -8,12 +8,18 @@ import '../../auth/models/user_model.dart';
 
 /// Envia a foto ao servidor e devolve a URL a gravar em `foto_perfil`.
 Future<String> enviarFotoPerfil(Uint8List bytes, String nomeArquivo) async {
-  final resposta = await ApiClient.dio.post(
-    '/users/me/foto',
-    data: FormData.fromMap({
-      'file': MultipartFile.fromBytes(bytes, filename: nomeArquivo),
-    }),
-  );
+  FormData arquivo() => FormData.fromMap({
+    'file': MultipartFile.fromBytes(bytes, filename: nomeArquivo),
+  });
+
+  Response<dynamic> resposta;
+  try {
+    resposta = await ApiClient.dio.post('/users/me/foto', data: arquivo());
+  } on DioException catch (e) {
+    // API ainda sem a rota nova: o upload antigo só aceita prestador.
+    if (e.response?.statusCode != 404) rethrow;
+    resposta = await ApiClient.dio.post('/upload', data: arquivo());
+  }
   final corpo = resposta.data;
   final dados = corpo is Map ? corpo['data'] ?? corpo : null;
   final url = dados is Map ? dados['url']?.toString() : null;

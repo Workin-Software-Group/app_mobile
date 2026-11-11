@@ -38,4 +38,47 @@ void main() {
     expect(caminho, '/users/me/foto');
     expect(url, 'https://cdn.example/foto.jpg');
   });
+
+  test('usa o upload antigo quando a API não tem a rota nova', () async {
+    ApiClient.reset();
+    addTearDown(ApiClient.reset);
+
+    final caminhos = <String>[];
+    ApiClient.dio.interceptors
+      ..clear()
+      ..add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            caminhos.add(options.path);
+            if (options.path == '/users/me/foto') {
+              handler.reject(
+                DioException(
+                  requestOptions: options,
+                  response: Response(requestOptions: options, statusCode: 404),
+                  type: DioExceptionType.badResponse,
+                ),
+              );
+              return;
+            }
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'data': {'url': 'https://cdn.example/antiga.jpg'},
+                },
+              ),
+            );
+          },
+        ),
+      );
+
+    final url = await enviarFotoPerfil(
+      Uint8List.fromList(const [1, 2, 3]),
+      'foto.jpg',
+    );
+
+    expect(caminhos, ['/users/me/foto', '/upload']);
+    expect(url, 'https://cdn.example/antiga.jpg');
+  });
 }
