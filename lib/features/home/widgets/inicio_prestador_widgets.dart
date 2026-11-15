@@ -1,39 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
-import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/workin_icon.dart';
 import '../../requests/widgets/solicitacoes_widgets.dart' show corTextoUrgente;
 
-/// Foto do perfil (abre o Perfil).
-class AvatarPerfil extends StatelessWidget {
-  const AvatarPerfil({
-    super.key,
-    required this.nome,
-    required this.onTap,
-    this.fotoUrl,
-  });
-
-  final String nome;
-  final String? fotoUrl;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: 'Meu perfil',
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: AppAvatar(
-          name: nome.isEmpty ? 'Perfil' : nome,
-          imageUrl: fotoUrl,
-          radius: 22,
-        ),
-      ),
-    );
-  }
-}
+export 'inicio_widgets.dart' show AvatarPerfil;
 
 /// Pílula com o saldo da carteira (ou o texto de reserva), no estilo
 /// "My balances".

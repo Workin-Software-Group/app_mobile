@@ -6,6 +6,15 @@ import 'package:workin/features/home/widgets/inicio_widgets.dart';
 
 Widget _app(Widget w) => MaterialApp(home: Scaffold(body: w));
 
+Iterable<BoxDecoration> _bordasCircularesDoAvatar() {
+  return find
+      .byType(DecoratedBox)
+      .evaluate()
+      .map((el) => (el.widget as DecoratedBox).decoration)
+      .whereType<BoxDecoration>()
+      .where((d) => d.shape == BoxShape.circle && d.border != null);
+}
+
 void main() {
   test('saudação pelo horário', () {
     expect(saudacaoDoHorario(DateTime(2026, 1, 1, 6)), 'Bom dia');
@@ -39,6 +48,14 @@ void main() {
       tester.widgetList<WorkinIcon>(find.byType(WorkinIcon)).map((w) => w.icon),
       contains(WorkinIcons.chevronBaixo),
     );
+    expect(
+      find.descendant(
+        of: find.byType(TopoInicio),
+        matching: find.byType(AvatarPerfil),
+      ),
+      findsOneWidget,
+    );
+    expect(_bordasCircularesDoAvatar(), isEmpty);
     await tester.tap(find.byTooltip('Meu perfil'));
     await tester.tap(find.text('R. Blair Belão, 172'));
     await tester.tap(find.byTooltip('Notificações'));
