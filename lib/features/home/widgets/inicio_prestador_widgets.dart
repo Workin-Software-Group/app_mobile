@@ -25,10 +25,17 @@ class AvatarPerfil extends StatelessWidget {
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: onTap,
-        child: AppAvatar(
-          name: nome.isEmpty ? 'Perfil' : nome,
-          imageUrl: fotoUrl,
-          radius: 22,
+        child: Container(
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.border),
+          ),
+          child: AppAvatar(
+            name: nome.isEmpty ? 'Perfil' : nome,
+            imageUrl: fotoUrl,
+            radius: 22,
+          ),
         ),
       ),
     );
@@ -104,15 +111,14 @@ class AtalhoBloco extends StatelessWidget {
   final WorkinIcons icone;
   final String rotulo;
   final VoidCallback onTap;
+
   /// Se true, o ícone e rótulo ficam em roxo (ex: Perfil profissional).
   final bool destaque;
 
   @override
   Widget build(BuildContext context) {
-    final iconColor =
-        destaque ? AppColors.primary : AppColors.textSecondary;
-    final labelColor =
-        destaque ? AppColors.primary : AppColors.textPrimary;
+    final iconColor = destaque ? AppColors.primary : AppColors.textSecondary;
+    final labelColor = destaque ? AppColors.primary : AppColors.textPrimary;
 
     return Material(
       color: AppColors.surfaceVariant,
@@ -121,9 +127,7 @@ class AtalhoBloco extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-          ),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16)),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 88),
             child: Padding(
@@ -278,70 +282,57 @@ class CardExplorar extends StatelessWidget {
               Container(
                 width: double.infinity,
                 color: AppColors.surfaceVariant,
-                padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        WorkinIcon(
-                          icone,
-                          size: 30,
+                    WorkinIcon(icone, size: 20, color: AppColors.textSecondary),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        etiqueta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
                           color: AppColors.textSecondary,
                         ),
-                        const Spacer(),
-                        if (urgente)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.errorLight,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: const Text(
-                              'Urgente',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: corTextoUrgente,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      etiqueta,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textSecondary,
                       ),
                     ),
+                    if (urgente) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.errorLight,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Text(
+                          'Urgente',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: corTextoUrgente,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      titulo,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                        height: 1.25,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
+                    _TextoAlturaFixa(titulo, linhas: 2, style: _estiloTitulo),
+                    const SizedBox(height: 6),
                     Row(
                       children: [
                         if (avatar != null) ...[
@@ -361,16 +352,32 @@ class CardExplorar extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: onAcao,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.textPrimary,
-                        side: const BorderSide(color: AppColors.textPrimary),
-                        shape: const StadiumBorder(),
-                        textStyle: _rotuloBotao(context),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 44,
+                      child: ElevatedButton(
+                        onPressed: onAcao,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.dark,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          minimumSize: const Size(0, 44),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          textStyle: _rotuloBotao(
+                            context,
+                          )?.copyWith(fontSize: 14, height: 1.1),
+                        ),
+                        child: Text(
+                          acao,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      child: Text(acao),
                     ),
                   ],
                 ),
@@ -387,3 +394,52 @@ class CardExplorar extends StatelessWidget {
 TextStyle? _rotuloBotao(BuildContext context) => Theme.of(
   context,
 ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700);
+
+const _estiloTitulo = TextStyle(
+  fontSize: 15,
+  fontWeight: FontWeight.w700,
+  color: AppColors.textPrimary,
+  height: 1.25,
+);
+
+/// Ocupa sempre [linhas], mesmo com texto curto, para os cards do
+/// carrossel ficarem da mesma altura. O que não cabe vira "...".
+class _TextoAlturaFixa extends StatelessWidget {
+  const _TextoAlturaFixa(
+    this.texto, {
+    required this.linhas,
+    required this.style,
+  });
+
+  final String texto;
+  final int linhas;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final strut = StrutStyle(
+      fontSize: style.fontSize,
+      height: style.height,
+      forceStrutHeight: true,
+    );
+    return Stack(
+      children: [
+        ExcludeSemantics(
+          child: Text(
+            List.filled(linhas, '').join('\n'),
+            maxLines: linhas,
+            style: style,
+            strutStyle: strut,
+          ),
+        ),
+        Text(
+          texto,
+          maxLines: linhas,
+          overflow: TextOverflow.ellipsis,
+          style: style,
+          strutStyle: strut,
+        ),
+      ],
+    );
+  }
+}

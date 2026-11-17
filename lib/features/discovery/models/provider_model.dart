@@ -88,6 +88,7 @@ class ProviderModel {
   final String userId;
   final String nome;
   final String? fotoPerfil;
+  final String? fotoCapa;
   final String? descricao;
   final double avaliacao;
   final int totalAvaliacoes;
@@ -110,6 +111,7 @@ class ProviderModel {
     required this.userId,
     required this.nome,
     this.fotoPerfil,
+    this.fotoCapa,
     this.descricao,
     this.avaliacao = 0,
     this.totalAvaliacoes = 0,
@@ -140,6 +142,7 @@ class ProviderModel {
       fotoPerfil: _asNullableString(
         usuario?['foto_perfil'] ?? json['foto_perfil'],
       ),
+      fotoCapa: _asNullableString(json['foto_capa']),
       descricao: _asNullableString(publicadas.bio),
       avaliacao: _asDouble(json['avaliacao']),
       totalAvaliacoes: _asInt(json['total_avaliacoes']),
