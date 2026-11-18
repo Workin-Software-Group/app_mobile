@@ -11,6 +11,7 @@ import '../../../core/widgets/app_avatar.dart';
 import '../../orders/screens/orders_list_screen.dart';
 import '../models/proposal_model.dart';
 import '../services/proposal_response_parser.dart';
+import '../../../core/widgets/voice_input_button.dart';
 import '../../../core/widgets/workin_icon.dart';
 
 final proposalHistoryProvider =
@@ -763,15 +764,18 @@ class _CounterSheet extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 10),
-          TextField(
+          VoiceInputCorner(
             controller: msgCtrl,
-            maxLines: 2,
-            decoration: const InputDecoration(
-              hintText: 'Justifique sua contraproposta...',
-              border: OutlineInputBorder(),
-              contentPadding: EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 12,
+            maxLength: 500,
+            child: TextField(
+              controller: msgCtrl,
+              maxLines: 2,
+              maxLength: 500,
+              decoration: const InputDecoration(
+                hintText: 'Justifique sua contraproposta...',
+                border: OutlineInputBorder(),
+                counterText: '',
+                contentPadding: EdgeInsets.fromLTRB(12, 12, 48, 12),
               ),
             ),
           ),

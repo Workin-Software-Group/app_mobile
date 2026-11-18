@@ -8,6 +8,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/constants/unidades_federativas.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/texto.dart';
+import '../../../core/widgets/voice_input_button.dart';
 import '../../../core/widgets/workin_icon.dart';
 import '../raio_atuacao_local.dart';
 import '../services/profile_response_parser.dart';
@@ -981,6 +982,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                     ctrl: _apelidoCtrl,
                     hint: 'Casa',
                     icon: Icons.label_outline_rounded,
+                    voiceMaxLength: 40,
                   ),
                   const SizedBox(height: 14),
                   _SheetField(
@@ -1011,6 +1013,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                     ctrl: _logradouroCtrl,
                     hint: 'Rua, Avenida...',
                     icon: Icons.signpost_outlined,
+                    voiceMaxLength: 255,
                   ),
                   const SizedBox(height: 14),
                   Row(
@@ -1034,6 +1037,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                           ctrl: _complementoCtrl,
                           hint: 'Apto, Sala...',
                           icon: Icons.domain_outlined,
+                          voiceMaxLength: 100,
                         ),
                       ),
                     ],
@@ -1044,6 +1048,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                     ctrl: _bairroCtrl,
                     hint: 'Nome do bairro',
                     icon: Icons.location_city_outlined,
+                    voiceMaxLength: 100,
                   ),
                   const SizedBox(height: 14),
                   Row(
@@ -1055,6 +1060,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                           ctrl: _cidadeCtrl,
                           hint: 'São Paulo',
                           icon: Icons.apartment_outlined,
+                          voiceMaxLength: 100,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -1265,6 +1271,7 @@ class _SheetField extends StatelessWidget {
   final FocusNode? focusNode;
   final Widget? suffixIcon;
   final String? errorText;
+  final int? voiceMaxLength;
 
   const _SheetField({
     required this.label,
@@ -1276,6 +1283,7 @@ class _SheetField extends StatelessWidget {
     this.focusNode,
     this.suffixIcon,
     this.errorText,
+    this.voiceMaxLength,
   });
 
   @override
@@ -1293,41 +1301,55 @@ class _SheetField extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        TextField(
-          controller: ctrl,
-          focusNode: focusNode,
-          keyboardType: keyboard,
-          inputFormatters: inputFormatters,
-          style: const TextStyle(fontSize: 14),
-          decoration: InputDecoration(
-            hintText: hint,
-            errorText: errorText,
-            prefixIcon: Icon(icon, size: 17, color: AppColors.textTertiary),
-            suffixIcon: suffixIcon,
-            filled: true,
-            fillColor: AppColors.background,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 12,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(
-                color: AppColors.primary,
-                width: 1.5,
-              ),
-            ),
-          ),
-        ),
+        _campoEndereco(),
       ],
+    );
+  }
+
+  Widget _campoEndereco() {
+    final campo = TextField(
+      controller: ctrl,
+      focusNode: focusNode,
+      keyboardType: keyboard,
+      inputFormatters: inputFormatters,
+      maxLength: voiceMaxLength,
+      style: const TextStyle(fontSize: 14),
+      decoration: InputDecoration(
+        hintText: hint,
+        counterText: '',
+        errorText: errorText,
+        prefixIcon: Icon(icon, size: 17, color: AppColors.textTertiary),
+        suffixIcon: suffixIcon,
+        filled: true,
+        fillColor: AppColors.background,
+        contentPadding: EdgeInsets.fromLTRB(
+          14,
+          12,
+          voiceMaxLength == null ? 14 : 48,
+          12,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+        ),
+      ),
+    );
+    final limite = voiceMaxLength;
+    if (limite == null) return campo;
+    return VoiceInputCorner(
+      controller: ctrl,
+      maxLength: limite,
+      tooltip: 'Ditar endereço',
+      bottom: errorText == null ? 2 : 26,
+      child: campo,
     );
   }
 }

@@ -12,6 +12,7 @@ import '../../../core/storage/secure_storage.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/midia_url.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/voice_input_button.dart';
 import '../models/chat_model.dart';
 import '../providers/chat_contato_provider.dart';
 import 'chats_list_screen.dart';
@@ -846,29 +847,33 @@ class _InputBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(
-            child: TextField(
+            child: VoiceInputCorner(
               controller: controlador,
-              minLines: 1,
-              maxLines: 4,
-              style: const TextStyle(fontSize: 15, height: 1.2),
-              textCapitalization: TextCapitalization.sentences,
-              textInputAction: TextInputAction.newline,
-              decoration: InputDecoration(
-                hintText: 'Mensagem',
-                hintStyle: const TextStyle(
-                  fontSize: 15,
-                  color: AppColors.textTertiary,
+              maxLength: 1000,
+              tooltip: 'Ditar mensagem',
+              child: TextField(
+                controller: controlador,
+                minLines: 1,
+                maxLines: 4,
+                maxLength: 1000,
+                style: const TextStyle(fontSize: 15, height: 1.2),
+                textCapitalization: TextCapitalization.sentences,
+                textInputAction: TextInputAction.newline,
+                decoration: InputDecoration(
+                  hintText: 'Mensagem',
+                  hintStyle: const TextStyle(
+                    fontSize: 15,
+                    color: AppColors.textTertiary,
+                  ),
+                  filled: true,
+                  fillColor: AppColors.surface,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.fromLTRB(14, 8, 48, 8),
+                  border: _borda,
+                  enabledBorder: _borda,
+                  focusedBorder: _bordaFoco,
+                  counterText: '',
                 ),
-                filled: true,
-                fillColor: AppColors.surface,
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 8,
-                ),
-                border: _borda,
-                enabledBorder: _borda,
-                focusedBorder: _bordaFoco,
               ),
             ),
           ),

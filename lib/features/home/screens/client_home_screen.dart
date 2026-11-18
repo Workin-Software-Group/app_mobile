@@ -309,7 +309,6 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                       textoAprovacao:
                           'Sem ela você não consegue publicar solicitações.',
                     ),
-                    const _PremiumOfferCard(),
                     const SizedBox(height: 20),
                     _CategorySection(
                       categories: categories
@@ -867,76 +866,6 @@ class _CategoryTile extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _PremiumOfferCard extends StatelessWidget {
-  const _PremiumOfferCard();
-
-  void _abrirPremium(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: AppColors.surface,
-      builder: (context) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const WorkinIcon(
-                WorkinIcons.premio,
-                size: 36,
-                color: Color(0xFF593669),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Workin Premium',
-                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'Sua assinatura está chegando.',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Estamos preparando os planos e as condições da oferta de lançamento. Você poderá consultar os benefícios, o valor e as regras antes de assinar.',
-                style: TextStyle(
-                  fontSize: 15,
-                  height: 1.5,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'A assinatura ainda não está disponível para contratação.',
-                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Entendi'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FaixaDestaque(
-      icone: WorkinIcons.premio,
-      texto: 'Workin Premium · oferta especial em breve',
-      onTap: () => _abrirPremium(context),
     );
   }
 }

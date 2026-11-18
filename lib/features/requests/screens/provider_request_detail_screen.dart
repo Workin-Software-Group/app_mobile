@@ -14,6 +14,7 @@ import '../../../core/widgets/status_chip.dart';
 import '../models/request_model.dart';
 import '../services/request_response_parser.dart';
 import '../widgets/fotos_solicitacao.dart';
+import '../../../core/widgets/voice_input_button.dart';
 import '../../../core/widgets/workin_icon.dart';
 
 final _providerRequestDetailProvider =
@@ -535,27 +536,34 @@ class _ProposalSheetState extends ConsumerState<_ProposalSheet> {
             const SizedBox(height: 14),
 
             // ── Mensagem ──────────────────────────────────
-            TextFormField(
+            VoiceInputCorner(
               controller: _mensagemCtrl,
-              maxLines: 3,
               maxLength: 500,
-              decoration: InputDecoration(
-                labelText: 'Mensagem para o cliente',
-                hintText: 'Explique como você pode ajudar, sua experiência...',
-                alignLabelWithHint: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+              child: TextFormField(
+                controller: _mensagemCtrl,
+                maxLines: 3,
+                maxLength: 500,
+                decoration: InputDecoration(
+                  labelText: 'Mensagem para o cliente',
+                  hintText:
+                      'Explique como você pode ajudar, sua experiência...',
+                  alignLabelWithHint: true,
+                  counterText: '',
+                  contentPadding: const EdgeInsets.fromLTRB(12, 16, 48, 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) {
+                    return 'Escreva uma mensagem para o cliente';
+                  }
+                  if (v.trim().length < 10) {
+                    return 'Mensagem muito curta (mínimo 10 caracteres)';
+                  }
+                  return null;
+                },
               ),
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) {
-                  return 'Escreva uma mensagem para o cliente';
-                }
-                if (v.trim().length < 10) {
-                  return 'Mensagem muito curta (mínimo 10 caracteres)';
-                }
-                return null;
-              },
             ),
             const SizedBox(height: 16),
 
