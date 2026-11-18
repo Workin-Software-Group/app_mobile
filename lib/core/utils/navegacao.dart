@@ -13,10 +13,12 @@ String rotaNovaSolicitacao({
   String? prestadorId,
   String? prestadorNome,
   String? servicoTitulo,
+  List<String> categoriasNomes = const [],
 }) {
   return Uri(
     path: '/create-request',
     queryParameters: {
+      if (categoriasNomes.isNotEmpty) 'categoriaNome': categoriasNomes,
       if (prestadorId != null && prestadorId.isNotEmpty)
         'prestadorId': prestadorId,
       if (prestadorNome != null && prestadorNome.isNotEmpty)

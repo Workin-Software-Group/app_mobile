@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/kyc_guard.dart';
 import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/workin_icon.dart';
@@ -83,6 +84,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen>
         await _verificarOsPaga();
       } else {
         setState(() => _erro = e.message);
+        if (isKycRequiredError(e)) await showKycRequiredDialog(context);
       }
     } catch (_) {
       if (mounted) setState(() => _erro = 'Não foi possível gerar o Pix.');

@@ -165,6 +165,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/create-request',
         builder: (_, state) => CreateRequestScreen(
+          categoriasNomes: state.uri.queryParametersAll['categoriaNome'] ?? const [],
           prestadorId: state.uri.queryParameters['prestadorId'],
           prestadorNome: state.uri.queryParameters['prestadorNome'],
           servicoTitulo: state.uri.queryParameters['servicoTitulo'],
