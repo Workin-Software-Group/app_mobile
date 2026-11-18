@@ -11,6 +11,7 @@ import 'package:workin/features/discovery/providers/categorias_catalogo_provider
 import 'package:workin/features/discovery/services/search_ia_service.dart';
 import 'package:workin/features/home/providers/home_provider.dart';
 import 'package:workin/features/home/screens/client_home_screen.dart';
+import 'package:workin/features/home/widgets/inicio_widgets.dart';
 import 'package:workin/features/profile/screens/addresses_screen.dart';
 
 import '../../../helpers/fake_voice_dictation.dart';
@@ -612,6 +613,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Centro · São Paulo'), findsOneWidget);
+    expect(find.byType(AvatarPerfil), findsOneWidget);
     expect(find.textContaining('✨'), findsNothing);
     expect(find.text('Seja Premium'), findsNothing);
     expect(find.text('Mais'), findsOneWidget);

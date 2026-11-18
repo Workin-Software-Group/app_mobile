@@ -11,112 +11,97 @@ class ProviderHorizontalCard extends StatelessWidget {
 
   const ProviderHorizontalCard({super.key, required this.provider});
 
+  static const double avatarRadius = 30;
+  static const double largura = 88;
+  static const double _espacoFotoNome = 8;
+  static const double _paddingVertical = 2;
+  static const double _nomeFonte = 13;
+  static const double _nomeAlturaLinha = 1.2;
+  static const int _nomeLinhas = 2;
+
+  /// Altura da lista horizontal: foto + nome (2 linhas) + padding inferior.
+  static double alturaNaLista(
+    BuildContext context, {
+    double paddingInferior = 16,
+  }) {
+    const foto = avatarRadius * 2;
+    const folga = _espacoFotoNome + _paddingVertical * 2 + 8;
+    const nome = _nomeFonte * _nomeAlturaLinha * _nomeLinhas;
+    return foto +
+        folga +
+        paddingInferior +
+        MediaQuery.textScalerOf(context).scale(nome);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final category = provider.categorias.isNotEmpty
-        ? provider.categorias.first
-        : 'Serviço não informado';
-    final temAvaliacao = provider.totalAvaliacoes > 0;
-
     return SizedBox(
-      width: 150,
-      child: Material(
-        color: AppColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppColors.border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: provider.id.trim().isEmpty
-              ? null
-              : () => context.push(
-                  '/providers/${Uri.encodeComponent(provider.id)}',
-                ),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    AppAvatar(
-                      name: provider.nome,
-                      imageUrl: provider.fotoPerfil,
-                      radius: 26,
-                    ),
-                    if (provider.isVerificado)
-                      Positioned(
-                        right: -4,
-                        bottom: -2,
-                        child: Container(
-                          padding: const EdgeInsets.all(2),
-                          decoration: const BoxDecoration(
-                            color: AppColors.surface,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const WorkinIcon(
-                            WorkinIcons.seloVerificado,
-                            color: AppColors.primary,
-                            size: 18,
-                            semanticLabel: 'Prestador verificado',
+      width: largura,
+      child: Semantics(
+        button: true,
+        label: 'Abrir perfil de ${provider.nome}',
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: provider.id.trim().isEmpty
+                ? null
+                : () => context.push(
+                    '/providers/${Uri.encodeComponent(provider.id)}',
+                  ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 4,
+                vertical: _paddingVertical,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      AppAvatar(
+                        name: provider.nome,
+                        imageUrl: provider.fotoPerfil,
+                        radius: avatarRadius,
+                      ),
+                      if (provider.isVerificado)
+                        const Positioned(
+                          right: -4,
+                          bottom: -2,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Padding(
+                              padding: EdgeInsets.all(2),
+                              child: WorkinIcon(
+                                WorkinIcons.seloVerificado,
+                                color: AppColors.primary,
+                                size: 18,
+                                semanticLabel: 'Prestador verificado',
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  provider.nome,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    height: 1.2,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
+                    ],
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  category,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.textSecondary,
+                  const SizedBox(height: _espacoFotoNome),
+                  Text(
+                    provider.nome,
+                    textAlign: TextAlign.center,
+                    maxLines: _nomeLinhas,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: _nomeFonte,
+                      height: _nomeAlturaLinha,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    WorkinIcon(
-                      temAvaliacao
-                          ? WorkinIcons.estrelaCheia
-                          : WorkinIcons.estrelaVazia,
-                      size: 14,
-                      color: const Color(0xFFB57B24),
-                    ),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        temAvaliacao
-                            ? '${provider.avaliacao.toStringAsFixed(1)} (${provider.totalAvaliacoes})'
-                            : 'Sem avaliações',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

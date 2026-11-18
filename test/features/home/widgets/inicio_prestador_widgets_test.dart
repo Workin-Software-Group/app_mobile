@@ -16,6 +16,16 @@ void main() {
     );
     await tester.tap(find.byTooltip('Meu perfil'));
     expect(tocou, isTrue);
+    expect(find.byType(AvatarPerfil), findsOneWidget);
+    expect(
+      find
+          .byType(DecoratedBox)
+          .evaluate()
+          .map((el) => (el.widget as DecoratedBox).decoration)
+          .whereType<BoxDecoration>()
+          .where((d) => d.shape == BoxShape.circle && d.border != null),
+      isEmpty,
+    );
   });
 
   testWidgets('pílula de saldo mostra o texto e abre a carteira', (
