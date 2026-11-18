@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/categoria_icone.dart';
 import '../../../core/utils/formatters.dart';
-import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/solicitante_info.dart';
 import '../../../core/widgets/home_notice.dart';
 import '../../../core/widgets/kyc_banner.dart';
 import '../../../core/widgets/workin_icon.dart';
@@ -369,7 +369,11 @@ Widget _cardSolicitacao(BuildContext context, RequestModel request) {
     titulo: request.titulo.trim().isEmpty
         ? 'Solicitação sem título'
         : request.titulo,
-    avatar: AppAvatar(name: cliente, imageUrl: request.clienteFoto, radius: 10),
+    avatar: SolicitanteAvatar(
+      name: cliente,
+      photoUrl: request.clienteFoto,
+      radius: SolicitanteAvatarSize.md,
+    ),
     subtitulo: juntar([
       cliente,
       request.enderecoBairro,
