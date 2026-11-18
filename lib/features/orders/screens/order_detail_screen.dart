@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
@@ -280,7 +281,18 @@ class _OrderDetailBody extends StatelessWidget {
                 const SizedBox(height: 16),
 
                 // ── Endereço ──────────────────────────────
-                if (order.enderecoRua != null) _AddressCard(order: order),
+                if (order.enderecoRua != null)
+                  _AddressCard(
+                    order: order,
+                    // Rota só para o prestador, com o pagamento já confirmado.
+                    mostrarRota:
+                        isProvider &&
+                        const [
+                          'PAGAMENTO_CONFIRMADO',
+                          'AGENDADO',
+                          'EM_ANDAMENTO',
+                        ].contains(order.status),
+                  ),
               ],
             ),
           ),
@@ -883,8 +895,25 @@ class _TrackDot extends StatelessWidget {
 // ── Card de endereço ──────────────────────────────────────────────────────
 class _AddressCard extends StatelessWidget {
   final OrderModel order;
+  final bool mostrarRota;
 
-  const _AddressCard({required this.order});
+  const _AddressCard({required this.order, this.mostrarRota = false});
+
+  Future<void> _abrirRota(BuildContext context) async {
+    final destino = order.enderecoLat != null && order.enderecoLng != null
+        ? '${order.enderecoLat},${order.enderecoLng}'
+        : [order.enderecoCompleto, order.enderecoEstado ?? ''].join(', ');
+    final uri = Uri.https('www.google.com', '/maps/dir/', {
+      'api': '1',
+      'destination': destino,
+    });
+    final aberto = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!aberto && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Não foi possível abrir o Google Maps.')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -921,25 +950,30 @@ class _AddressCard extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          GestureDetector(
-            onTap: () {},
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: const Text(
-                'Rota',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
+          if (mostrarRota) ...[
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: () => _abrirRota(context),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Text(
+                  'Rota',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

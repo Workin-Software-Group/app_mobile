@@ -36,9 +36,11 @@ class CreateRequestScreen extends ConsumerStatefulWidget {
   final String? prestadorId;
   final String? prestadorNome;
   final String? servicoTitulo;
+  final List<String> categoriasNomes;
 
   const CreateRequestScreen({
     super.key,
+    this.categoriasNomes = const [],
     this.prestadorId,
     this.prestadorNome,
     this.servicoTitulo,
@@ -611,7 +613,23 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                 message: 'Erro ao carregar categorias',
                 onRetry: () => ref.invalidate(categoriesProvider),
               ),
-              data: (cats) {
+              data: (todas) {
+                // Prestador escolhido: só as categorias dele (se bater com o catálogo).
+                final chaves = widget.categoriasNomes
+                    .map((n) => semAcento(n.toLowerCase()))
+                    .toSet();
+                final doPrestador = todas
+                    .where(
+                      (c) => chaves.contains(
+                        semAcento((c['nome'] as String? ?? '').toLowerCase()),
+                      ),
+                    )
+                    .toList();
+                final cats = doPrestador.isEmpty ? todas : doPrestador;
+                final podeTrocar = cats.length > 1;
+                if (_categoriaId == null && doPrestador.isNotEmpty) {
+                  _categoriaId = cats.first['id']?.toString();
+                }
                 Map<String, dynamic>? selecionada;
                 for (final c in cats) {
                   if (c['id']?.toString() == _categoriaId) {
@@ -625,7 +643,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                   borderRadius: BorderRadius.circular(14),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(14),
-                    onTap: () => _escolherCategoria(cats),
+                    onTap: podeTrocar ? () => _escolherCategoria(cats) : null,
                     child: Ink(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
@@ -661,10 +679,11 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                               ),
                             ),
                           ),
-                          const Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            color: AppColors.textSecondary,
-                          ),
+                          if (podeTrocar)
+                            const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              color: AppColors.textSecondary,
+                            ),
                         ],
                       ),
                     ),
