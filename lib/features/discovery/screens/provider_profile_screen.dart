@@ -12,6 +12,7 @@ import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/imagem_rede.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../../core/widgets/voice_input_button.dart';
 import '../../../core/widgets/workin_icon.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../chat/screens/chats_list_screen.dart' show chatsProvider;
@@ -549,13 +550,19 @@ class _ReportSheetState extends State<_ReportSheet> {
                 ],
               ),
             ),
-            TextField(
+            VoiceInputCorner(
               controller: _descricaoCtrl,
-              maxLines: 3,
               maxLength: 1000,
-              decoration: const InputDecoration(
-                hintText: 'Conte o que aconteceu (opcional)',
-                border: OutlineInputBorder(),
+              child: TextField(
+                controller: _descricaoCtrl,
+                maxLines: 3,
+                maxLength: 1000,
+                decoration: const InputDecoration(
+                  hintText: 'Conte o que aconteceu (opcional)',
+                  border: OutlineInputBorder(),
+                  counterText: '',
+                  contentPadding: EdgeInsets.fromLTRB(12, 16, 48, 12),
+                ),
               ),
             ),
             if (_erro != null) ...[

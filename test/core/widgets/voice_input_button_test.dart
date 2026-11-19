@@ -56,6 +56,37 @@ void main() {
     expect(find.byTooltip('Ditar pedido'), findsOneWidget);
   });
 
+  testWidgets('acrescenta o ditado ao texto que já estava no campo', (
+    tester,
+  ) async {
+    final controller = TextEditingController(text: 'Instalar chuveiro.');
+    addTearDown(controller.dispose);
+    final dictation = FakeVoiceDictation(
+      finalText: 'Precisa de escada e disjuntor',
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: VoiceInputButton(
+            controller: controller,
+            dictation: dictation,
+            append: true,
+            tooltip: 'Ditar descrição',
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byTooltip('Ditar descrição'));
+    await tester.pump();
+
+    expect(
+      controller.text,
+      'Instalar chuveiro. Precisa de escada e disjuntor',
+    );
+  });
+
   testWidgets('mostra erro quando o ditado falha', (tester) async {
     final controller = TextEditingController();
     addTearDown(controller.dispose);

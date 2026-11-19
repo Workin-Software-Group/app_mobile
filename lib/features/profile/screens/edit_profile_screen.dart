@@ -8,6 +8,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/document_validators.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/voice_input_button.dart';
 import '../../auth/models/user_model.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../providers/providers/provider_profile_provider.dart';
@@ -332,6 +333,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     icon: Icons.person_outline_rounded,
                     keyboardType: TextInputType.name,
                     textCapitalization: TextCapitalization.words,
+                    voiceMaxLength: 120,
                   ),
                   const SizedBox(height: 20),
 
@@ -803,6 +805,7 @@ class _InputField extends StatelessWidget {
   final IconData icon;
   final TextInputType? keyboardType;
   final TextCapitalization textCapitalization;
+  final int? voiceMaxLength;
 
   const _InputField({
     required this.controller,
@@ -810,24 +813,29 @@ class _InputField extends StatelessWidget {
     required this.icon,
     this.keyboardType,
     this.textCapitalization = TextCapitalization.none,
+    this.voiceMaxLength,
   });
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    final field = TextField(
       controller: controller,
       keyboardType: keyboardType,
       textCapitalization: textCapitalization,
+      maxLength: voiceMaxLength,
       decoration: InputDecoration(
         hintText: hint,
+        counterText: '',
         hintStyle: const TextStyle(color: AppColors.textTertiary, fontSize: 14),
         prefixIcon: Icon(icon, size: 18, color: AppColors.textTertiary),
+        contentPadding: EdgeInsets.fromLTRB(
+          14,
+          14,
+          voiceMaxLength == null ? 14 : 48,
+          14,
+        ),
         filled: true,
         fillColor: AppColors.background,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
-        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: AppColors.border),
@@ -841,6 +849,14 @@ class _InputField extends StatelessWidget {
           borderSide: const BorderSide(color: AppColors.primary, width: 2),
         ),
       ),
+    );
+    final limite = voiceMaxLength;
+    if (limite == null) return field;
+    return VoiceInputCorner(
+      controller: controller,
+      maxLength: limite,
+      tooltip: 'Ditar nome',
+      child: field,
     );
   }
 }
