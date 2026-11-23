@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/categoria_icone.dart';
+import '../../../core/utils/texto.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/voice_input_button.dart';
 import '../../../core/widgets/workin_icon.dart';
