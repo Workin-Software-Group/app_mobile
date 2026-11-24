@@ -176,6 +176,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     );
     if (salvou == true) {
       ref.invalidate(providerProfileProvider);
+      try {
+        final usuario = await ref.read(authRepositoryProvider).getMe();
+        if (usuario != null && mounted) {
+          ref.read(authProvider.notifier).updateUser(usuario);
+        }
+      } catch (_) {}
     }
   }
 
@@ -210,7 +216,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final providerData = user.isPrestador
         ? ref.watch(providerProfileProvider).valueOrNull
         : null;
-    final cpfCnpj = providerData?['cpf_cnpj']?.toString() ?? user.cpf;
+    final cpfCnpj = user.cpf ?? providerData?['cpf_cnpj']?.toString();
     final tipoDocumento = providerData?['tipo_documento']?.toString();
 
     return Scaffold(
@@ -582,8 +588,15 @@ class _DocumentoSheetState extends State<_DocumentoSheet> {
 
   Future<void> _salvar() async {
     final digitos = _docCtrl.text.replaceAll(RegExp(r'\D'), '');
+    if (_tipo == 'CNPJ') {
+      setState(
+        () => _erro =
+            'O documento da conta Workin é o CPF. Cadastre o CPF aqui; o CNPJ pode ser usado só como chave Pix.',
+      );
+      return;
+    }
     if (!DocumentValidators.isValid(digitos, _tipo)) {
-      setState(() => _erro = _tipo == 'CPF' ? 'CPF inválido' : 'CNPJ inválido');
+      setState(() => _erro = 'CPF inválido');
       return;
     }
     setState(() {
@@ -591,18 +604,11 @@ class _DocumentoSheetState extends State<_DocumentoSheet> {
       _erro = null;
     });
     try {
-      await ApiClient.dio.put(
-        '/providers/me',
-        data: {'cpf_cnpj': digitos, 'tipo_documento': _tipo},
-      );
+      // O backend grava o CPF em /users/me. /providers/me ignora cpf_cnpj.
+      await ApiClient.dio.put('/users/me', data: {'cpf': digitos});
       if (mounted) Navigator.of(context).pop(true);
     } on DioException catch (e) {
-      final resposta = e.response?.data;
-      final mensagem = (resposta is Map && resposta['error'] is Map)
-          ? (resposta['error']['message']?.toString() ??
-                'Não foi possível salvar. Tente novamente.')
-          : 'Não foi possível salvar. Tente novamente.';
-      if (mounted) setState(() => _erro = mensagem);
+      if (mounted) setState(() => _erro = _mensagemFalhaDocumento(e));
     } catch (_) {
       if (mounted) {
         setState(() => _erro = 'Não foi possível salvar. Tente novamente.');
@@ -610,6 +616,15 @@ class _DocumentoSheetState extends State<_DocumentoSheet> {
     } finally {
       if (mounted) setState(() => _salvando = false);
     }
+  }
+
+  String _mensagemFalhaDocumento(DioException e) {
+    if (e.type == DioExceptionType.connectionTimeout ||
+        e.type == DioExceptionType.receiveTimeout ||
+        e.type == DioExceptionType.connectionError) {
+      return 'Sem conexão com o servidor. Verifique a internet e tente de novo.';
+    }
+    return ApiException.fromDio(e).message;
   }
 
   @override
