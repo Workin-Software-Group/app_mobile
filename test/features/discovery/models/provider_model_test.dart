@@ -19,6 +19,7 @@ void main() {
         'is_ativo': 'false',
         'distancia_km': '1.25',
         'preco_from': 80,
+        'foto_capa': '  https://example.com/capa.jpg  ',
         'latitude': '-23.55',
         'longitude': -46.63,
         'categorias': ['Limpeza', null, ''],
@@ -36,6 +37,7 @@ void main() {
       expect(provider.isVerificado, isTrue);
       expect(provider.distanciaKm, 1.25);
       expect(provider.precoFrom, 80);
+      expect(provider.fotoCapa, 'https://example.com/capa.jpg');
       expect(provider.location?.latitude, -23.55);
       expect(provider.location?.longitude, -46.63);
       expect(provider.categorias, ['Limpeza']);
@@ -58,6 +60,7 @@ void main() {
       expect(provider.isAtivo, isTrue);
       expect(provider.location, isNull);
       expect(provider.categorias, isEmpty);
+      expect(provider.fotoCapa, isNull);
     });
   });
 }
