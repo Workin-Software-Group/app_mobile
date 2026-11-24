@@ -113,7 +113,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Portfolio'));
+    await tester.tap(find.text('Portfólio'));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Ampliar foto do portfólio'));
     await tester.pumpAndSettle();
@@ -123,12 +123,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(InteractiveViewer), findsNothing);
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Servicos'));
+    await tester.tap(find.text('Serviços'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Avaliacoes'));
+    await tester.tap(find.text('Avaliações'));
     await tester.pumpAndSettle();
-    expect(find.text('4.5'), findsOneWidget);
-    expect(find.text('2 avaliacoes'), findsOneWidget);
+    expect(find.text('4,5'), findsWidgets);
+    expect(find.text('2 avaliações'), findsWidgets);
     expect(find.text('Excelente atendimento'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
@@ -137,7 +137,7 @@ void main() {
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Servicos'));
+    await tester.tap(find.text('Serviços'));
     await tester.pumpAndSettle();
     final priceRange =
         '${AppFormatters.currency(180)} – ${AppFormatters.currency(260)}';

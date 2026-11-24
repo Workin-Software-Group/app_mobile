@@ -1116,6 +1116,7 @@ class _ServiceCard extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
+              flex: 3,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1144,9 +1145,19 @@ class _ServiceCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            Text(
-              service.precoLabel,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            // Faixa de preco ("R$ 180,00 – R$ 260,00") nao cabe numa linha em
+            // tela estreita: quebra em duas em vez de estourar a linha.
+            Flexible(
+              flex: 2,
+              child: Text(
+                service.precoLabel,
+                maxLines: 2,
+                textAlign: TextAlign.end,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
             const Icon(
               Icons.chevron_right_rounded,
