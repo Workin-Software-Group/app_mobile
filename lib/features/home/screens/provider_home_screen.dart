@@ -13,7 +13,7 @@ import '../../notifications/widgets/notification_bell_icon.dart';
 import '../../requests/models/request_model.dart';
 import '../../schedule/providers/schedule_provider.dart';
 import '../../schedule/widgets/agenda_home_card.dart';
-import '../../wallet/screens/wallet_screen.dart';
+import '../../wallet/wallet_providers.dart';
 import '../providers/home_provider.dart';
 import '../widgets/inicio_prestador_widgets.dart';
 import '../widgets/inicio_widgets.dart';

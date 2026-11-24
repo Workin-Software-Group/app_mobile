@@ -7,6 +7,7 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/utils/navegacao.dart';
 import '../models/wallet_model.dart';
 import '../services/wallet_service.dart';
+import '../widgets/earnings_chart_card.dart';
 
 export '../services/wallet_service.dart' show walletProvider;
 
@@ -43,7 +44,6 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     }
     if (!mounted) return;
     if (chave == null) {
-      // Sem chave não há para onde sacar: cadastra primeiro e segue para o saque.
       final salvou = await context.push<bool>('/wallet/pix-key');
       if (salvou != true || !mounted) return;
     }
@@ -79,6 +79,11 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               ),
               actions: [
                 IconButton(
+                  tooltip: 'Sacar via Pix',
+                  icon: const _IconeSacarPix(),
+                  onPressed: _sacar,
+                ),
+                IconButton(
                   tooltip: _saldoOculto ? 'Mostrar saldo' : 'Esconder saldo',
                   icon: Icon(
                     _saldoOculto
@@ -86,7 +91,8 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                         : Icons.visibility_outlined,
                     color: Colors.white,
                   ),
-                  onPressed: () => setState(() => _saldoOculto = !_saldoOculto),
+                  onPressed: () =>
+                      setState(() => _saldoOculto = !_saldoOculto),
                 ),
               ],
               flexibleSpace: FlexibleSpaceBar(
@@ -110,44 +116,26 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                 ),
               ),
             ),
+            const SliverToBoxAdapter(child: SizedBox(height: 16)),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      height: 52,
-                      child: ElevatedButton.icon(
-                        onPressed: _sacar,
-                        icon: const Icon(Icons.arrow_upward_rounded, size: 20),
-                        label: const Text(
-                          'Sacar',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    _ChavePixAtalho(chave: chave),
-                  ],
-                ),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                child: _ChavePixAtalho(chave: chave),
+              ),
+            ),
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.only(top: 12, bottom: 12),
+                child: EarningsChartCard(),
               ),
             ),
             if (saques.isNotEmpty)
               SliverToBoxAdapter(child: _Saques(saques: saques)),
             const SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.fromLTRB(16, 20, 16, 4),
+                padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
                 child: Text(
-                  'Extrato',
+                  'Movimentações',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                 ),
               ),
@@ -245,6 +233,22 @@ class _Saldo extends StatelessWidget {
   }
 }
 
+class _IconeSacarPix extends StatelessWidget {
+  const _IconeSacarPix();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(5),
+      decoration: const BoxDecoration(
+        color: AppColors.primary,
+        shape: BoxShape.circle,
+      ),
+      child: const Icon(Icons.pix, size: 18, color: Colors.white),
+    );
+  }
+}
+
 class _ChavePixAtalho extends StatelessWidget {
   final PixKeyModel? chave;
 
@@ -309,7 +313,7 @@ class _Saques extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

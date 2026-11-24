@@ -17,7 +17,7 @@ import 'package:workin/features/requests/models/request_model.dart';
 import 'package:workin/features/schedule/models/schedule_event.dart';
 import 'package:workin/features/schedule/providers/schedule_provider.dart';
 import 'package:workin/features/wallet/models/wallet_model.dart';
-import 'package:workin/features/wallet/screens/wallet_screen.dart';
+import 'package:workin/features/wallet/wallet_providers.dart';
 
 const _usuarioDeTeste = UserModel(
   id: 'prestador-1',

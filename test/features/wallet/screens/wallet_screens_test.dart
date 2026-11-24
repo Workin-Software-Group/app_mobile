@@ -153,7 +153,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Nenhuma cadastrada'), findsOneWidget);
-    await tester.tap(find.text('Sacar'));
+    await tester.tap(find.byTooltip('Sacar via Pix'));
     await tester.pumpAndSettle();
 
     expect(find.text('Salvar chave'), findsOneWidget);

@@ -53,6 +53,16 @@ class MovementModel {
 
   bool get isCredito => valor >= 0;
 
+  double get valorAbsoluto => valor.abs();
+
+  /// Valor que entrou na carteira com serviços concluídos / liberados.
+  double get valorGanho => contaComoGanho ? valorAbsoluto : 0;
+
+  bool get contaComoGanho =>
+      tipo == 'LIBERACAO_ESCROW' ||
+      tipo == 'CASHBACK' ||
+      (valor > 0 && tipo == 'PAGAMENTO');
+
   String get titulo => switch (tipo) {
     'LIBERACAO_ESCROW' => 'Pagamento liberado',
     'SAQUE' => 'Saque',
