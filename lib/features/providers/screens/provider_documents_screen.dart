@@ -1,21 +1,24 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mask_text_input_formatter/mask_text_input_formatter.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/document_validators.dart';
 import '../../../core/widgets/onboarding_progress.dart';
+import '../../auth/providers/auth_provider.dart';
 
-class ProviderDocumentsScreen extends StatefulWidget {
+class ProviderDocumentsScreen extends ConsumerStatefulWidget {
   const ProviderDocumentsScreen({super.key});
 
   @override
-  State<ProviderDocumentsScreen> createState() =>
+  ConsumerState<ProviderDocumentsScreen> createState() =>
       _ProviderDocumentsScreenState();
 }
 
-class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
+class _ProviderDocumentsScreenState
+    extends ConsumerState<ProviderDocumentsScreen> {
   String _tipoDocumento = 'CPF';
   final _docCtrl = TextEditingController();
   final _cepCtrl = TextEditingController();
@@ -146,10 +149,13 @@ class _ProviderDocumentsScreenState extends State<ProviderDocumentsScreen> {
 
     setState(() => _salvando = true);
     try {
-      await ApiClient.dio.put(
-        '/providers/me',
-        data: {'cpf_cnpj': digitosDoc, 'tipo_documento': _tipoDocumento},
-      );
+      if (_tipoDocumento == 'CPF') {
+        await ApiClient.dio.put('/users/me', data: {'cpf': digitosDoc});
+        final usuario = await ref.read(authRepositoryProvider).getMe();
+        if (usuario != null) {
+          ref.read(authProvider.notifier).updateUser(usuario);
+        }
+      }
       await ApiClient.dio.post(
         '/addresses',
         data: {

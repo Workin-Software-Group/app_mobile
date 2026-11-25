@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:workin/core/network/api_client.dart';
 import 'package:workin/features/auth/models/user_model.dart';
 import 'package:workin/features/auth/providers/auth_provider.dart';
-import 'package:workin/features/wallet/screens/wallet_screen.dart';
+import 'package:workin/features/wallet/wallet_providers.dart';
 
 void main() {
   test('carteira recarrega quando outro usuário entra', () async {
