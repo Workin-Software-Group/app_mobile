@@ -3,11 +3,11 @@ import '../models/wallet_model.dart';
 import 'wallet_response_parser.dart';
 
 /// Carrega o extrato da carteira com paginação para montar gráficos e listas.
-Future<List<TransactionModel>> carregarExtratoCarteira({
+Future<List<MovementModel>> carregarExtratoCarteira({
   int limitePorPagina = 100,
   int maxPaginas = 8,
 }) async {
-  final acumulado = <TransactionModel>[];
+  final acumulado = <MovementModel>[];
   String? cursor;
 
   for (var pagina = 0; pagina < maxPaginas; pagina++) {
@@ -19,7 +19,7 @@ Future<List<TransactionModel>> carregarExtratoCarteira({
       },
     );
     final itens = parseWalletList(resposta.data, '')
-      .map(TransactionModel.fromJson)
+      .map(MovementModel.fromJson)
       .toList(growable: false);
     acumulado.addAll(itens);
 

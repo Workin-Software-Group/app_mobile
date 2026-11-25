@@ -4,11 +4,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/navegacao.dart';
 import '../models/wallet_model.dart';
-import '../wallet_providers.dart';
+import '../services/wallet_service.dart';
 import '../widgets/earnings_chart_card.dart';
-import '../widgets/pix_key_card.dart';
-import '../widgets/withdraw_sheet.dart';
+
+export '../services/wallet_service.dart' show walletProvider;
 
 class WalletScreen extends ConsumerStatefulWidget {
   const WalletScreen({super.key});
@@ -18,29 +19,50 @@ class WalletScreen extends ConsumerStatefulWidget {
 }
 
 class _WalletScreenState extends ConsumerState<WalletScreen> {
-  bool _ocultarSaldo = false;
+  bool _saldoOculto = false;
 
-  Future<void> _atualizar() async {
+  void _recarregar() {
     ref.invalidate(walletProvider);
-    ref.invalidate(transactionsProvider);
-    ref.invalidate(bankAccountsProvider);
-    await Future.wait([
-      ref.read(walletProvider.future),
-      ref.read(transactionsProvider.future),
-      ref.read(bankAccountsProvider.future),
-    ]);
+    ref.invalidate(movementsProvider);
+    ref.invalidate(withdrawalsProvider);
+    ref.invalidate(pixKeyProvider);
+  }
+
+  Future<void> _sacar() async {
+    final PixKeyModel? chave;
+    try {
+      chave = await ref.read(pixKeyProvider.future);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Não foi possível abrir o saque. Tente de novo.'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
+    if (!mounted) return;
+    if (chave == null) {
+      final salvou = await context.push<bool>('/wallet/pix-key');
+      if (salvou != true || !mounted) return;
+    }
+    await context.push('/wallet/withdraw');
+    if (mounted) _recarregar();
   }
 
   @override
   Widget build(BuildContext context) {
-    final walletAsync = ref.watch(walletProvider);
-    final txAsync = ref.watch(transactionsProvider);
+    final carteira = ref.watch(walletProvider);
+    final movimentos = ref.watch(movementsProvider);
+    final saques = ref.watch(withdrawalsProvider).valueOrNull ?? const [];
+    final chave = ref.watch(pixKeyProvider).valueOrNull;
 
     return Scaffold(
       backgroundColor: AppColors.background,
       body: RefreshIndicator(
         color: AppColors.primary,
-        onRefresh: _atualizar,
+        onRefresh: () async => _recarregar(),
         child: CustomScrollView(
           slivers: [
             SliverAppBar(
@@ -59,17 +81,18 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                 IconButton(
                   tooltip: 'Sacar via Pix',
                   icon: const _IconeSacarPix(),
-                  onPressed: () => abrirSaquePix(context, ref),
+                  onPressed: _sacar,
                 ),
                 IconButton(
-                  tooltip: _ocultarSaldo ? 'Mostrar saldo' : 'Ocultar saldo',
+                  tooltip: _saldoOculto ? 'Mostrar saldo' : 'Esconder saldo',
                   icon: Icon(
-                    _ocultarSaldo
+                    _saldoOculto
                         ? Icons.visibility_off_outlined
                         : Icons.visibility_outlined,
                     color: Colors.white,
                   ),
-                  onPressed: () => setState(() => _ocultarSaldo = !_ocultarSaldo),
+                  onPressed: () =>
+                      setState(() => _saldoOculto = !_saldoOculto),
                 ),
               ],
               flexibleSpace: FlexibleSpaceBar(
@@ -81,47 +104,10 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                         color: AppColors.primary,
                       ),
                     ),
-                    error: (_, __) => const SizedBox(),
-                    data: (wallet) => Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          const Text(
-                            'SALDO DISPONÍVEL',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.white60,
-                              letterSpacing: 1,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          _SaldoHero(
-                            wallet: wallet,
-                            ocultar: _ocultarSaldo,
-                          ),
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              const Icon(
-                                Icons.lock_outline_rounded,
-                                size: 12,
-                                color: AppColors.primary,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                _ocultarSaldo
-                                    ? '+ •••••• retidos em OS ativas'
-                                    : '+ ${AppFormatters.currency(wallet.saldoBloqueado)} retidos em OS ativas',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                    error: (_, _) => const Center(
+                      child: Text(
+                        'Não foi possível carregar o saldo.',
+                        style: TextStyle(color: Colors.white70),
                       ),
                     ),
                     data: (wallet) =>
@@ -131,13 +117,20 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               ),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: 16)),
-            const SliverToBoxAdapter(child: PixKeyCard()),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                child: _ChavePixAtalho(chave: chave),
+              ),
+            ),
             const SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.only(bottom: 12),
+                padding: EdgeInsets.only(top: 12, bottom: 12),
                 child: EarningsChartCard(),
               ),
             ),
+            if (saques.isNotEmpty)
+              SliverToBoxAdapter(child: _Saques(saques: saques)),
             const SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -156,40 +149,20 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                   ),
                 ),
               ),
-              error: (_, __) => SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    children: [
-                      const Text(
-                        'Não foi possível carregar o extrato.',
-                        style: TextStyle(color: AppColors.textSecondary),
-                      ),
-                      TextButton(
-                        onPressed: () => ref.invalidate(transactionsProvider),
-                        child: const Text('Tentar novamente'),
-                      ),
-                    ],
-                  ),
-                ),
+              error: (_, _) => const SliverToBoxAdapter(
+                child: _Vazio(texto: 'Não foi possível carregar o extrato.'),
               ),
-              data: (txs) => txs.isEmpty
+              data: (lista) => lista.isEmpty
                   ? const SliverToBoxAdapter(
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(16, 8, 16, 24),
-                        child: Text(
-                          'Ainda não há movimentações na sua carteira.',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
-                          ),
-                        ),
+                      child: _Vazio(
+                        texto:
+                            'Quando um pagamento for liberado, ele aparece aqui.',
                       ),
                     )
                   : SliverList(
                       delegate: SliverChildBuilderDelegate(
-                        (_, i) => _TransactionTile(tx: txs[i]),
-                        childCount: txs.length,
+                        (_, i) => _MovimentoTile(movimento: lista[i]),
+                        childCount: lista.length,
                       ),
                     ),
             ),
@@ -201,52 +174,58 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   }
 }
 
-class _SaldoHero extends StatelessWidget {
+class _Saldo extends StatelessWidget {
   final WalletModel wallet;
-  final bool ocultar;
+  final bool oculto;
 
-  const _SaldoHero({required this.wallet, required this.ocultar});
+  const _Saldo({required this.wallet, required this.oculto});
 
   @override
   Widget build(BuildContext context) {
-    if (ocultar) {
-      return const Text(
-        'R\$ •••••',
-        style: TextStyle(
-          fontSize: 44,
-          color: Colors.white,
-          fontWeight: FontWeight.w800,
-        ),
-      );
-    }
-
-    final partes = wallet.saldo.toStringAsFixed(2).split('.');
-    return RichText(
-      text: TextSpan(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 80, 24, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          const TextSpan(
-            text: 'R\$ ',
+          const Text(
+            'SALDO DISPONÍVEL',
             style: TextStyle(
-              fontSize: 20,
-              color: Colors.white70,
-              fontWeight: FontWeight.w400,
+              fontSize: 11,
+              color: Colors.white60,
+              letterSpacing: 1,
             ),
           ),
-          TextSpan(
-            text: partes[0],
+          const SizedBox(height: 4),
+          Text(
+            oculto ? 'R\$ ••••••' : AppFormatters.currency(wallet.saldo),
             style: const TextStyle(
-              fontSize: 44,
+              fontSize: 36,
               color: Colors.white,
               fontWeight: FontWeight.w800,
             ),
           ),
-          TextSpan(
-            text: ',${partes[1]}',
-            style: const TextStyle(
-              fontSize: 24,
-              color: Colors.white,
-              fontWeight: FontWeight.w400,
-            ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              const Icon(
+                Icons.lock_outline_rounded,
+                size: 12,
+                color: AppColors.primaryLight,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  oculto
+                      ? 'Valores retidos em OS ativas'
+                      : '+ ${AppFormatters.currency(wallet.saldoBloqueado)} retidos em OS ativas',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.primaryLight,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -254,7 +233,6 @@ class _SaldoHero extends StatelessWidget {
   }
 }
 
-/// Losango do Pix, para deixar claro que o saque sai por Pix.
 class _IconeSacarPix extends StatelessWidget {
   const _IconeSacarPix();
 
@@ -267,6 +245,134 @@ class _IconeSacarPix extends StatelessWidget {
         shape: BoxShape.circle,
       ),
       child: const Icon(Icons.pix, size: 18, color: Colors.white),
+    );
+  }
+}
+
+class _ChavePixAtalho extends StatelessWidget {
+  final PixKeyModel? chave;
+
+  const _ChavePixAtalho({required this.chave});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => context.push('/wallet/pix-key'),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.pix_rounded, size: 20),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Chave Pix para receber',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      chave?.chaveMascarada ?? 'Nenhuma cadastrada',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.textSecondary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Saques extends StatelessWidget {
+  final List<WithdrawalModel> saques;
+
+  const _Saques({required this.saques});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Saques',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          for (final saque in saques)
+            InkWell(
+              onTap: () => context.push(
+                '/wallet/withdrawals/${Uri.encodeComponent(saque.id)}',
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            saque.statusLabel,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: saque.emAndamento
+                                  ? AppColors.primary
+                                  : AppColors.textPrimary,
+                            ),
+                          ),
+                          if (saque.solicitadoEm != null)
+                            Text(
+                              AppFormatters.dateTime(saque.solicitadoEm!),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      AppFormatters.currency(saque.valor),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppColors.textSecondary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -309,12 +415,29 @@ class _MovimentoTile extends StatelessWidget {
         style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
       ),
       trailing: Text(
-        '${isCredit ? '+' : '-'} ${AppFormatters.currency(tx.valorAbsoluto)}',
+        '${credito ? '+' : '−'} ${AppFormatters.currency(movimento.valor.abs())}',
         style: TextStyle(
           fontSize: 14,
           fontWeight: credito ? FontWeight.w700 : FontWeight.w500,
           color: AppColors.textPrimary,
         ),
+      ),
+    );
+  }
+}
+
+class _Vazio extends StatelessWidget {
+  final String texto;
+
+  const _Vazio({required this.texto});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Text(
+        texto,
+        style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
       ),
     );
   }
