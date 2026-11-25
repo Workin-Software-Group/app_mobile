@@ -45,7 +45,7 @@ Future<void> abrirSaquePix(BuildContext context, WidgetRef ref) async {
 
   if (solicitado == true) {
     ref.invalidate(walletProvider);
-    ref.invalidate(movementsProvider);
+    ref.invalidate(transactionsProvider);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(

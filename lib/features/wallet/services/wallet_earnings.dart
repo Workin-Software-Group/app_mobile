@@ -33,7 +33,7 @@ class ResumoGanhos {
 }
 
 ResumoGanhos calcularResumoGanhos(
-  List<MovementModel> movimentos,
+  List<TransactionModel> movimentos,
   PeriodoGanhos periodo, [
   DateTime? referencia,
   int quantidadeDias = 7,
@@ -50,7 +50,7 @@ ResumoGanhos calcularResumoGanhos(
 }
 
 ResumoGanhos _resumoUltimosDias(
-  List<MovementModel> ganhos,
+  List<TransactionModel> ganhos,
   DateTime agora,
   int dias,
 ) {
@@ -89,7 +89,7 @@ ResumoGanhos _resumoUltimosDias(
   );
 }
 
-ResumoGanhos _resumoMes(List<MovementModel> ganhos, DateTime agora) {
+ResumoGanhos _resumoMes(List<TransactionModel> ganhos, DateTime agora) {
   final inicio = DateTime(agora.year, agora.month);
   final fim = DateTime(agora.year, agora.month + 1);
   final inicioAnterior = DateTime(agora.year, agora.month - 1);
@@ -132,7 +132,7 @@ ResumoGanhos _resumoMes(List<MovementModel> ganhos, DateTime agora) {
   );
 }
 
-ResumoGanhos _resumoAno(List<MovementModel> ganhos, DateTime agora) {
+ResumoGanhos _resumoAno(List<TransactionModel> ganhos, DateTime agora) {
   final inicio = DateTime(agora.year);
   final fim = DateTime(agora.year + 1);
   final inicioAnterior = DateTime(agora.year - 1);
@@ -165,7 +165,7 @@ ResumoGanhos _resumoAno(List<MovementModel> ganhos, DateTime agora) {
 }
 
 double _somaNoIntervalo(
-  List<MovementModel> ganhos,
+  List<TransactionModel> ganhos,
   DateTime inicio,
   DateTime fimExclusive,
 ) {

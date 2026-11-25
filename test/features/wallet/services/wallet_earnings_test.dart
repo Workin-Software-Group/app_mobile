@@ -6,22 +6,25 @@ void main() {
   test('resumo de ganhos soma liberações no período', () {
     final referencia = DateTime(2026, 5, 15, 12);
     final movimentos = [
-      MovementModel(
+      TransactionModel(
         id: '1',
         tipo: 'LIBERACAO_ESCROW',
         valor: 120,
+        status: '',
         criadoEm: DateTime(2026, 5, 14, 10),
       ),
-      MovementModel(
+      TransactionModel(
         id: '2',
         tipo: 'LIBERACAO_ESCROW',
         valor: 80,
+        status: '',
         criadoEm: DateTime(2026, 5, 15, 18),
       ),
-      MovementModel(
+      TransactionModel(
         id: '3',
         tipo: 'SAQUE',
         valor: -50,
+        status: '',
         criadoEm: DateTime(2026, 5, 15, 19),
       ),
     ];

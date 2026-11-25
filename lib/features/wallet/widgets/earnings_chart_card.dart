@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/formatters.dart';
 import '../services/wallet_earnings.dart';
-import '../services/wallet_service.dart';
+import '../wallet_providers.dart';
 
 final periodoGanhosProvider = StateProvider<PeriodoGanhos>(
   (ref) => PeriodoGanhos.mes,
@@ -33,7 +33,7 @@ class EarningsChartCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final periodo = ref.watch(periodoGanhosProvider);
     final quantidadeDias = ref.watch(quantidadeDiasGanhosProvider);
-    final movimentosAsync = ref.watch(movementsProvider);
+    final movimentosAsync = ref.watch(transactionsProvider);
 
     final selecionada = _OpcaoFiltro.values.firstWhere(
       (opcao) =>
