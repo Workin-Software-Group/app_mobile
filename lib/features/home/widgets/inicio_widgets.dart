@@ -11,6 +11,37 @@ String saudacaoDoHorario(DateTime agora) {
   return 'Boa noite';
 }
 
+/// Foto do perfil (abre o Perfil). Mesmo ícone na home do contratante e
+/// na do prestador: só o círculo da foto, sem bloco nem borda em volta.
+class AvatarPerfil extends StatelessWidget {
+  const AvatarPerfil({
+    super.key,
+    required this.nome,
+    required this.onTap,
+    this.fotoUrl,
+  });
+
+  final String nome;
+  final String? fotoUrl;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Meu perfil',
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: AppAvatar(
+          name: nome.isEmpty ? 'Perfil' : nome,
+          imageUrl: fotoUrl,
+          radius: 22,
+        ),
+      ),
+    );
+  }
+}
+
 /// Topo das telas iniciais: foto, saudação, linha principal (endereço ou
 /// nome) e o sino de notificações num botão redondo.
 class TopoInicio extends StatelessWidget {
@@ -65,25 +96,7 @@ class TopoInicio extends StatelessWidget {
 
     return Row(
       children: [
-        Tooltip(
-          message: 'Meu perfil',
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onPerfil,
-            child: Container(
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.border),
-              ),
-              child: AppAvatar(
-                name: nome.isEmpty ? 'Perfil' : nome,
-                imageUrl: fotoUrl,
-                radius: 22,
-              ),
-            ),
-          ),
-        ),
+        AvatarPerfil(nome: nome, fotoUrl: fotoUrl, onTap: onPerfil),
         const SizedBox(width: 12),
         Expanded(
           child: Column(

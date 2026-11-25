@@ -418,12 +418,12 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                         )
                       : SliverToBoxAdapter(
                           child: SizedBox(
-                            height:
-                                124 +
-                                MediaQuery.textScalerOf(context).scale(68),
+                            height: ProviderHorizontalCard.alturaNaLista(
+                              context,
+                            ),
                             child: ListView.separated(
                               scrollDirection: Axis.horizontal,
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                               itemCount: items.length,
                               separatorBuilder: (_, _) =>
                                   const SizedBox(width: 12),
@@ -713,7 +713,10 @@ class _AiProviderSuggestions extends StatelessWidget {
     return SizedBox(
       key: const ValueKey('ai-provider-results'),
       width: double.infinity,
-      height: 160 + MediaQuery.textScalerOf(context).scale(72),
+      height: ProviderHorizontalCard.alturaNaLista(
+        context,
+        paddingInferior: 0,
+      ),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         primary: false,

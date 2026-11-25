@@ -159,6 +159,7 @@ void main() {
 
     expect(find.text('Olá, Paula'), findsOneWidget);
     expect(find.byTooltip('Meu perfil'), findsOneWidget);
+    expect(find.byType(AvatarPerfil), findsOneWidget);
     expect(
       find.text('Nenhuma solicitação em aberto no momento'),
       findsOneWidget,

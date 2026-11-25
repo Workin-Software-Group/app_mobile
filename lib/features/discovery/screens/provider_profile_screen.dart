@@ -22,6 +22,7 @@ import '../../providers/services/provider_response_parser.dart';
 import '../../requests/screens/requests_list_screen.dart'
     show clientRequestsProvider;
 import '../../../core/widgets/star_rating.dart';
+import '../../providers/widgets/capa_perfil.dart';
 import '../models/provider_model.dart';
 
 final providerPublicProvider = FutureProvider.autoDispose
@@ -372,115 +373,65 @@ class _Header extends StatelessWidget {
 
   const _Header({required this.provider});
 
-  String get _iniciais {
-    final partes = provider.nome.trim().split(RegExp(r'\s+'));
-    if (partes.length >= 2) {
-      return '${partes.first.characters.first}${partes.last.characters.first}'
-          .toUpperCase();
-    }
-    return provider.nome.trim().characters.take(2).toString().toUpperCase();
-  }
-
   @override
   Widget build(BuildContext context) {
     final topPad = MediaQuery.paddingOf(context).top;
-    final semFoto = (provider.fotoPerfil ?? '').trim().isEmpty;
+    final capa = (provider.fotoCapa ?? '').trim();
+    final temCapa = capa.isNotEmpty;
     final subtitulo = provider.categorias.isEmpty
         ? null
         : provider.categorias.first;
 
-    return Container(
+    return ColoredBox(
       color: AppColors.surface,
-      padding: EdgeInsets.fromLTRB(20, topPad + 8, 20, 16),
-      child: Column(
+      child: Stack(
         children: [
-          Row(
-            children: [
-              IconButton(
-                onPressed: () => voltar(context),
-                icon: const Icon(Icons.arrow_back_rounded),
-                padding: EdgeInsets.zero,
-                alignment: Alignment.centerLeft,
-              ),
-              const Spacer(),
-              IconButton(
-                tooltip: 'Denunciar perfil',
-                onPressed: () => _showReportSheet(context),
-                icon: const Icon(Icons.flag_outlined),
-                padding: EdgeInsets.zero,
-                alignment: Alignment.centerRight,
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              if (semFoto)
-                CircleAvatar(
-                  radius: 40,
-                  backgroundColor: AppColors.surfaceVariant,
-                  child: Text(
-                    _iniciais,
+          CabecalhoCapaPerfil(
+            nome: provider.nome,
+            fotoPerfil: provider.fotoPerfil,
+            fotoCapa: temCapa ? capa : null,
+            verificado: provider.isVerificado,
+            corFundo: AppColors.surface,
+            reservaTopo: topPad,
+            margem: 20,
+            paddingInferior: 16,
+            raioCapa: BorderRadius.zero,
+            aoTocarFoto: temCapa ? () => mostrarFotoCapa(context, capa) : null,
+            aoTocarCapa: temCapa ? () => mostrarFotoCapa(context, capa) : null,
+            rotuloCapa: temCapa ? 'Ampliar capa do perfil' : null,
+            abaixoDoNome: subtitulo == null
+                ? null
+                : Text(
+                    subtitulo,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.dark,
+                      color: AppColors.textSecondary,
+                      fontSize: 14,
                     ),
                   ),
-                )
-              else
-                AppAvatar(
-                  name: provider.nome,
-                  imageUrl: provider.fotoPerfil,
-                  radius: 40,
+          ),
+          Positioned(
+            top: topPad,
+            left: 4,
+            right: 4,
+            child: Row(
+              children: [
+                BotaoSobreCapa(
+                  tooltip: 'Voltar',
+                  sobreFoto: temCapa,
+                  onPressed: () => voltar(context),
+                  icone: Icons.arrow_back_rounded,
                 ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            provider.nome,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppColors.textPrimary,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w800,
-                              height: 1.2,
-                            ),
-                          ),
-                        ),
-                        if (provider.isVerificado)
-                          const Padding(
-                            padding: EdgeInsets.only(left: 6),
-                            child: Icon(
-                              Icons.verified_outlined,
-                              size: 18,
-                              color: AppColors.dark,
-                            ),
-                          ),
-                      ],
-                    ),
-                    if (subtitulo != null) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitulo,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.textSecondary,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ],
-                  ],
+                const Spacer(),
+                BotaoSobreCapa(
+                  tooltip: 'Denunciar perfil',
+                  sobreFoto: temCapa,
+                  onPressed: () => _showReportSheet(context),
+                  icone: Icons.flag_outlined,
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -696,15 +647,9 @@ class _Metrics extends StatelessWidget {
               label: '${provider.totalAvaliacoes} avaliações',
             ),
             const _MetricDivider(),
-            _MetricItem(
-              value: '${provider.totalServicos}',
-              label: 'serviços',
-            ),
+            _MetricItem(value: '${provider.totalServicos}', label: 'serviços'),
             const _MetricDivider(),
-            _MetricItem(
-              value: provider.tempoRespostaLabel,
-              label: 'resposta',
-            ),
+            _MetricItem(value: provider.tempoRespostaLabel, label: 'resposta'),
           ],
         ),
       ),
@@ -761,10 +706,7 @@ class _Selos extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (icone != null) ...[
-                      icone,
-                      const SizedBox(width: 6),
-                    ],
+                    if (icone != null) ...[icone, const SizedBox(width: 6)],
                     Text(
                       texto,
                       style: const TextStyle(
@@ -813,7 +755,10 @@ class _SegmentedTabs extends StatelessWidget implements PreferredSizeWidget {
           unselectedLabelColor: AppColors.textSecondary,
           labelPadding: EdgeInsets.zero,
           splashBorderRadius: BorderRadius.circular(18),
-          labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          labelStyle: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
           unselectedLabelStyle: const TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
@@ -843,9 +788,7 @@ class _Apresentacao extends ConsumerWidget {
         usuario != null &&
         usuario.id.isNotEmpty &&
         usuario.id == provider.userId;
-    final enderecos = souEu
-        ? ref.watch(addressesProvider).valueOrNull
-        : null;
+    final enderecos = souEu ? ref.watch(addressesProvider).valueOrNull : null;
     final areas = AreaAtendimento.porCidadeEstado(
       enderecos == null
           ? provider.areas
@@ -882,7 +825,10 @@ class _Apresentacao extends ConsumerWidget {
           provider.categorias.isEmpty
               ? const Text(
                   'Nenhuma categoria informada.',
-                  style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                  ),
                 )
               : Wrap(
                   spacing: 8,
@@ -1170,6 +1116,7 @@ class _ServiceCard extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
+              flex: 3,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1198,9 +1145,19 @@ class _ServiceCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            Text(
-              service.precoLabel,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            // Faixa de preco ("R$ 180,00 – R$ 260,00") nao cabe numa linha em
+            // tela estreita: quebra em duas em vez de estourar a linha.
+            Flexible(
+              flex: 2,
+              child: Text(
+                service.precoLabel,
+                maxLines: 2,
+                textAlign: TextAlign.end,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
             const Icon(
               Icons.chevron_right_rounded,
@@ -1688,25 +1645,31 @@ class _ProfileLoadingSkeleton extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
+        ColoredBox(
           color: Colors.white,
-          padding: EdgeInsets.fromLTRB(
-            20,
-            MediaQuery.paddingOf(context).top + 64,
-            20,
-            24,
-          ),
-          child: const Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SkeletonBox(width: 76, height: 76, borderRadius: 38),
-              SizedBox(width: 14),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SkeletonBox(width: 150, height: 16),
-                  SizedBox(height: 8),
-                  SkeletonBox(width: 100, height: 14),
-                ],
+              Container(
+                height: MediaQuery.paddingOf(context).top + 132,
+                color: const Color(0xFFEDEDED),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 16, 20, 20),
+                child: Row(
+                  children: [
+                    SkeletonBox(width: 72, height: 72, borderRadius: 36),
+                    SizedBox(width: 14),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SkeletonBox(width: 150, height: 16),
+                        SizedBox(height: 8),
+                        SkeletonBox(width: 100, height: 14),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

@@ -113,7 +113,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Portfolio'));
+    await tester.tap(find.text('Portfólio'));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Ampliar foto do portfólio'));
     await tester.pumpAndSettle();
@@ -123,12 +123,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(InteractiveViewer), findsNothing);
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Servicos'));
+    await tester.tap(find.text('Serviços'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Avaliacoes'));
+    await tester.tap(find.text('Avaliações'));
     await tester.pumpAndSettle();
-    expect(find.text('4.5'), findsOneWidget);
-    expect(find.text('2 avaliacoes'), findsOneWidget);
+    expect(find.text('4,5'), findsWidgets);
+    expect(find.text('2 avaliações'), findsWidgets);
     expect(find.text('Excelente atendimento'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
@@ -137,7 +137,7 @@ void main() {
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Servicos'));
+    await tester.tap(find.text('Serviços'));
     await tester.pumpAndSettle();
     final priceRange =
         '${AppFormatters.currency(180)} – ${AppFormatters.currency(260)}';
@@ -151,6 +151,67 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.drag(find.byType(ListView).last, const Offset(0, -700));
     await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('toque na foto abre a capa do perfil', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    ApiClient.reset();
+    ApiClient.dio.interceptors.clear();
+    ApiClient.dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          handler.resolve(
+            Response(
+              requestOptions: options,
+              statusCode: 200,
+              data: const {'data': []},
+            ),
+          );
+        },
+      ),
+    );
+    addTearDown(ApiClient.reset);
+    final router = GoRouter(
+      initialLocation: '/provider/teste',
+      routes: [
+        GoRoute(
+          path: '/provider/:id',
+          builder: (_, _) => const ProviderProfileScreen(providerId: 'teste'),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          providerPublicProvider('teste').overrideWith(
+            (_) async => const ProviderModel(
+              id: 'teste',
+              userId: 'usuario',
+              nome: 'Oliver Bennet',
+              fotoCapa: 'https://example.invalid/capa.jpg',
+              categorias: ['Eletricista'],
+            ),
+          ),
+          addressesProvider.overrideWith((_) async => []),
+        ],
+        child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Oliver Bennet'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.bySemanticsLabel('Ver capa do perfil'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    expect(find.byTooltip('Fechar foto'), findsOneWidget);
+    await tester.tap(find.byTooltip('Fechar foto'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }
