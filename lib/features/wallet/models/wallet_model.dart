@@ -10,32 +10,25 @@ class WalletModel {
     required this.saldo,
     required this.saldoBloqueado,
     this.saqueMinimo = 20,
-    this.saquePrazoDiasUteis = 3,
+    this.saquePrazoDiasUteis = 2,
   });
 
   factory WalletModel.fromJson(Map<String, dynamic> json) => WalletModel(
     saldo: _asDouble(json['saldo']),
     saldoBloqueado: _asDouble(json['saldo_bloqueado']),
-    saqueMinimo: _asDouble(json['saque_minimo'], fallback: 20),
-    saquePrazoDiasUteis: _asInt(json['saque_prazo_dias_uteis'], fallback: 3),
+    saqueMinimo: json['saque_minimo'] == null
+        ? 20
+        : _asDouble(json['saque_minimo']),
+    saquePrazoDiasUteis: json['saque_prazo_dias_uteis'] is num
+        ? (json['saque_prazo_dias_uteis'] as num).toInt()
+        : 2,
   );
 
   double get saldoTotal => saldo + saldoBloqueado;
 }
 
-int _asInt(Object? value, {required int fallback}) => switch (value) {
-  num number => number.toInt(),
-  String text => int.tryParse(text.trim()) ?? fallback,
-  _ => fallback,
-};
-
-double _asDouble(Object? value, {double fallback = 0}) => switch (value) {
-  num number => number.toDouble(),
-  String text => double.tryParse(text.trim()) ?? fallback,
-  _ => fallback,
-};
-
-class TransactionModel {
+/// Lançamento do extrato da carteira. Débitos vêm com valor negativo.
+class MovementModel {
   final String id;
   final String tipo;
   final double valor;
@@ -50,22 +43,15 @@ class TransactionModel {
     this.criadoEm,
   });
 
-  factory TransactionModel.fromJson(Map<String, dynamic> json) {
-    final os = _asStringMap(json['ordem_servico']);
-    final codigoNaDescricao = _codigoOsDaDescricao(
-      _asNullableString(json['descricao']),
-    );
-    return TransactionModel(
-      id: _asString(json['id']),
-      tipo: _asString(json['tipo']),
-      valor: _asDouble(json['valor_total'] ?? json['valor']),
-      status: _asString(json['status'] ?? ''),
-      descricao: _asNullableString(json['descricao']),
-      criadoEm: _asDateTime(json['criado_em']),
-      osId: _asNullableString(os?['id']),
-      codigoOs: _asNullableString(os?['codigo_os']) ?? codigoNaDescricao,
-    );
-  }
+  factory MovementModel.fromJson(Map<String, dynamic> json) => MovementModel(
+    id: _asString(json['id']),
+    tipo: _asString(json['tipo']),
+    valor: _asDouble(json['valor']),
+    descricao: _asNullableString(json['descricao']),
+    criadoEm: dataDaApi(json['criado_em']),
+  );
+
+  bool get isCredito => valor >= 0;
 
   double get valorAbsoluto => valor.abs();
 
@@ -77,34 +63,101 @@ class TransactionModel {
       tipo == 'CASHBACK' ||
       (valor > 0 && tipo == 'PAGAMENTO');
 
-  bool get isCredito => valor > 0;
-
-  bool get isDebito => valor < 0 || tipo == 'SAQUE';
-
-  String get tipoLabel => switch (tipo) {
-    'LIBERACAO_ESCROW' => 'Serviço concluído',
-    'PAGAMENTO' => 'Pagamento',
+  String get titulo => switch (tipo) {
+    'LIBERACAO_ESCROW' => 'Pagamento liberado',
+    'SAQUE' => 'Saque',
+    'ESTORNO_SAQUE' => 'Saque devolvido',
     'REEMBOLSO' => 'Reembolso',
-    'SAQUE' => 'Saque via Pix',
-    'TAXA_PLATAFORMA' => 'Taxa Workin',
-    'CASHBACK' => 'Cashback',
-    'ESTORNO_SAQUE' => 'Estorno de saque',
-    'ESTORNO' => 'Estorno',
-    _ => descricao?.trim().isNotEmpty == true ? descricao!.trim() : tipo,
+    _ when tipo.startsWith('AJUSTE_ADMIN') => 'Ajuste da Workin',
+    _ => 'Movimentação',
   };
 }
 
-String? _codigoOsDaDescricao(String? descricao) {
-  if (descricao == null) return null;
-  final match = RegExp(r'OS[- ]?\d{4}-\d+', caseSensitive: false).firstMatch(
-    descricao,
+/// Tipos de chave aceitos: valor enviado à API e nome exibido.
+const tiposChavePix = <(String, String)>[
+  ('CPF', 'CPF'),
+  ('CNPJ', 'CNPJ'),
+  ('EMAIL', 'E-mail'),
+  ('CELULAR', 'Celular'),
+  ('ALEATORIA', 'Aleatória'),
+];
+
+class PixKeyModel {
+  final String id;
+  final String tipoChave;
+  final String chaveMascarada;
+  final String titular;
+
+  /// Até quando a chave não aceita saque, por ter sido trocada há pouco.
+  final DateTime? liberadaEm;
+
+  const PixKeyModel({
+    required this.id,
+    required this.tipoChave,
+    required this.chaveMascarada,
+    required this.titular,
+    this.liberadaEm,
+  });
+
+  factory PixKeyModel.fromJson(Map<String, dynamic> json) => PixKeyModel(
+    id: _asString(json['id']),
+    tipoChave: _asString(json['tipo_chave']),
+    chaveMascarada: _asString(json['chave_mascarada']),
+    titular: _asString(json['titular']),
+    liberadaEm: dataDaApi(json['liberada_em']),
   );
-  return match?.group(0)?.replaceAll(' ', '-').toUpperCase();
+
+  String get tipoLabel => tiposChavePix
+      .firstWhere((tipo) => tipo.$1 == tipoChave, orElse: () => ('', 'Chave'))
+      .$2;
+
+  bool emCarencia(DateTime agora) =>
+      liberadaEm != null && liberadaEm!.isAfter(agora);
 }
 
-Map<String, dynamic>? _asStringMap(Object? value) => value is Map
-    ? value.map((key, value) => MapEntry(key.toString(), value))
-    : null;
+class WithdrawalModel {
+  final String id;
+  final double valor;
+  final String status;
+  final String? destino;
+  final String? motivoFalha;
+  final DateTime? solicitadoEm;
+  final DateTime? processadoEm;
+
+  const WithdrawalModel({
+    required this.id,
+    required this.valor,
+    required this.status,
+    this.destino,
+    this.motivoFalha,
+    this.solicitadoEm,
+    this.processadoEm,
+  });
+
+  factory WithdrawalModel.fromJson(Map<String, dynamic> json) =>
+      WithdrawalModel(
+        id: _asString(json['id']),
+        valor: _asDouble(json['valor']),
+        status: _asString(json['status']),
+        destino: _asNullableString(json['destino']),
+        motivoFalha: _asNullableString(json['motivo_falha']),
+        solicitadoEm: dataDaApi(json['solicitado_em']),
+        processadoEm: dataDaApi(json['processado_em']),
+      );
+
+  bool get emAndamento =>
+      status == 'SOLICITADO' || status == 'EM_PROCESSAMENTO';
+  bool get concluido => status == 'CONCLUIDO';
+  bool get falhou => status == 'FALHOU' || status == 'CANCELADO';
+
+  String get statusLabel => switch (status) {
+    'SOLICITADO' => 'Solicitado',
+    'EM_PROCESSAMENTO' => 'Em processamento',
+    'CONCLUIDO' => 'Concluído',
+    'FALHOU' || 'CANCELADO' => 'Não concluído',
+    _ => status,
+  };
+}
 
 String _asString(Object? value) => value?.toString().trim() ?? '';
 
@@ -113,8 +166,8 @@ String? _asNullableString(Object? value) {
   return text == null || text.isEmpty ? null : text;
 }
 
-DateTime? _asDateTime(Object? value) => value is DateTime
-    ? value
-    : value is String
-    ? DateTime.tryParse(value)
-    : null;
+double _asDouble(Object? value) => switch (value) {
+  num number => number.toDouble(),
+  String text => double.tryParse(text.trim()) ?? 0,
+  _ => 0,
+};
