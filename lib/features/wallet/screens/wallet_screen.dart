@@ -48,7 +48,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               expandedHeight: 200,
               backgroundColor: AppColors.dark,
               leading: BackButton(
-                onPressed: () => context.pop(),
+                onPressed: () => voltar(context, fallback: '/provider'),
                 color: Colors.white,
               ),
               title: const Text(
@@ -75,7 +75,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               flexibleSpace: FlexibleSpaceBar(
                 background: Container(
                   color: AppColors.dark,
-                  child: walletAsync.when(
+                  child: carteira.when(
                     loading: () => const Center(
                       child: CircularProgressIndicator(
                         color: AppColors.primary,
@@ -124,6 +124,8 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                         ],
                       ),
                     ),
+                    data: (wallet) =>
+                        _Saldo(wallet: wallet, oculto: _saldoOculto),
                   ),
                 ),
               ),
@@ -145,10 +147,13 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                 ),
               ),
             ),
-            txAsync.when(
+            movimentos.when(
               loading: () => const SliverToBoxAdapter(
-                child: Center(
-                  child: CircularProgressIndicator(color: AppColors.primary),
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
+                  ),
                 ),
               ),
               error: (_, __) => SliverToBoxAdapter(
@@ -188,7 +193,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                       ),
                     ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 100)),
+            const SliverToBoxAdapter(child: SizedBox(height: 40)),
           ],
         ),
       ),
@@ -266,42 +271,49 @@ class _IconeSacarPix extends StatelessWidget {
   }
 }
 
-class _TransactionTile extends StatelessWidget {
-  final TransactionModel tx;
+class _MovimentoTile extends StatelessWidget {
+  final MovementModel movimento;
 
-  const _TransactionTile({required this.tx});
+  const _MovimentoTile({required this.movimento});
 
   @override
   Widget build(BuildContext context) {
-    final isCredit = tx.isCredito;
+    final credito = movimento.isCredito;
+    final partes = [
+      if (movimento.descricao != null) movimento.descricao!,
+      if (movimento.criadoEm != null)
+        AppFormatters.dateTime(movimento.criadoEm!),
+    ];
     return ListTile(
       leading: Container(
-        width: 42,
-        height: 42,
+        width: 40,
+        height: 40,
         decoration: BoxDecoration(
-          color: isCredit ? AppColors.successLight : AppColors.errorLight,
+          color: AppColors.surfaceVariant,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Icon(
-          isCredit ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
-          color: isCredit ? AppColors.success : AppColors.error,
+          credito ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
+          color: AppColors.textPrimary,
           size: 20,
         ),
       ),
       title: Text(
-        tx.codigoOs ?? tx.tipoLabel,
+        movimento.titulo,
         style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
       ),
       subtitle: Text(
-        tx.criadoEm != null ? AppFormatters.dateTime(tx.criadoEm!) : '',
+        partes.join(' · '),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
       ),
       trailing: Text(
         '${isCredit ? '+' : '-'} ${AppFormatters.currency(tx.valorAbsoluto)}',
         style: TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-          color: isCredit ? AppColors.success : AppColors.error,
+          fontSize: 14,
+          fontWeight: credito ? FontWeight.w700 : FontWeight.w500,
+          color: AppColors.textPrimary,
         ),
       ),
     );

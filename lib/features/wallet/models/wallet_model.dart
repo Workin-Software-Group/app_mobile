@@ -1,3 +1,5 @@
+import '../../../core/utils/data_api.dart';
+
 class WalletModel {
   final double saldo;
   final double saldoBloqueado;
@@ -37,21 +39,15 @@ class TransactionModel {
   final String id;
   final String tipo;
   final double valor;
-  final String status;
   final String? descricao;
   final DateTime? criadoEm;
-  final String? osId;
-  final String? codigoOs;
 
-  const TransactionModel({
+  const MovementModel({
     required this.id,
     required this.tipo,
     required this.valor,
-    required this.status,
     this.descricao,
     this.criadoEm,
-    this.osId,
-    this.codigoOs,
   });
 
   factory TransactionModel.fromJson(Map<String, dynamic> json) {

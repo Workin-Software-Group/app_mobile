@@ -311,6 +311,7 @@ class _ProfileBody extends ConsumerWidget {
                               rotaNovaSolicitacao(
                                 prestadorId: provider.id,
                                 prestadorNome: provider.nome,
+                                categoriasNomes: provider.categorias,
                               ),
                             )
                           : null,

@@ -240,7 +240,9 @@ class _RequestDetailBodyState extends ConsumerState<_RequestDetailBody> {
               Expanded(
                 flex: 2,
                 child: ElevatedButton(
-                  onPressed: () => context.go('/client/orders'),
+                  onPressed: request.status == 'FECHADA'
+                      ? () => context.go('/client/orders')
+                      : null,
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(

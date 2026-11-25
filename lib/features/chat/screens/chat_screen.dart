@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
@@ -173,11 +174,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         'chats',
         widget.chatId,
       ],
-      queryParameters: {'token': token},
     );
 
     try {
-      final canal = WebSocketChannel.connect(uriWebSocket);
+      // Token no cabeçalho: na URL ele ficaria gravado nos logs do servidor.
+      final canal = IOWebSocketChannel.connect(
+        uriWebSocket,
+        headers: {'Authorization': 'Bearer $token'},
+      );
       await canal.ready;
       if (!mounted) {
         await canal.sink.close();
