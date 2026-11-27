@@ -170,6 +170,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 nome: user.nome,
                 tipoConta: widget.isProvider ? 'Prestador' : 'Cliente',
                 fotoUrl: user.fotoPerfil,
+                verificado: user.isVerificado,
+                premium: user.isPremium,
                 onTap: () => context.push('/profile/edit'),
               ),
 

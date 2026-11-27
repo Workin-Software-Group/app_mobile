@@ -10,6 +10,7 @@ void main() {
           'id': 7,
           'nome': '  Maria  ',
           'is_verificado': 1,
+          'is_premium': 1,
         },
         'avaliacao': '4.8',
         'total_avaliacoes': '12',
@@ -35,6 +36,7 @@ void main() {
       expect(provider.tempoRespostaMinutos, 45);
       expect(provider.isAtivo, isFalse);
       expect(provider.isVerificado, isTrue);
+      expect(provider.isPremium, isTrue);
       expect(provider.distanciaKm, 1.25);
       expect(provider.precoFrom, 80);
       expect(provider.fotoCapa, 'https://example.com/capa.jpg');
@@ -58,6 +60,8 @@ void main() {
       expect(provider.avaliacao, 0);
       expect(provider.totalServicos, 0);
       expect(provider.isAtivo, isTrue);
+      expect(provider.isVerificado, isFalse);
+      expect(provider.isPremium, isFalse);
       expect(provider.location, isNull);
       expect(provider.categorias, isEmpty);
       expect(provider.fotoCapa, isNull);

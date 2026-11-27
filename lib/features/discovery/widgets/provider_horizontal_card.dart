@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_colors.dart';
-import '../../../core/widgets/app_avatar.dart';
-import '../../../core/widgets/workin_icon.dart';
+import '../../../core/widgets/foto_com_selos.dart';
 import '../models/provider_model.dart';
 
 class ProviderHorizontalCard extends StatelessWidget {
@@ -57,35 +56,12 @@ class ProviderHorizontalCard extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      AppAvatar(
-                        name: provider.nome,
-                        imageUrl: provider.fotoPerfil,
-                        radius: avatarRadius,
-                      ),
-                      if (provider.isVerificado)
-                        const Positioned(
-                          right: -4,
-                          bottom: -2,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: AppColors.surface,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Padding(
-                              padding: EdgeInsets.all(2),
-                              child: WorkinIcon(
-                                WorkinIcons.seloVerificado,
-                                color: AppColors.primary,
-                                size: 18,
-                                semanticLabel: 'Prestador verificado',
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+                  FotoComSelos(
+                    nome: provider.nome,
+                    fotoUrl: provider.fotoPerfil,
+                    radius: avatarRadius,
+                    verificado: provider.isVerificado,
+                    premium: provider.isPremium,
                   ),
                   const SizedBox(height: _espacoFotoNome),
                   Text(
