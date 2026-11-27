@@ -304,6 +304,7 @@ class _ProfessionalProfileScreenState
                         nome: user?.nome ?? '',
                         fotoPerfil: user?.fotoPerfil,
                         verificado: user?.isVerificado == true,
+                        premium: user?.isPremium == true,
                         fotoCapa: fotoCapaDe(profileAsync.valueOrNull),
                         corFundo: AppColors.background,
                         aoEditarFoto: () => context.push('/profile/edit'),

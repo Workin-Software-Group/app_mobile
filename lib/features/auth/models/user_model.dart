@@ -7,6 +7,7 @@ class UserModel {
   final bool onboardingClienteConcluido;
   final String tipoUsuario;
   final bool isVerificado;
+  final bool isPremium;
   final bool isAtivo;
   final String? fotoPerfil;
   final DateTime? ultimoLogin;
@@ -22,6 +23,7 @@ class UserModel {
     this.onboardingClienteConcluido = false,
     required this.tipoUsuario,
     this.isVerificado = false,
+    this.isPremium = false,
     this.isAtivo = true,
     this.fotoPerfil,
     this.ultimoLogin,
@@ -38,6 +40,7 @@ class UserModel {
     onboardingClienteConcluido: json['onboarding_cliente_concluido'] == true,
     tipoUsuario: json['tipo_usuario']?.toString() ?? 'CLIENTE',
     isVerificado: json['is_verificado'] == true,
+    isPremium: json['is_premium'] == true,
     isAtivo: json['is_ativo'] != false,
     fotoPerfil: json['foto_perfil']?.toString(),
     ultimoLogin: _lerData(json['ultimo_login']),
@@ -58,6 +61,7 @@ class UserModel {
     'onboarding_cliente_concluido': onboardingClienteConcluido,
     'tipo_usuario': tipoUsuario,
     'is_verificado': isVerificado,
+    'is_premium': isPremium,
     'is_ativo': isAtivo,
     'foto_perfil': fotoPerfil,
   };
@@ -91,6 +95,7 @@ class UserModel {
     bool? onboardingClienteConcluido,
     String? fotoPerfil,
     bool? isVerificado,
+    bool? isPremium,
     bool? isAtivo,
   }) => UserModel(
     id: id,
@@ -102,6 +107,7 @@ class UserModel {
         onboardingClienteConcluido ?? this.onboardingClienteConcluido,
     tipoUsuario: tipoUsuario,
     isVerificado: isVerificado ?? this.isVerificado,
+    isPremium: isPremium ?? this.isPremium,
     isAtivo: isAtivo ?? this.isAtivo,
     fotoPerfil: fotoPerfil ?? this.fotoPerfil,
     ultimoLogin: ultimoLogin,

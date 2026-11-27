@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_colors.dart';
-import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/foto_com_selos.dart';
 import '../../../core/utils/formatters.dart';
 import '../models/provider_model.dart';
 
@@ -46,10 +46,12 @@ class ProviderListCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Avatar
-                AppAvatar(
-                  name: provider.nome,
-                  imageUrl: provider.fotoPerfil,
+                FotoComSelos(
+                  nome: provider.nome,
+                  fotoUrl: provider.fotoPerfil,
                   radius: 28,
+                  verificado: provider.isVerificado,
+                  premium: provider.isPremium,
                 ),
                 const SizedBox(width: 12),
 
