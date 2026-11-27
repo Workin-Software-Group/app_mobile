@@ -666,19 +666,37 @@ class _Selos extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!provider.isVerificado) return const SizedBox(height: 16);
+    const padding = EdgeInsets.fromLTRB(20, 14, 20, 16);
+    if (provider.isVerificado) {
+      return const Padding(
+        padding: padding,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: _ChipPerfil(
+            texto: 'Documentos verificados',
+            fundo: AppColors.successLight,
+            corTexto: AppColors.success,
+            icone: Icon(
+              Icons.shield_outlined,
+              size: 14,
+              color: AppColors.success,
+            ),
+          ),
+        ),
+      );
+    }
     return const Padding(
-      padding: EdgeInsets.fromLTRB(20, 14, 20, 16),
+      padding: padding,
       child: Align(
         alignment: Alignment.centerLeft,
         child: _ChipPerfil(
-          texto: 'Documentos verificados',
-          fundo: AppColors.successLight,
-          corTexto: AppColors.success,
+          texto: 'Perfil não verificado',
+          fundo: AppColors.errorLight,
+          corTexto: AppColors.error,
           icone: Icon(
             Icons.shield_outlined,
             size: 14,
-            color: AppColors.success,
+            color: AppColors.error,
           ),
         ),
       ),
