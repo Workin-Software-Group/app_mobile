@@ -7,7 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/midia_url.dart';
-import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/foto_com_selos.dart';
 import '../../../core/widgets/imagem_rede.dart';
 import '../../profile/services/foto_perfil_service.dart';
 import '../providers/provider_profile_provider.dart';
@@ -40,6 +40,7 @@ class CabecalhoCapaPerfil extends StatelessWidget {
   final String? fotoCapa;
   final Uint8List? previaCapa;
   final bool verificado;
+  final bool premium;
   final Color corFundo;
   final double reservaTopo;
   final double margem;
@@ -61,6 +62,7 @@ class CabecalhoCapaPerfil extends StatelessWidget {
     this.fotoCapa,
     this.previaCapa,
     this.verificado = false,
+    this.premium = false,
     this.reservaTopo = 0,
     this.margem = 0,
     this.paddingInferior = 0,
@@ -103,6 +105,7 @@ class CabecalhoCapaPerfil extends StatelessWidget {
       );
     }
 
+    final nomeFoto = nome.isEmpty ? 'P' : nome;
     Widget foto = DecoratedBox(
       decoration: const BoxDecoration(
         color: Colors.white,
@@ -117,17 +120,25 @@ class CabecalhoCapaPerfil extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.all(_bordaFoto),
-        child: AppAvatar(
-          name: nome.isEmpty ? 'P' : nome,
-          imageUrl: fotoPerfil,
+        child: FotoComSelos(
+          nome: nomeFoto,
+          fotoUrl: fotoPerfil,
           radius: _raioFoto,
+          verificado: verificado,
+          premium: premium,
+          verificadoAEsquerda: acaoFoto != null,
         ),
       ),
     );
     if (aoTocarFoto != null) {
+      final rotulo = [
+        'Ver capa do perfil',
+        if (verificado) 'Identidade verificada',
+        if (premium) 'Assinante premium',
+      ].join('. ');
       foto = Semantics(
         button: true,
-        label: 'Ver capa do perfil',
+        label: rotulo,
         excludeSemantics: true,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -189,12 +200,8 @@ class CabecalhoCapaPerfil extends StatelessWidget {
                   ),
                   if (verificado)
                     const Padding(
-                      padding: EdgeInsets.only(left: 6),
-                      child: Icon(
-                        Icons.verified_outlined,
-                        size: 18,
-                        color: AppColors.dark,
-                      ),
+                      padding: EdgeInsets.only(left: 8),
+                      child: _SeloVerificado(),
                     ),
                 ],
               ),
@@ -206,6 +213,36 @@ class CabecalhoCapaPerfil extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Texto ao lado do nome: o selo da foto sozinho não diz que a conta passou no KYC.
+class _SeloVerificado extends StatelessWidget {
+  const _SeloVerificado();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Conta verificada',
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.primaryLight,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          child: Text(
+            'Verificado',
+            style: TextStyle(
+              color: AppColors.primary,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              height: 1.2,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -246,6 +283,7 @@ class EditorCapaProfissional extends ConsumerStatefulWidget {
   final String? fotoPerfil;
   final String? fotoCapa;
   final bool verificado;
+  final bool premium;
   final Color corFundo;
   final VoidCallback aoEditarFoto;
   final Widget? abaixoDoNome;
@@ -258,6 +296,7 @@ class EditorCapaProfissional extends ConsumerStatefulWidget {
     this.fotoPerfil,
     this.fotoCapa,
     this.verificado = false,
+    this.premium = false,
     this.abaixoDoNome,
   });
 
@@ -492,6 +531,7 @@ class _EditorCapaProfissionalState
       fotoCapa: url,
       previaCapa: _previa,
       verificado: widget.verificado,
+      premium: widget.premium,
       corFundo: widget.corFundo,
       rotuloVazio: 'Adicionar capa',
       rotuloCapa: url == null && _previa == null

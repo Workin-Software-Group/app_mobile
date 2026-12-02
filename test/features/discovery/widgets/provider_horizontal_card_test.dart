@@ -62,7 +62,7 @@ void main() {
     expect(icones, contains(WorkinIcons.seloVerificado));
     expect(icones, isNot(contains(WorkinIcons.estrelaCheia)));
     expect(
-      find.bySemanticsLabel(RegExp('Prestador verificado')),
+      find.bySemanticsLabel(RegExp('Identidade verificada')),
       findsOneWidget,
     );
     handle.dispose();

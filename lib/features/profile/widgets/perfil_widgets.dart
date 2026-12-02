@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/constants/app_colors.dart';
-import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/foto_com_selos.dart';
 import '../../../core/widgets/workin_icon.dart';
 import '../utils/proximo_passo.dart';
 
@@ -12,12 +12,16 @@ class CabecalhoPerfil extends StatelessWidget {
     required this.nome,
     required this.tipoConta,
     this.fotoUrl,
+    this.verificado = false,
+    this.premium = false,
     this.onTap,
   });
 
   final String nome;
   final String tipoConta;
   final String? fotoUrl;
+  final bool verificado;
+  final bool premium;
   final VoidCallback? onTap;
 
   @override
@@ -28,14 +32,7 @@ class CabecalhoPerfil extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
         child: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(2),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.border),
-              ),
-              child: AppAvatar(name: nome, imageUrl: fotoUrl, radius: 36),
-            ),
+            _foto(),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -66,6 +63,25 @@ class CabecalhoPerfil extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _foto() {
+    final foto = FotoComSelos(
+      nome: nome,
+      fotoUrl: fotoUrl,
+      radius: 36,
+      verificado: verificado,
+      premium: premium,
+    );
+    if (premium) return foto;
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.border),
+      ),
+      child: foto,
     );
   }
 }

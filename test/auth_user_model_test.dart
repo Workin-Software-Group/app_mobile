@@ -17,6 +17,7 @@ void main() {
         isTrue,
       );
       expect(UserModel.fromJson({}).onboardingClienteConcluido, isFalse);
+      expect(UserModel.fromJson({}).isPremium, isFalse);
     });
 
     test('interpreta dados válidos e ignora datas com tipo inesperado', () {
@@ -26,6 +27,7 @@ void main() {
         'email': 'ana@example.com',
         'tipo_usuario': 'AMBOS',
         'is_verificado': true,
+        'is_premium': true,
         'ultimo_login': '2026-07-28T10:30:00Z',
         'criado_em': 123,
       });
@@ -33,6 +35,11 @@ void main() {
       expect(usuario.id, '42');
       expect(usuario.isAmbos, isTrue);
       expect(usuario.isVerificado, isTrue);
+      expect(usuario.isPremium, isTrue);
+      expect(
+        UserModel.fromJson(usuario.copyWith().toJson()).isPremium,
+        isTrue,
+      );
       expect(usuario.ultimoLogin, DateTime.utc(2026, 7, 28, 10, 30));
       expect(usuario.criadoEm, isNull);
     });

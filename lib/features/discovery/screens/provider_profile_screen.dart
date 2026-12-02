@@ -392,6 +392,7 @@ class _Header extends StatelessWidget {
             fotoPerfil: provider.fotoPerfil,
             fotoCapa: temCapa ? capa : null,
             verificado: provider.isVerificado,
+            premium: provider.isPremium,
             corFundo: AppColors.surface,
             reservaTopo: topPad,
             margem: 20,
@@ -665,62 +666,78 @@ class _Selos extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final itens = <(Widget?, String)>[
-      if (provider.isVerificado)
-        (
-          const Icon(
-            Icons.shield_outlined,
-            size: 14,
-            color: AppColors.textPrimary,
+    const padding = EdgeInsets.fromLTRB(20, 14, 20, 16);
+    if (provider.isVerificado) {
+      return const Padding(
+        padding: padding,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: _ChipPerfil(
+            texto: 'Documentos verificados',
+            fundo: AppColors.successLight,
+            corTexto: AppColors.success,
+            icone: Icon(
+              Icons.shield_outlined,
+              size: 14,
+              color: AppColors.success,
+            ),
           ),
-          'Documentos verificados',
         ),
-      for (final c in provider.categorias)
-        (
-          WorkinIcon(
-            iconeDaCategoria(c),
-            size: 14,
-            color: AppColors.textPrimary,
-          ),
-          c,
-        ),
-    ];
-    if (itens.isEmpty) return const SizedBox(height: 16);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+      );
+    }
+    return const Padding(
+      padding: padding,
       child: Align(
         alignment: Alignment.centerLeft,
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final (icone, texto) in itens)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceVariant,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (icone != null) ...[icone, const SizedBox(width: 6)],
-                    Text(
-                      texto,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
+        child: _ChipPerfil(
+          texto: 'Perfil não verificado',
+          fundo: AppColors.errorLight,
+          corTexto: AppColors.error,
+          icone: Icon(
+            Icons.shield_outlined,
+            size: 14,
+            color: AppColors.error,
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _ChipPerfil extends StatelessWidget {
+  const _ChipPerfil({
+    required this.texto,
+    this.icone,
+    this.fundo = AppColors.surfaceVariant,
+    this.corTexto = AppColors.textPrimary,
+  });
+
+  final String texto;
+  final Widget? icone;
+  final Color fundo;
+  final Color corTexto;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: fundo,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icone != null) ...[icone!, const SizedBox(width: 6)],
+          Text(
+            texto,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: corTexto,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -991,7 +1008,11 @@ class _MetricItem extends StatelessWidget {
               ),
               if (star) ...[
                 const SizedBox(width: 3),
-                const Icon(Icons.star_rounded, size: 15),
+                const Icon(
+                  Icons.star_rounded,
+                  size: 15,
+                  color: Color(0xFFF5B400),
+                ),
               ],
             ],
           ),

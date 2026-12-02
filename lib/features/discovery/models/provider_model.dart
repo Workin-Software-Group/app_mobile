@@ -103,6 +103,7 @@ class ProviderModel {
   final double? precoFrom;
   final LatLng? location;
   final bool isVerificado;
+  final bool isPremium;
   final List<String> categorias;
   final List<AreaAtendimento> areas;
 
@@ -126,6 +127,7 @@ class ProviderModel {
     this.precoFrom,
     this.location,
     this.isVerificado = false,
+    this.isPremium = false,
     this.categorias = const [],
     this.areas = const [],
   });
@@ -157,6 +159,7 @@ class ProviderModel {
       precoFrom: _asNullableDouble(json['preco_from']),
       location: _parseLocation(json),
       isVerificado: _asBool(usuario?['is_verificado'] ?? json['is_verificado']),
+      isPremium: _asBool(usuario?['is_premium'] ?? json['is_premium']),
       categorias: _categoriasAtuacao(json),
       areas: _areasAtendimento(json, publicadas.areas),
     );

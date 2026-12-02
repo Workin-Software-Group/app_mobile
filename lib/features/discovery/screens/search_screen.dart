@@ -5,7 +5,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/categoria_icone.dart';
 import '../../../core/utils/texto.dart';
-import '../../../core/widgets/app_avatar.dart';
+import '../../../core/widgets/foto_com_selos.dart';
 import '../../../core/widgets/voice_input_button.dart';
 import '../../../core/widgets/workin_icon.dart';
 import '../../auth/providers/auth_provider.dart';
@@ -1036,10 +1036,12 @@ class _SearchIACard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (provider != null)
-                  AppAvatar(
-                    name: provider!.nome,
-                    imageUrl: provider!.fotoPerfil,
+                  FotoComSelos(
+                    nome: provider!.nome,
+                    fotoUrl: provider!.fotoPerfil,
                     radius: 24,
+                    verificado: provider!.isVerificado,
+                    premium: provider!.isPremium,
                   )
                 else
                   Container(
