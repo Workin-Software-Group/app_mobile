@@ -32,6 +32,7 @@ import '../../features/profile/screens/platform_settings_screen.dart';
 import '../../features/profile/screens/central_ajuda_screen.dart';
 import '../../features/profile/screens/client_basic_profile_screen.dart';
 import '../../features/profile/screens/client_public_profile_screen.dart';
+import '../../features/providers/screens/certificados_screen.dart';
 import '../../features/providers/screens/professional_profile_screen.dart';
 import '../../features/providers/screens/provider_documents_screen.dart';
 import '../../features/requests/screens/create_request_screen.dart';
@@ -318,6 +319,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/provider/professional-profile/portfolio',
         builder: (_, _) => const ProfessionalPortfolioScreen(),
+      ),
+      GoRoute(
+        path: '/provider/professional-profile/certificates',
+        builder: (_, _) => const CertificadosScreen(),
       ),
       GoRoute(
         path: '/provider/professional-profile/reviews',
