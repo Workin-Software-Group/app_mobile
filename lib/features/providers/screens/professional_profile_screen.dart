@@ -631,6 +631,8 @@ class _ManagementHub extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final services = ref.watch(professionalServicesProvider);
     final portfolio = ref.watch(professionalPortfolioProvider);
+    final usuarioId = ref.watch(currentUserProvider.select((user) => user?.id));
+    final certificados = ref.watch(professionalCertificatesProvider(usuarioId));
     final reviews = ref.watch(professionalReviewsProvider);
     final reviewCount = reviews.valueOrNull?['summary'] is Map
         ? (reviews.valueOrNull!['summary'] as Map)['total']
@@ -669,6 +671,13 @@ class _ManagementHub extends ConsumerWidget {
           onTap: () => context.push('/provider/professional-profile/portfolio'),
         ),
         _ManagementCard(
+          icon: Icons.workspace_premium_outlined,
+          title: 'Certificados',
+          subtitle: _certificadosLabel(certificados),
+          onTap: () =>
+              context.push('/provider/professional-profile/certificates'),
+        ),
+        _ManagementCard(
           icon: Icons.star_outline_rounded,
           title: 'Avaliações',
           subtitle: reviews.isLoading
@@ -693,6 +702,27 @@ class _ManagementHub extends ConsumerWidget {
     final count = value.valueOrNull?.length ?? 0;
     if (count == 0) return empty;
     return '$count ${count == 1 ? singular : plural}';
+  }
+
+  static String _certificadosLabel(
+    AsyncValue<List<Map<String, dynamic>>> value,
+  ) {
+    if (value.isLoading) return 'Carregando...';
+    if (value.hasError) return 'Toque para tentar novamente';
+    final itens = value.valueOrNull ?? const <Map<String, dynamic>>[];
+    final aprovados = itens.where((item) => item['status'] == 'APROVADO').length;
+    final pendentes = itens.where((item) => item['status'] == 'PENDENTE').length;
+    if (aprovados == 0 && pendentes == 0) {
+      final recusados = itens.where((item) => item['status'] == 'RECUSADO').length;
+      if (recusados > 0) return 'Recusado — toque para reenviar';
+      return 'Nenhum certificado enviado';
+    }
+    final partes = <String>[
+      if (aprovados > 0)
+        '$aprovados ${aprovados == 1 ? 'aprovado' : 'aprovados'}',
+      if (pendentes > 0) '$pendentes em análise',
+    ];
+    return partes.join(' · ');
   }
 }
 

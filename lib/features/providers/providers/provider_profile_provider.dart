@@ -1,11 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../services/provider_response_parser.dart';
 
 final providerProfileProvider = FutureProvider<Map<String, dynamic>>((
   ref,
 ) async {
+  final usuarioId = ref.watch(currentUserProvider.select((user) => user?.id));
+  if (usuarioId == null) return const {};
   final res = await ApiClient.dio.get('/providers/me');
   return parseProviderMap(res.data);
 });
@@ -37,6 +40,16 @@ final professionalServicesProvider = FutureProvider<List<Map<String, dynamic>>>(
     }
   },
 );
+
+final professionalCertificatesProvider = FutureProvider.autoDispose
+    .family<List<Map<String, dynamic>>, String?>((ref, usuarioId) async {
+      final usuarioAtualId = ref.watch(
+        currentUserProvider.select((user) => user?.id),
+      );
+      if (usuarioId == null || usuarioId != usuarioAtualId) return const [];
+      final res = await ApiClient.dio.get('/certificados/me');
+      return parseProviderList(res.data, 'certificados');
+    });
 
 final professionalPortfolioProvider =
     FutureProvider<List<Map<String, dynamic>>>((ref) async {

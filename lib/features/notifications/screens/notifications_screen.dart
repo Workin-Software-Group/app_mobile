@@ -363,6 +363,16 @@ class _NotifTile extends StatelessWidget {
       AppColors.errorLight,
       AppColors.error,
     ),
+    'CERTIFICADO_APROVADO' => (
+      Icons.workspace_premium_rounded,
+      AppColors.successLight,
+      AppColors.success,
+    ),
+    'CERTIFICADO_RECUSADO' => (
+      Icons.workspace_premium_outlined,
+      AppColors.errorLight,
+      AppColors.error,
+    ),
     'DISPUTA_ABERTA' => (
       Icons.gavel_rounded,
       AppColors.errorLight,
@@ -398,6 +408,8 @@ class _NotifTile extends StatelessWidget {
         context.push('/disputes/$id');
       case 'verificacao':
         context.push('/onboarding/kyc');
+      case 'certificado':
+        context.push('/provider/professional-profile/certificates');
     }
   }
 }

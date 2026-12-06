@@ -105,6 +105,7 @@ class ProviderModel {
   final bool isVerificado;
   final bool isPremium;
   final List<String> categorias;
+  final List<String> certificados;
   final List<AreaAtendimento> areas;
 
   const ProviderModel({
@@ -129,6 +130,7 @@ class ProviderModel {
     this.isVerificado = false,
     this.isPremium = false,
     this.categorias = const [],
+    this.certificados = const [],
     this.areas = const [],
   });
 
@@ -161,6 +163,7 @@ class ProviderModel {
       isVerificado: _asBool(usuario?['is_verificado'] ?? json['is_verificado']),
       isPremium: _asBool(usuario?['is_premium'] ?? json['is_premium']),
       categorias: _categoriasAtuacao(json),
+      certificados: _certificadosAprovados(json['certificados']),
       areas: _areasAtendimento(json, publicadas.areas),
     );
   }
@@ -220,6 +223,22 @@ class ProviderModel {
   static List<String> _asStringList(Object? value) => value is List
       ? value.map(_asNullableString).whereType<String>().toList(growable: false)
       : const [];
+
+  static List<String> _certificadosAprovados(Object? value) {
+    if (value is! List) return const [];
+    final nomes = <String>[];
+    for (final item in value) {
+      final nome = item is Map
+          ? _asNullableString(item['categoria'] ?? item['nome'])
+          : _asNullableString(item);
+      if (nome == null) continue;
+      final repetido = nomes.any(
+        (atual) => atual.toLowerCase() == nome.toLowerCase(),
+      );
+      if (!repetido) nomes.add(nome);
+    }
+    return List<String>.unmodifiable(nomes);
+  }
 
   static List<String> _categoriasAtuacao(Map<String, dynamic> json) {
     final nomes = <String>[];

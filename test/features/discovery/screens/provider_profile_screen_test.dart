@@ -168,7 +168,17 @@ void main() {
             Response(
               requestOptions: options,
               statusCode: 200,
-              data: const {'data': []},
+              data: {
+                'data': options.path == '/services'
+                    ? [
+                        {
+                          'id': 'servico',
+                          'titulo': 'Visita técnica',
+                          'preco_base': 180,
+                        },
+                      ]
+                    : [],
+              },
             ),
           );
         },
@@ -195,6 +205,9 @@ void main() {
               nome: 'Oliver Bennet',
               fotoCapa: 'https://example.invalid/capa.jpg',
               categorias: ['Eletricista'],
+              certificados: [
+                'Instalação e manutenção de sistemas de refrigeração industrial',
+              ],
             ),
           ),
           addressesProvider.overrideWith((_) async => []),
@@ -204,6 +217,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Oliver Bennet'), findsOneWidget);
+    expect(find.textContaining('Certificado · Instalação'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.tap(find.bySemanticsLabel('Ver capa do perfil'));
     await tester.pumpAndSettle();
