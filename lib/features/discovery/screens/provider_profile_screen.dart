@@ -136,6 +136,7 @@ class _ServicoPerfil {
     required this.precoLabel,
     this.tituloOriginal,
     this.categoriaId,
+    this.certificado = false,
   });
 
   factory _ServicoPerfil.fromJson(Map<String, dynamic> service) {
@@ -152,6 +153,7 @@ class _ServicoPerfil {
       precoLabel: maxPrice > minPrice && minPrice > 0
           ? '${AppFormatters.currency(minPrice)} – ${AppFormatters.currency(maxPrice)}'
           : AppFormatters.currency(minPrice),
+      certificado: service['certificado'] == true,
     );
   }
 
@@ -160,6 +162,7 @@ class _ServicoPerfil {
   final String? categoriaId;
   final String descricao;
   final String precoLabel;
+  final bool certificado;
 }
 
 class _FotoPortfolio {
@@ -666,38 +669,47 @@ class _Selos extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const padding = EdgeInsets.fromLTRB(20, 14, 20, 16);
-    if (provider.isVerificado) {
-      return const Padding(
-        padding: padding,
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: _ChipPerfil(
-            texto: 'Documentos verificados',
-            fundo: AppColors.successLight,
-            corTexto: AppColors.success,
-            icone: Icon(
-              Icons.shield_outlined,
-              size: 14,
-              color: AppColors.success,
-            ),
-          ),
-        ),
-      );
-    }
-    return const Padding(
-      padding: padding,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: _ChipPerfil(
-          texto: 'Perfil não verificado',
-          fundo: AppColors.errorLight,
-          corTexto: AppColors.error,
-          icone: Icon(
-            Icons.shield_outlined,
-            size: 14,
-            color: AppColors.error,
-          ),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            provider.isVerificado
+                ? const _ChipPerfil(
+                    texto: 'Documentos verificados',
+                    fundo: AppColors.successLight,
+                    corTexto: AppColors.success,
+                    icone: Icon(
+                      Icons.shield_outlined,
+                      size: 14,
+                      color: AppColors.success,
+                    ),
+                  )
+                : const _ChipPerfil(
+                    texto: 'Perfil não verificado',
+                    fundo: AppColors.errorLight,
+                    corTexto: AppColors.error,
+                    icone: Icon(
+                      Icons.shield_outlined,
+                      size: 14,
+                      color: AppColors.error,
+                    ),
+                  ),
+            for (final nome in provider.certificados)
+              _ChipPerfil(
+                texto: 'Certificado · $nome',
+                fundo: AppColors.successLight,
+                corTexto: AppColors.success,
+                icone: const Icon(
+                  Icons.workspace_premium_outlined,
+                  size: 14,
+                  color: AppColors.success,
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -729,12 +741,14 @@ class _ChipPerfil extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icone != null) ...[icone!, const SizedBox(width: 6)],
-          Text(
-            texto,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: corTexto,
+          Flexible(
+            child: Text(
+              texto,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: corTexto,
+              ),
             ),
           ),
         ],
@@ -1151,6 +1165,27 @@ class _ServiceCard extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
+                  if (service.certificado) ...[
+                    const SizedBox(height: 4),
+                    const Row(
+                      children: [
+                        Icon(
+                          Icons.workspace_premium_outlined,
+                          size: 14,
+                          color: AppColors.success,
+                        ),
+                        SizedBox(width: 4),
+                        Text(
+                          'Certificado',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.success,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   if (service.descricao.trim().isNotEmpty) ...[
                     const SizedBox(height: 3),
                     Text(
