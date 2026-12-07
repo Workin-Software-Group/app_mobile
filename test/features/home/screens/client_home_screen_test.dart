@@ -180,6 +180,11 @@ void main() {
     expect(find.text('Workin IA'), findsOneWidget);
     expect(find.widgetWithText(TextField, query), findsOneWidget);
     expect(find.text(query), findsWidgets);
+
+    await tester.tap(find.byTooltip('Fechar resposta da IA'));
+    await tester.pumpAndSettle();
+    expect(find.text('Workin IA'), findsNothing);
+    expect(find.widgetWithText(TextField, ''), findsOneWidget);
   });
 
   testWidgets('prestador recomendado pela IA abre o perfil ao toque', (
@@ -234,7 +239,7 @@ void main() {
     expect(find.text('Perfil aberto: provider-1'), findsOneWidget);
   });
 
-  testWidgets('IA mostra os prestadores em lista horizontal', (tester) async {
+  testWidgets('IA mostra cidade e certificado do prestador', (tester) async {
     tester.view.physicalSize = const Size(360, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -249,7 +254,9 @@ void main() {
         fotoPerfil: 'https://example.com/p$index.jpg',
         distanciaKm: index.toDouble(),
         cidade: 'São Paulo',
+        estado: 'SP',
         categorias: const ['Eletricista'],
+        certificados: index == 0 ? const ['Eletricista'] : const [],
       ),
     );
 
@@ -284,21 +291,18 @@ void main() {
       find.descendant(of: resultados, matching: find.text('Prestador 1')),
       findsOneWidget,
     );
+    expect(find.text('São Paulo · SP'), findsWidgets);
+    expect(find.text('Certificado em Eletricista'), findsOneWidget);
+    expect(find.text('Sem certificado'), findsWidgets);
     expect(find.text('Prestador 12'), findsNothing);
     expect(find.textContaining('Ver mais'), findsNothing);
 
-    await tester.ensureVisible(resultados);
-    await tester.pumpAndSettle();
     final listaFinder = find.descendant(
       of: resultados,
-      matching: find.byType(ListView),
+      matching: find.byType(Scrollable),
     );
-    for (var i = 0; i < 8; i++) {
-      await tester.drag(listaFinder, const Offset(-280, 0));
-      await tester.pump();
-    }
     final ultimo = find.text('Prestador 12');
-    await tester.ensureVisible(ultimo);
+    await tester.scrollUntilVisible(ultimo, 240, scrollable: listaFinder);
     await tester.pumpAndSettle();
     expect(ultimo, findsOneWidget);
     await tester.tap(ultimo);

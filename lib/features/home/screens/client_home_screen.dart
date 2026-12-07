@@ -8,6 +8,7 @@ import '../../../core/widgets/kyc_banner.dart';
 import '../../../core/widgets/voice_input_button.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../notifications/widgets/notification_bell_icon.dart';
+import '../../discovery/widgets/ai_prestador_card.dart';
 import '../../discovery/widgets/ai_search_processing_view.dart';
 import '../../discovery/widgets/provider_horizontal_card.dart';
 import '../../discovery/widgets/ai_response_text.dart';
@@ -144,6 +145,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
               scope: 'home',
             ),
             estado: local.estado,
+            cidade: local.cidade,
           );
       if (!mounted || searchId != _aiSearchId) return;
       final response = result.response.trim();
@@ -163,6 +165,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
 
   void _closeAiSearch() {
     _aiSearchId++;
+    _searchController.clear();
     _aiState.value = const _AiHomeState();
   }
 
@@ -712,11 +715,7 @@ class _AiProviderSuggestions extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       key: const ValueKey('ai-provider-results'),
-      width: double.infinity,
-      height: ProviderHorizontalCard.alturaNaLista(
-        context,
-        paddingInferior: 0,
-      ),
+      height: AiPrestadorCard.altura,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         primary: false,
@@ -725,9 +724,12 @@ class _AiProviderSuggestions extends StatelessWidget {
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (_, index) {
           final provider = providers[index];
-          return ProviderHorizontalCard(
-            key: ValueKey(provider.id),
-            provider: provider,
+          return SizedBox(
+            width: AiPrestadorCard.largura,
+            child: AiPrestadorCard(
+              key: ValueKey(provider.id),
+              provider: provider,
+            ),
           );
         },
       ),

@@ -4,6 +4,7 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/widgets/foto_com_selos.dart';
 import '../../../core/utils/formatters.dart';
 import '../models/provider_model.dart';
+import 'ai_prestador_card.dart';
 
 String _localDoPrestador(ProviderModel provider) {
   final cidade = provider.cidade?.trim() ?? '';
@@ -145,7 +146,12 @@ class ProviderListCard extends StatelessWidget {
                           color: AppColors.textSecondary,
                         ),
                       ),
-                      if (_localDoPrestador(provider).isNotEmpty)
+                      if (isAiSuggested)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: PrestadorIaSelos(provider: provider),
+                        )
+                      else if (_localDoPrestador(provider).isNotEmpty)
                         Text(
                           _localDoPrestador(provider),
                           maxLines: 1,
