@@ -124,6 +124,8 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
 
   Future<void> _searchWithAi(String query) async {
     if (query.isEmpty) return;
+    final atual = _aiState.value;
+    if (atual.loading && atual.query == query) return;
     final searchId = ++_aiSearchId;
     _aiState.value = _AiHomeState(loading: true, query: query);
 
@@ -138,14 +140,15 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
         return;
       }
       final result =
-          await (widget.aiProviderSearch ?? _searchIA.searchProviders)(
+          await (widget.aiProviderSearch ?? _searchIA.searchProvidersComFallback)(
             message: query,
             sessionId: buildSearchIASessionId(
               ref.read(authProvider).user?.id,
               scope: 'home',
             ),
+            // Mesma regra da tela de busca: filtra pelo estado do cadastro.
+            // Cidade só entra quando o usuário escolhe nos filtros.
             estado: local.estado,
-            cidade: local.cidade,
           );
       if (!mounted || searchId != _aiSearchId) return;
       final response = result.response.trim();

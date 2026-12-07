@@ -221,7 +221,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       if (!mounted || serial != _searchSerial) return;
       final params = <String, dynamic>{
         'limit': 20,
-        if (query.isNotEmpty) 'q': query,
+        'q': ?SearchIAService.termoParaBuscaRest(query),
         if (categorias.isNotEmpty) 'categoria': categorias.join(','),
         if (_filters.minAvaliacao > 0) 'min_avaliacao': _filters.minAvaliacao,
         if (_filters.precoRange.start > 0)
@@ -229,8 +229,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         if (_filters.precoRange.end < 1000)
           'preco_max': _filters.precoRange.end,
         'estado': _filters.estado,
-        if (_filters.cidade != null && _filters.cidade!.isNotEmpty)
-          'cidade': _filters.cidade,
+        'cidade': ?capitalizarCidade(_filters.cidade),
         'order_by': _filters.orderBy,
       };
       final res = await ApiClient.dio.get(
