@@ -5,6 +5,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'core/constants/app_theme.dart';
 import 'core/router/app_router.dart';
 import 'features/auth/providers/auth_provider.dart';
+import 'features/notifications/services/agenda_reminder_scheduler.dart';
 import 'features/notifications/services/push_service.dart';
 
 void main() async {
@@ -26,6 +27,15 @@ void main() async {
       }
     },
   );
+  await AgendaReminderScheduler.instance.init(
+    onAbrirAgenda: (isProvider) {
+      if (container.read(isAuthenticatedProvider)) {
+        container
+            .read(routerProvider)
+            .go(isProvider ? '/provider/schedule' : '/client/schedule');
+      }
+    },
+  );
   runApp(UncontrolledProviderScope(container: container, child: const WorkinApp()));
 }
 
@@ -34,6 +44,7 @@ class WorkinApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(agendaReminderSyncProvider, (_, _) {});
     final router = ref.watch(routerProvider);
     return MaterialApp.router(
       title: 'Workin',

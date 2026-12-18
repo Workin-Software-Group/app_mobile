@@ -6,6 +6,9 @@ class OrderModel {
   final String status;
   final double valorFinal;
   final DateTime? dataAgendada;
+  final DateTime? dataAtendimento;
+  final String? horaAtendimento;
+  final DateTime? inicioAtendimento;
   final DateTime? dataInicio;
   final DateTime? dataFim;
   final String? clienteNome;
@@ -35,6 +38,9 @@ class OrderModel {
     required this.status,
     required this.valorFinal,
     this.dataAgendada,
+    this.dataAtendimento,
+    this.horaAtendimento,
+    this.inicioAtendimento,
     this.dataInicio,
     this.dataFim,
     this.clienteNome,
@@ -73,6 +79,9 @@ class OrderModel {
             json['agendado_em'],
       ),
       dataInicio: _asDateTime(json['data_inicio']),
+      dataAtendimento: DateTime.tryParse(_asString(json['data_atendimento'])),
+      horaAtendimento: _asNullableString(json['hora_atendimento']),
+      inicioAtendimento: _asDateTime(json['inicio_atendimento']),
       dataFim: _asDateTime(json['data_fim']),
       duracaoMinutos: _asDuracaoMinutos(json),
       clienteNome: _asNullableString(cliente?['nome']),
@@ -112,6 +121,9 @@ class OrderModel {
     status: novoStatus,
     valorFinal: valorFinal,
     dataAgendada: dataAgendada,
+    dataAtendimento: dataAtendimento,
+    horaAtendimento: horaAtendimento,
+    inicioAtendimento: inicioAtendimento,
     dataInicio: dataInicio,
     dataFim: dataFim,
     clienteNome: clienteNome,

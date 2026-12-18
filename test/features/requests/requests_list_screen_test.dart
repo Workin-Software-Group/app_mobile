@@ -13,6 +13,8 @@ RequestModel _req(
   DateTime criadoEm, {
   int? propostas,
   String urgencia = 'BAIXA',
+  DateTime? dataAtendimento,
+  String? horaAtendimento,
 }) => RequestModel(
   id: id,
   titulo: titulo,
@@ -26,6 +28,8 @@ RequestModel _req(
   status: status,
   clienteId: 'u',
   criadoEm: criadoEm,
+  dataAtendimento: dataAtendimento,
+  horaAtendimento: horaAtendimento,
   totalPropostas: propostas,
 );
 
@@ -106,6 +110,21 @@ void main() {
     await tester.tap(find.text('Ver propostas (3)'));
     await tester.pumpAndSettle();
     expect(find.text('detalhe:1'), findsOneWidget);
+  });
+
+  testWidgets('card aberto com data mostra o selo no topo', (tester) async {
+    await _montar(tester, [
+      _req(
+        '4',
+        'Instalar ar',
+        'ABERTA',
+        _d1,
+        dataAtendimento: DateTime(2027, 1, 12),
+        horaAtendimento: '14:00',
+      ),
+    ]);
+    expect(find.text('12/01 · 14:00'), findsOneWidget);
+    expect(find.text(rotuloDoDia(DateTime(2027, 1, 12))), findsOneWidget);
   });
 
   testWidgets('sem solicitações: estado vazio com "Criar solicitação"', (

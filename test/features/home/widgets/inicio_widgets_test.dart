@@ -59,7 +59,28 @@ void main() {
     await tester.tap(find.byTooltip('Meu perfil'));
     await tester.tap(find.text('R. Blair Belão, 172'));
     await tester.tap(find.byTooltip('Notificações'));
+    expect(find.byTooltip('Agenda'), findsNothing);
     expect(toques, ['perfil', 'endereco', 'notificacoes']);
+  });
+
+  testWidgets('topo mostra agenda ao lado do sino', (tester) async {
+    final toques = <String>[];
+    await tester.pumpWidget(
+      _app(
+        TopoInicio(
+          nome: 'Fabricio Trova',
+          linha1: 'Boa noite, Fabricio',
+          linha2: 'R. Blair Belão, 172',
+          onPerfil: () {},
+          onAgenda: () => toques.add('agenda'),
+          onNotificacoes: () => toques.add('notificacoes'),
+          sino: const SizedBox(width: 20, height: 20),
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Agenda'));
+    await tester.tap(find.byTooltip('Notificações'));
+    expect(toques, ['agenda', 'notificacoes']);
   });
 
   testWidgets('topo sem ação na linha principal não mostra a seta', (

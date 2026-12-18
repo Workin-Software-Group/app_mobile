@@ -11,19 +11,22 @@ class PilulasFiltro<T> extends StatelessWidget {
     required this.selecionada,
     required this.onSelecionar,
     this.selectedColor,
+    this.compacto = false,
   });
 
   final List<(T, String)> opcoes;
   final T selecionada;
   final ValueChanged<T> onSelecionar;
+
   /// Cor do fundo da pílula selecionada. Padrão: preto (AppColors.dark).
   final Color? selectedColor;
+  final bool compacto;
 
   @override
   Widget build(BuildContext context) {
     final cor = selectedColor ?? AppColors.dark;
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: EdgeInsets.all(compacto ? 2 : 4),
       decoration: BoxDecoration(
         color: AppColors.surfaceVariant,
         borderRadius: BorderRadius.circular(999),
@@ -38,6 +41,7 @@ class PilulasFiltro<T> extends StatelessWidget {
                 rotulo: rotulo,
                 selecionada: valor == selecionada,
                 selectedColor: cor,
+                compacto: compacto,
                 onTap: () => onSelecionar(valor),
               ),
           ],
@@ -53,12 +57,14 @@ class _Pilula extends StatelessWidget {
     required this.selecionada,
     required this.selectedColor,
     required this.onTap,
+    this.compacto = false,
   });
 
   final String rotulo;
   final bool selecionada;
   final Color selectedColor;
   final VoidCallback onTap;
+  final bool compacto;
 
   @override
   Widget build(BuildContext context) {
@@ -72,11 +78,14 @@ class _Pilula extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+            padding: EdgeInsets.symmetric(
+              horizontal: compacto ? 10 : 16,
+              vertical: compacto ? 5 : 9,
+            ),
             child: Text(
               rotulo,
               style: TextStyle(
-                fontSize: 14,
+                fontSize: compacto ? 12 : 14,
                 fontWeight: FontWeight.w600,
                 color: selecionada ? Colors.white : AppColors.textSecondary,
               ),
@@ -224,6 +233,7 @@ class CardSolicitacao extends StatelessWidget {
     this.acoes = const [],
     this.avatar,
     this.rodape,
+    this.destaque,
   });
 
   final WorkinIcons icone;
@@ -240,6 +250,7 @@ class CardSolicitacao extends StatelessWidget {
 
   /// Linha pequena no fim do conteúdo (ex.: código da OS).
   final String? rodape;
+  final Widget? destaque;
 
   @override
   Widget build(BuildContext context) {
@@ -268,6 +279,7 @@ class CardSolicitacao extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       avatar ??
                           Container(
@@ -327,6 +339,10 @@ class CardSolicitacao extends StatelessWidget {
                           ],
                         ),
                       ),
+                      if (destaque case final seloData?) ...[
+                        const SizedBox(width: 8),
+                        Flexible(child: seloData),
+                      ],
                     ],
                   ),
                   if (descricao != null && descricao!.isNotEmpty) ...[

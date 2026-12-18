@@ -9,6 +9,8 @@ import '../../../core/utils/navegacao.dart';
 import '../../../core/utils/kyc_guard.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../orders/screens/orders_list_screen.dart';
+import '../../requests/widgets/data_atendimento_badge.dart';
+import '../../schedule/providers/schedule_provider.dart';
 import '../models/proposal_model.dart';
 import '../services/proposal_response_parser.dart';
 import '../../../core/widgets/voice_input_button.dart';
@@ -92,6 +94,7 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
               'AGUARDANDO_AGENDAMENTO,AGUARDANDO_PAGAMENTO,PAGAMENTO_CONFIRMADO,AGENDADO,EM_ANDAMENTO,CONCLUIDO,EM_DISPUTA',
         )),
       );
+      ref.invalidate(clientRequestedEventsProvider);
       if (mounted) {
         // A OS nasce aguardando agendamento: o prestador marca a data e só
         // então o cliente paga. Os dois vão para o detalhe da OS.
@@ -116,8 +119,8 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
         if (mounted) await showKycRequiredDialog(context);
       } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Nao foi possivel aceitar a proposta.'),
+          SnackBar(
+            content: Text(ApiException.fromDio(e).message),
             backgroundColor: AppColors.error,
           ),
         );
@@ -185,11 +188,11 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
           'mensagem': _msgCtrl.text.trim(),
         },
       );
-    } catch (_) {
+    } on DioException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Nao foi possivel enviar a contraproposta.'),
+          SnackBar(
+            content: Text(ApiException.fromDio(e).message),
             backgroundColor: AppColors.error,
           ),
         );
@@ -303,6 +306,14 @@ class _NegotiationScreenState extends ConsumerState<NegotiationScreen> {
 
           return Column(
             children: [
+              if (latest.dataAtendimento case final data?)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: DataAtendimentoBadge(
+                    data: data,
+                    hora: latest.horaAtendimento,
+                  ),
+                ),
               // ── Banner "Sua vez de responder" ───────────
               if (isMyTurn)
                 _TurnBanner(

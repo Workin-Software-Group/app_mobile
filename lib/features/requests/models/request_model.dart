@@ -17,6 +17,8 @@ class RequestModel {
   final String? clienteNome;
   final String? clienteFoto;
   final DateTime? criadoEm;
+  final DateTime? dataAtendimento;
+  final String? horaAtendimento;
   final int? totalPropostas;
   final String? minhaPropostaId;
   final List<String> fotos;
@@ -38,6 +40,8 @@ class RequestModel {
     this.clienteNome,
     this.clienteFoto,
     this.criadoEm,
+    this.dataAtendimento,
+    this.horaAtendimento,
     this.totalPropostas,
     this.minhaPropostaId,
     this.fotos = const [],
@@ -67,6 +71,8 @@ class RequestModel {
       clienteNome: _asNullableString(cliente?['nome']),
       clienteFoto: _asNullableString(cliente?['foto_perfil']),
       criadoEm: _asDateTime(json['criado_em']),
+      dataAtendimento: DateTime.tryParse(_asString(json['data_atendimento'])),
+      horaAtendimento: _asNullableString(json['hora_atendimento']),
       totalPropostas: _asNullableInt(json['total_propostas']),
       minhaPropostaId: _asNullableString(minhaProposta?['id']),
       fotos: [

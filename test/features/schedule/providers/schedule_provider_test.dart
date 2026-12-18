@@ -130,4 +130,34 @@ void main() {
     expect(porDia.keys, [DateTime(2026, 9, 29), DateTime(2026, 9, 30)]);
     expect(porDia[DateTime(2026, 9, 29)]!.map((e) => e.id), ['manha', 'noite']);
   });
+
+  test('compromisso de vários dias aparece em cada dia da faixa', () {
+    final inicio = DateTime(2026, 9, 28);
+    final fim = DateTime(2026, 10, 1);
+    final compromisso = ScheduleEvent(
+      id: 'compromisso',
+      titulo: 'Viagem',
+      inicio: inicio,
+      fim: fim,
+      status: ScheduleStatus.pessoal,
+      diaInteiro: true,
+    );
+    final resultado = combineScheduleEvents(
+      const AsyncValue.data([]),
+      const AsyncValue.data([]),
+      DateTime(2026, 9, 29),
+      DateTime(2026, 10, 2),
+      personalAsync: AsyncValue.data([compromisso]),
+    );
+    final porDia = groupEventsByDay(
+      resultado.requireValue,
+      start: DateTime(2026, 9, 29),
+      end: DateTime(2026, 10, 2),
+    );
+
+    expect(porDia, {
+      DateTime(2026, 9, 29): [compromisso],
+      DateTime(2026, 9, 30): [compromisso],
+    });
+  });
 }

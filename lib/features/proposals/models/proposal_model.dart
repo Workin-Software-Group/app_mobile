@@ -17,6 +17,8 @@ class ProposalModel {
   final String? solicitacaoTitulo;
   final String? solicitacaoStatus;
   final String? solicitacaoUrgencia;
+  final DateTime? dataAtendimento;
+  final String? horaAtendimento;
   final String? clienteNome;
   final String? clienteFoto;
 
@@ -37,6 +39,8 @@ class ProposalModel {
     this.solicitacaoTitulo,
     this.solicitacaoStatus,
     this.solicitacaoUrgencia,
+    this.dataAtendimento,
+    this.horaAtendimento,
     this.clienteNome,
     this.clienteFoto,
   });
@@ -62,6 +66,10 @@ class ProposalModel {
       solicitacaoTitulo: _asNullableString(solicitacao?['titulo']),
       solicitacaoStatus: _asNullableString(solicitacao?['status']),
       solicitacaoUrgencia: _asNullableString(solicitacao?['urgencia']),
+      dataAtendimento: DateTime.tryParse(
+        _asString(solicitacao?['data_atendimento']),
+      ),
+      horaAtendimento: _asNullableString(solicitacao?['hora_atendimento']),
       clienteNome: _asNullableString(
         cliente?['nome'] ?? solicitacao?['cliente_nome'],
       ),

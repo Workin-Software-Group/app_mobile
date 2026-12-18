@@ -7,6 +7,8 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../proposals/models/proposal_model.dart';
+import '../../schedule/providers/schedule_provider.dart';
+import '../widgets/data_atendimento_badge.dart';
 import '../models/request_model.dart';
 import '../services/request_response_parser.dart';
 import '../widgets/fotos_solicitacao.dart';
@@ -110,6 +112,7 @@ class _RequestDetailBodyState extends ConsumerState<_RequestDetailBody> {
         '/requests/${Uri.encodeComponent(widget.request.id)}/cancel',
       );
       ref.invalidate(requestDetailProvider(widget.request.id));
+      ref.invalidate(clientRequestedEventsProvider);
       if (mounted) {
         ScaffoldMessenger.of(
           context,
@@ -161,6 +164,16 @@ class _RequestDetailBodyState extends ConsumerState<_RequestDetailBody> {
                 ),
               ),
               const SizedBox(height: 10),
+              if (request.dataAtendimento case final data?) ...[
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: DataAtendimentoBadge(
+                    data: data,
+                    hora: request.horaAtendimento,
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               Text(
                 request.descricao,
                 style: const TextStyle(

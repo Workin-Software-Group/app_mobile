@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workin/core/providers/kyc_status_provider.dart';
 import 'package:workin/features/auth/models/user_model.dart';
 import 'package:workin/features/auth/providers/auth_provider.dart';
@@ -65,6 +66,8 @@ Future<void> _montar(
 }
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   testWidgets('cabeçalho, lista e versão; sem card quando completo', (
     tester,
   ) async {
@@ -102,6 +105,7 @@ void main() {
     expect(find.text('Tem certeza que deseja sair?'), findsNothing);
     expect(find.text('Ana Souza'), findsOneWidget);
   });
+
 }
 
 AddressModel _endereco() => const AddressModel(
