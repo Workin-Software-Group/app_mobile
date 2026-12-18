@@ -55,6 +55,7 @@ class TopoInicio extends StatelessWidget {
     required this.sino,
     this.fotoUrl,
     this.onLinha2,
+    this.onAgenda,
   });
 
   final String nome;
@@ -64,6 +65,7 @@ class TopoInicio extends StatelessWidget {
   final VoidCallback onPerfil;
   final VoidCallback? onLinha2;
   final VoidCallback onNotificacoes;
+  final VoidCallback? onAgenda;
 
   /// Ícone do sino (com contador), ex.: `NotificationBellIcon`.
   final Widget sino;
@@ -124,16 +126,51 @@ class TopoInicio extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
-        IconButton(
+        if (onAgenda != null) ...[
+          _BotaoTopo(
+            tooltip: 'Agenda',
+            onPressed: onAgenda!,
+            icon: const WorkinIcon(
+              WorkinIcons.agenda,
+              size: 20,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+        _BotaoTopo(
           tooltip: 'Notificações',
           onPressed: onNotificacoes,
-          style: IconButton.styleFrom(
-            backgroundColor: AppColors.surfaceVariant,
-            fixedSize: const Size(44, 44),
-          ),
           icon: sino,
         ),
       ],
+    );
+  }
+}
+
+class _BotaoTopo extends StatelessWidget {
+  const _BotaoTopo({
+    required this.tooltip,
+    required this.onPressed,
+    required this.icon,
+  });
+
+  final String tooltip;
+  final VoidCallback onPressed;
+  final Widget icon;
+
+  static final _estilo = IconButton.styleFrom(
+    backgroundColor: AppColors.surfaceVariant,
+    fixedSize: const Size(44, 44),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      style: _estilo,
+      icon: icon,
     );
   }
 }
@@ -223,7 +260,7 @@ class FaixaDestaque extends StatelessWidget {
   }
 }
 
-/// Card de número com borda (ex.: "Serviços 27"), no estilo "My balances".
+/// Indicador de desempenho com rótulo, valor e contexto.
 class CardIndicador extends StatelessWidget {
   const CardIndicador({
     super.key,
@@ -241,43 +278,60 @@ class CardIndicador extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: AppColors.background,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x18121212),
+            blurRadius: 8,
+            offset: Offset(0, 3),
+          ),
+        ],
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          WorkinIcon(icone, size: 22, color: AppColors.textPrimary),
-          const SizedBox(height: 10),
-          Text(
-            rotulo,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 13,
-              color: AppColors.textSecondary,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              WorkinIcon(icone, size: 16, color: AppColors.primary),
+              const SizedBox(width: 5),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    rotulo,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: 4),
           // Diminui para caber em vez de cortar ("10…") em telas estreitas.
           FittedBox(
             fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
             child: Text(
               valor,
               maxLines: 1,
               style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
                 color: AppColors.textPrimary,
               ),
             ),
           ),
-          if (complemento != null)
+          if (complemento != null) ...[
+            const SizedBox(height: 2),
             Text(
               complemento!,
+              textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
@@ -285,6 +339,7 @@ class CardIndicador extends StatelessWidget {
                 color: AppColors.textSecondary,
               ),
             ),
+          ],
         ],
       ),
     );

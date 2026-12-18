@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../widgets/data_atendimento_badge.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -449,7 +450,10 @@ class _RequestsTabContent extends StatelessWidget {
       );
     }
 
-    final grupos = agruparPorDia(requests, (r) => r.criadoEm);
+    final grupos = agruparPorDia(
+      requests,
+      (r) => r.dataAtendimento ?? r.criadoEm,
+    );
     return RefreshIndicator(
       color: AppColors.primary,
       onRefresh: onRefresh,
@@ -488,6 +492,14 @@ Widget _cardDaSolicitacao(BuildContext context, RequestModel request) {
     descricao: request.descricao.isEmpty ? null : request.descricao,
     local: local.isEmpty ? null : local,
     urgencia: request.urgencia,
+    destaque: switch (request.dataAtendimento) {
+      final data? => DataAtendimentoBadge(
+        data: data,
+        hora: request.horaAtendimento,
+        compacto: true,
+      ),
+      null => null,
+    },
     onTap: abrir,
     acoes: [
       AcaoCard('Ver detalhes', abrir),

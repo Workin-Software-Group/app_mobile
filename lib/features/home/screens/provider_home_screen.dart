@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../core/utils/categoria_icone.dart';
 import '../../../core/utils/formatters.dart';
@@ -11,6 +12,7 @@ import '../../../core/widgets/workin_icon.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../notifications/widgets/notification_bell_icon.dart';
 import '../../requests/models/request_model.dart';
+import '../../requests/widgets/data_atendimento_badge.dart';
 import '../../schedule/providers/schedule_provider.dart';
 import '../../schedule/widgets/agenda_home_card.dart';
 import '../../wallet/wallet_providers.dart';
@@ -30,6 +32,12 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
   bool _ocultarValores = false;
 
   static const _oculto = '•••';
+  static final _nota = NumberFormat.decimalPatternDigits(
+    locale: 'pt_BR',
+    decimalDigits: 1,
+  );
+  static final _percentual = NumberFormat.percentPattern('pt_BR')
+    ..maximumFractionDigits = 1;
 
   @override
   Widget build(BuildContext context) {
@@ -135,14 +143,8 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                     const SizedBox(height: 16),
 
                     // ── Desempenho ──────────────────────────────────────
-                    TituloSecao(
-                      'Seu desempenho',
-                      acao: 'Avaliações',
-                      onAcao: () => context.push(
-                        '/provider/professional-profile/reviews',
-                      ),
-                    ),
-                    const SizedBox(height: 8),
+                    const TituloSecao('Seu desempenho'),
+                    const SizedBox(height: 14),
                     homeAsync.when(
                       loading: () => const SizedBox(height: 110),
                       error: (_, _) => const SizedBox.shrink(),
@@ -154,11 +156,13 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                               child: CardIndicador(
                                 icone: WorkinIcons.reparos,
                                 rotulo: 'Serviços',
-                                valor: valor('${d.totalServicos}'),
+                                valor: valor(
+                                  d.servicosConcluidos?.toString() ?? '–',
+                                ),
                                 complemento: complemento(
-                                  d.totalAvaliacoes > 0
-                                      ? '${d.totalAvaliacoes} avaliações'
-                                      : 'sem avaliações',
+                                  d.servicosConcluidos == null
+                                      ? 'indisponível'
+                                      : 'concluídos',
                                 ),
                               ),
                             ),
@@ -169,13 +173,13 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                                 rotulo: 'Nota',
                                 valor: valor(
                                   d.avaliacao > 0
-                                      ? d.avaliacao.toStringAsFixed(1)
+                                      ? _nota.format(d.avaliacao)
                                       : '–',
                                 ),
                                 complemento: complemento(
                                   d.totalAvaliacoes > 0
-                                      ? '${d.totalAvaliacoes} reviews'
-                                      : 'sem reviews',
+                                      ? '${d.totalAvaliacoes} avaliações'
+                                      : 'sem avaliações',
                                 ),
                               ),
                             ),
@@ -184,53 +188,69 @@ class _ProviderHomeScreenState extends ConsumerState<ProviderHomeScreen> {
                               child: CardIndicador(
                                 icone: WorkinIcons.check,
                                 rotulo: 'Aceite',
-                                valor: valor(
-                                  '${(100 - d.taxaCancelamento).clamp(0, 100).toInt()}%',
-                                ),
-                                complemento: complemento(
-                                  d.tempoRespostaMinutos > 0
-                                      ? 'resposta em ${d.tempoRespostaMinutos} min'
-                                      : 'resposta –',
-                                ),
+                                valor: valor(switch (d.taxaAceite) {
+                                  null => '–',
+                                  final taxa => _percentual.format(taxa / 100),
+                                }),
+                                complemento: complemento(switch ((
+                                  d.servicosConcluidos,
+                                  d.taxaAceite,
+                                )) {
+                                  (null, _) => 'indisponível',
+                                  (_, null) => 'sem decisões',
+                                  _ => 'das propostas decididas',
+                                }),
                               ),
                             ),
                           ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 24),
 
                     // ── Atalhos ─────────────────────────────────────────
-                    IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: AtalhoBloco(
-                              icone: WorkinIcons.prancheta,
-                              rotulo: 'Solicitações',
-                              onTap: () => context.go('/provider/requests'),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: AtalhoBloco(
-                              icone: WorkinIcons.agenda,
-                              rotulo: 'Agenda',
-                              onTap: () => context.push('/provider/schedule'),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: AtalhoBloco(
-                              icone: WorkinIcons.seloVerificado,
-                              rotulo: 'Perfil profissional',
-                              onTap: () => context.push(
-                                '/provider/professional-profile',
+                    const TituloSecao('Atalhos'),
+                    const SizedBox(height: 10),
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 352),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: AtalhoBloco(
+                                icone: WorkinIcons.prancheta,
+                                rotulo: 'Solicitações',
+                                onTap: () => context.go('/provider/requests'),
                               ),
                             ),
-                          ),
-                        ],
+                            Expanded(
+                              child: AtalhoBloco(
+                                icone: WorkinIcons.agenda,
+                                rotulo: 'Agenda',
+                                onTap: () => context.push('/provider/schedule'),
+                              ),
+                            ),
+                            Expanded(
+                              child: AtalhoBloco(
+                                icone: WorkinIcons.seloVerificado,
+                                rotulo: 'Perfil profissional',
+                                onTap: () => context.push(
+                                  '/provider/professional-profile',
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: AtalhoBloco(
+                                icone: WorkinIcons.estrelaVazia,
+                                rotulo: 'Avaliações',
+                                onTap: () => context.push(
+                                  '/provider/professional-profile/reviews',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 20),
@@ -380,6 +400,14 @@ Widget _cardSolicitacao(BuildContext context, RequestModel request) {
       request.enderecoCidade,
     ]),
     urgente: request.urgencia == 'ALTA',
+    destaque: switch (request.dataAtendimento) {
+      final data? => DataAtendimentoBadge(
+        data: data,
+        hora: request.horaAtendimento,
+        compacto: true,
+      ),
+      null => null,
+    },
     acao: 'Enviar proposta',
     onAcao: abrir,
     onTap: abrir,

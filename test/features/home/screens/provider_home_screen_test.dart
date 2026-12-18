@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:workin/core/constants/app_colors.dart';
 import 'package:workin/core/utils/formatters.dart';
 import 'package:workin/core/widgets/app_avatar.dart';
+import 'package:workin/core/widgets/workin_icon.dart';
 import 'package:workin/features/auth/models/user_model.dart';
 import 'package:workin/features/auth/providers/auth_provider.dart';
 import 'package:workin/features/home/providers/home_provider.dart';
@@ -30,13 +32,14 @@ const _usuarioDeTeste = UserModel(
 ProviderHomeData _dadosHome({
   List<RequestModel> solicitacoes = const [],
   String kycStatus = 'APROVADO',
+  int? servicosConcluidos = 18,
+  double? taxaAceite = 98,
 }) => ProviderHomeData(
   availableRequests: solicitacoes,
   avaliacao: 4.9,
   totalAvaliacoes: 12,
-  totalServicos: 18,
-  taxaCancelamento: 2,
-  tempoRespostaMinutos: 8,
+  servicosConcluidos: servicosConcluidos,
+  taxaAceite: taxaAceite,
   isAtivo: true,
   kycStatus: kycStatus,
 );
@@ -125,6 +128,7 @@ void main() {
           providerHomeProvider.overrideWith((_) async => dados),
           scheduleOrdersProvider.overrideWith((_, _) async => agenda),
           blocksProvider.overrideWith((_) async => const []),
+          personalEventsProvider.overrideWith((_) async => const []),
           unreadNotificationsProvider.overrideWith((_) async => 0),
           walletProvider.overrideWith(
             (_) =>
@@ -244,18 +248,102 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('desempenho em cards com borda, no padrão do Perfil', (
+  testWidgets('indicadores com relevo e atalhos cinza centralizados', (
     tester,
   ) async {
     telaAlta(tester);
     await montar(tester, dados: _dadosHome());
 
     expect(find.text('Seu desempenho'), findsOneWidget);
+    expect(find.text('Atalhos'), findsOneWidget);
     expect(find.text('Serviços'), findsOneWidget);
     expect(find.text('Nota'), findsOneWidget);
     expect(find.text('Aceite'), findsOneWidget);
     expect(find.text('SERVIÇOS'), findsNothing);
     expect(find.textContaining('✨'), findsNothing);
+    expect(tester.getTopLeft(find.text('Seu desempenho')).dx, 16);
+    expect(tester.getTopLeft(find.text('Atalhos')).dx, 16);
+
+    final indicadores = find.byType(CardIndicador);
+    expect(indicadores, findsNWidgets(3));
+    expect(
+      find.descendant(of: indicadores, matching: find.byType(InkWell)),
+      findsNothing,
+    );
+    final decoracoes = tester
+        .widgetList<DecoratedBox>(
+          find.descendant(of: indicadores, matching: find.byType(DecoratedBox)),
+        )
+        .map((caixa) => caixa.decoration)
+        .whereType<BoxDecoration>();
+    expect(decoracoes.where((decoracao) => decoracao.border != null), isEmpty);
+    expect(
+      decoracoes.where((decoracao) => decoracao.boxShadow?.isNotEmpty == true),
+      hasLength(3),
+    );
+    for (final (i, valor) in ['18', '4,9', '98%'].indexed) {
+      final indicador = indicadores.at(i);
+      final numero = find.descendant(of: indicador, matching: find.text(valor));
+      expect(tester.getCenter(numero).dx, tester.getCenter(indicador).dx);
+    }
+
+    final atalhos = find.byType(AtalhoBloco);
+    expect(atalhos, findsNWidgets(4));
+    for (var i = 0; i < 4; i++) {
+      final atalho = atalhos.at(i);
+      final icone = find.descendant(
+        of: atalho,
+        matching: find.byType(WorkinIcon),
+      );
+      final fundo = find.descendant(of: atalho, matching: find.byType(Ink));
+      expect(tester.getSize(fundo), const Size.square(60));
+      expect(
+        (tester.widget<Ink>(fundo).decoration as BoxDecoration).color,
+        AppColors.surfaceVariant,
+      );
+      expect(tester.widget<WorkinIcon>(icone).color, AppColors.textPrimary);
+      expect(tester.widget<WorkinIcon>(icone).size, 30);
+      expect(tester.getCenter(icone).dx, tester.getCenter(atalho).dx);
+      expect(tester.getCenter(icone), tester.getCenter(fundo));
+    }
+    final esquerda = tester.getTopLeft(atalhos.first).dx;
+    final direita = tester.getTopRight(atalhos.last).dx;
+    expect((esquerda + direita) / 2, 195);
+    expect(tester.getTopLeft(atalhos.first).dx, greaterThan(16));
+    final avaliacoes = find.widgetWithText(AtalhoBloco, 'Avaliações');
+    final estrela = find.descendant(
+      of: avaliacoes,
+      matching: find.byType(WorkinIcon),
+    );
+    expect(tester.widget<WorkinIcon>(estrela).icon, WorkinIcons.estrelaVazia);
+  });
+
+  testWidgets('aceite apresenta a falta de decisões sem inventar uma taxa', (
+    tester,
+  ) async {
+    telaAlta(tester);
+    await montar(tester, dados: _dadosHome(taxaAceite: null));
+    final aceite = find.widgetWithText(CardIndicador, 'Aceite');
+    expect(
+      find.descendant(of: aceite, matching: find.text('–')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: aceite, matching: find.text('sem decisões')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('mostra a indisponibilidade quando a API não tem desempenho', (
+    tester,
+  ) async {
+    telaAlta(tester);
+    await montar(
+      tester,
+      dados: _dadosHome(servicosConcluidos: null, taxaAceite: null),
+    );
+    expect(find.text('indisponível'), findsNWidgets(2));
+    expect(find.text('sem decisões'), findsNothing);
   });
 
   testWidgets('saldo da carteira no topo abre a carteira', (tester) async {
@@ -288,18 +376,17 @@ void main() {
 
     final saldo = AppFormatters.currency(1240.5);
     expect(noDesempenho('18'), findsOneWidget);
-    expect(find.text('4.9'), findsOneWidget);
+    expect(find.text('4,9'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Ocultar valores'));
     await tester.pump();
     expect(find.text(saldo), findsNothing);
     expect(find.text('R\$ ••••'), findsOneWidget);
     expect(noDesempenho('18'), findsNothing);
-    expect(find.text('4.9'), findsNothing);
+    expect(find.text('4,9'), findsNothing);
     expect(find.text('98%'), findsNothing);
     expect(find.textContaining('avaliações'), findsNothing);
-    expect(find.textContaining('reviews'), findsNothing);
-    expect(find.textContaining('resposta em'), findsNothing);
+    expect(find.text('das propostas decididas'), findsNothing);
 
     await tester.tap(find.byTooltip('Mostrar valores'));
     await tester.pump();
@@ -319,6 +406,7 @@ void main() {
     ('Solicitações', 'Solicitações abertas'),
     ('Agenda', 'Agenda aberta'),
     ('Perfil profissional', 'Perfil profissional aberto'),
+    ('Avaliações', 'Avaliações abertas'),
   ]) {
     testWidgets('atalho $atalho abre a tela certa', (tester) async {
       telaAlta(tester);
@@ -328,16 +416,6 @@ void main() {
       expect(find.text(destino), findsOneWidget);
     });
   }
-
-  testWidgets('"Avaliações" ao lado do desempenho abre as avaliações', (
-    tester,
-  ) async {
-    telaAlta(tester);
-    await montar(tester, dados: _dadosHome());
-    await tester.tap(find.text('Avaliações'));
-    await tester.pumpAndSettle();
-    expect(find.text('Avaliações abertas'), findsOneWidget);
-  });
 
   testWidgets('banner de verificação pendente de envio leva ao KYC', (
     tester,

@@ -10,6 +10,8 @@ import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/confirmacao_sheet.dart';
 import '../../../core/widgets/workin_icon.dart';
 import '../../auth/providers/auth_provider.dart';
+import '../../notifications/providers/notificacao_prefs_provider.dart';
+import '../../notifications/services/agenda_reminder_scheduler.dart';
 import '../../notifications/widgets/notification_bell_icon.dart';
 
 import '../../providers/providers/provider_profile_provider.dart';
@@ -65,12 +67,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     Colors.transparent,
   );
 
-  final _notifEnabled = ValueNotifier(true);
-
-  @override
-  void dispose() {
-    _notifEnabled.dispose();
-    super.dispose();
+  Future<void> _alternarNotificacoes(bool habilitadas) async {
+    if (habilitadas) {
+      final ok = await AgendaReminderScheduler.instance.pedirPermissao();
+      if (!ok) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Permita notificações para receber lembretes.'),
+          ),
+        );
+        return;
+      }
+    }
+    await ref
+        .read(notificacaoPrefsProvider.notifier)
+        .setHabilitadas(habilitadas);
   }
 
   @override
@@ -257,22 +269,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               ],
 
               const RotuloSecao('Preferências'),
-              ValueListenableBuilder<bool>(
-                valueListenable: _notifEnabled,
-                builder: (context, habilitado, _) => LinhaPerfil(
-                  icone: WorkinIcons.sino,
-                  titulo: 'Notificações',
-                  subtitulo: 'Avisos de OS, mensagens e promoções',
-                  trailing: Switch(
-                    value: habilitado,
-                    onChanged: (v) => _notifEnabled.value = v,
-                    activeTrackColor: AppColors.dark,
-                    activeThumbColor: Colors.white,
-                    inactiveThumbColor: Colors.white,
-                    inactiveTrackColor: const Color(0xFFDDDDDD),
-                    trackOutlineColor: _trilhoSemBorda,
-                  ),
-                ),
+              Consumer(
+                builder: (context, ref, _) {
+                  final prefs = ref.watch(notificacaoPrefsProvider);
+                  return LinhaPerfil(
+                    icone: WorkinIcons.sino,
+                    titulo: 'Notificações',
+                    subtitulo: 'Avisos de OS, mensagens e lembretes da agenda',
+                    mostrarSeta: false,
+                    trailing: Switch(
+                      value: prefs.habilitadas,
+                      onChanged: (v) => _alternarNotificacoes(v),
+                      activeTrackColor: AppColors.dark,
+                      activeThumbColor: Colors.white,
+                      inactiveThumbColor: Colors.white,
+                      inactiveTrackColor: const Color(0xFFDDDDDD),
+                      trackOutlineColor: _trilhoSemBorda,
+                    ),
+                  );
+                },
               ),
               LinhaPerfil(
                 icone: WorkinIcons.filtros,

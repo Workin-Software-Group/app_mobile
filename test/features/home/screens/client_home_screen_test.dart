@@ -52,6 +52,10 @@ void main() {
           builder: (_, _) => const Scaffold(body: Text('Perfil aberto')),
         ),
         GoRoute(
+          path: '/client/schedule',
+          builder: (_, _) => const Scaffold(body: Text('Agenda aberta')),
+        ),
+        GoRoute(
           path: '/search',
           builder: (_, state) => Scaffold(
             body: Column(
@@ -635,5 +639,20 @@ void main() {
     expect(topos, hasLength(1), reason: 'tudo numa linha só');
     expect(find.bySemanticsLabel('Mais categorias'), findsOneWidget);
     expect(find.text('Workin Premium · oferta especial em breve'), findsNothing);
+  });
+
+  testWidgets('agenda fica no topo ao lado do sino, não no meio da home', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await mount(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Minha agenda'), findsNothing);
+    expect(find.byTooltip('Agenda'), findsOneWidget);
+    await tester.tap(find.byTooltip('Agenda'));
+    await tester.pumpAndSettle();
+    expect(find.text('Agenda aberta'), findsOneWidget);
   });
 }

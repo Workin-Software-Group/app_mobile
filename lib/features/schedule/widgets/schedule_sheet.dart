@@ -9,10 +9,13 @@ Future<T?> showScheduleSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool isScrollControlled = false,
+  bool dismissible = true,
 }) {
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
+    isDismissible: dismissible,
+    enableDrag: dismissible,
     backgroundColor: AppColors.surface,
     shape: scheduleSheetShape,
     builder: builder,

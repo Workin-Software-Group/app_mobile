@@ -9,9 +9,11 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/providers/kyc_status_provider.dart';
 import '../../../core/utils/kyc_guard.dart';
+import '../../../core/utils/formatters.dart';
 import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/voice_input_button.dart';
 import '../../discovery/services/search_ia_service.dart';
+import '../../schedule/providers/schedule_provider.dart';
 import 'requests_list_screen.dart';
 import '../services/request_response_parser.dart';
 import '../../../core/utils/categoria_icone.dart';
@@ -37,6 +39,8 @@ class CreateRequestScreen extends ConsumerStatefulWidget {
   final String? prestadorNome;
   final String? servicoTitulo;
   final List<String> categoriasNomes;
+  final DateTime? dataAtendimento;
+  final String? horaAtendimento;
 
   const CreateRequestScreen({
     super.key,
@@ -44,6 +48,8 @@ class CreateRequestScreen extends ConsumerStatefulWidget {
     this.prestadorId,
     this.prestadorNome,
     this.servicoTitulo,
+    this.dataAtendimento,
+    this.horaAtendimento,
   });
 
   @override
@@ -52,6 +58,25 @@ class CreateRequestScreen extends ConsumerStatefulWidget {
 }
 
 class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
+  static final _bordaData = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(12),
+  );
+  static final _estiloDataVazio = OutlinedButton.styleFrom(
+    alignment: Alignment.centerLeft,
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    side: const BorderSide(color: AppColors.border),
+    foregroundColor: AppColors.textSecondary,
+    textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+    shape: _bordaData,
+  );
+  static final _estiloDataPreenchido = OutlinedButton.styleFrom(
+    alignment: Alignment.centerLeft,
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    side: const BorderSide(color: AppColors.border),
+    foregroundColor: AppColors.textPrimary,
+    textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+    shape: _bordaData,
+  );
   final _formKey = GlobalKey<FormState>();
   final _tituloCtrl = TextEditingController();
   final _descCtrl = TextEditingController();
@@ -61,12 +86,24 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
   String _urgencia = 'MEDIA';
   bool _isLoading = false;
   int _descLen = 0;
+  DateTime? _dataAtendimento;
+  TimeOfDay? _horaAtendimento;
   static const _maxFotos = 5;
   final List<XFile> _fotos = [];
 
   @override
   void initState() {
     super.initState();
+    _dataAtendimento = widget.dataAtendimento;
+    final hora = RegExp(
+      r'^([01]\d|2[0-3]):([0-5]\d)$',
+    ).firstMatch(widget.horaAtendimento ?? '');
+    if (hora != null && _dataAtendimento != null) {
+      _horaAtendimento = TimeOfDay(
+        hour: int.parse(hora[1]!),
+        minute: int.parse(hora[2]!),
+      );
+    }
     final tituloInicial = widget.servicoTitulo?.trim();
     if (tituloInicial != null && tituloInicial.isNotEmpty) {
       _tituloCtrl.text = tituloInicial;
@@ -97,6 +134,24 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
     setState(() => _isLoading = true);
     try {
       final prestadorId = widget.prestadorId?.trim();
+      final dataAtendimento = _dataAtendimento;
+      final horaAtendimento = _horaAtendimento;
+      final periodo = {
+        if (dataAtendimento != null)
+          'data_atendimento': dataAtendimento
+              .toIso8601String()
+              .split('T')
+              .first,
+        if (horaAtendimento != null)
+          'hora_atendimento':
+              '${horaAtendimento.hour.toString().padLeft(2, '0')}:${horaAtendimento.minute.toString().padLeft(2, '0')}',
+      };
+      if (periodo.isNotEmpty) {
+        await ApiClient.dio.get(
+          '/schedule/client/request-check',
+          queryParameters: periodo,
+        );
+      }
       final fotos = await _enviarFotos();
       await ApiClient.dio.post(
         '/requests',
@@ -106,6 +161,7 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
           'categoria_id': _categoriaId,
           'endereco_id': _enderecoId,
           'urgencia': _urgencia,
+          ...periodo,
           if (prestadorId != null && prestadorId.isNotEmpty)
             'prestador_id': prestadorId,
           if (fotos.isNotEmpty) 'fotos': fotos,
@@ -113,10 +169,15 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       );
       if (mounted) {
         ref.invalidate(clientRequestsProvider);
+        ref.invalidate(clientRequestedEventsProvider);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Solicitacao criada com sucesso')),
         );
-        context.go('/client/requests');
+        if (widget.dataAtendimento != null && context.canPop()) {
+          context.pop(dataAtendimento);
+        } else {
+          context.go('/client/requests');
+        }
       }
     } on DioException catch (e) {
       if (isKycRequiredError(ApiException.fromDio(e))) {
@@ -135,6 +196,98 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       if (mounted) setState(() => _isLoading = false);
     }
   }
+
+  Future<void> _escolherDataAtendimento() async {
+    final hoje = DateUtils.dateOnly(DateTime.now());
+    final atual = _dataAtendimento;
+    final limite = DateTime(hoje.year + 2, hoje.month, hoje.day);
+    final data = await showDatePicker(
+      context: context,
+      initialDate: atual == null || atual.isBefore(hoje) ? hoje : atual,
+      firstDate: hoje,
+      lastDate: atual != null && atual.isAfter(limite) ? atual : limite,
+      helpText: 'Data do atendimento',
+      cancelText: 'Cancelar',
+      confirmText: 'Confirmar',
+    );
+    if (mounted && data != null) setState(() => _dataAtendimento = data);
+  }
+
+  Future<void> _escolherHoraAtendimento() async {
+    final hora = await showTimePicker(
+      context: context,
+      initialTime: _horaAtendimento ?? const TimeOfDay(hour: 9, minute: 0),
+      helpText: 'Horário de Brasília',
+      cancelText: 'Cancelar',
+      confirmText: 'Confirmar',
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    if (mounted && hora != null) setState(() => _horaAtendimento = hora);
+  }
+
+  Widget _periodoAtendimento() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      const _FieldLabel('QUANDO PRECISA DO SERVIÇO?'),
+      const SizedBox(height: 4),
+      Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              onPressed: _isLoading ? null : _escolherDataAtendimento,
+              icon: const WorkinIcon(WorkinIcons.agenda, size: 22),
+              label: Text(
+                _dataAtendimento == null
+                    ? 'Escolher data (opcional)'
+                    : AppFormatters.date(_dataAtendimento!),
+              ),
+              style: _dataAtendimento == null
+                  ? _estiloDataVazio
+                  : _estiloDataPreenchido,
+            ),
+          ),
+          if (widget.dataAtendimento == null && _dataAtendimento != null)
+            IconButton(
+              tooltip: 'Remover data',
+              onPressed: _isLoading
+                  ? null
+                  : () => setState(() {
+                      _dataAtendimento = null;
+                      _horaAtendimento = null;
+                    }),
+              icon: const WorkinIcon(WorkinIcons.fechar, size: 18),
+            ),
+        ],
+      ),
+      if (_dataAtendimento != null)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const WorkinIcon(WorkinIcons.relogio),
+          title: Text(
+            _horaAtendimento == null
+                ? 'Escolher horário (opcional)'
+                : MaterialLocalizations.of(context).formatTimeOfDay(
+                    _horaAtendimento!,
+                    alwaysUse24HourFormat: true,
+                  ),
+          ),
+          subtitle: const Text('Horário de Brasília'),
+          onTap: _isLoading ? null : _escolherHoraAtendimento,
+          trailing: _horaAtendimento == null
+              ? null
+              : IconButton(
+                  tooltip: 'Remover horário',
+                  onPressed: _isLoading
+                      ? null
+                      : () => setState(() => _horaAtendimento = null),
+                  icon: const WorkinIcon(WorkinIcons.fechar),
+                ),
+        ),
+    ],
+  );
 
   Future<void> _escolherFoto() async {
     final origem = await showModalBottomSheet<ImageSource>(
@@ -213,6 +366,10 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
 
   String _submitErrorMessage(DioException e) {
     final status = e.response?.statusCode;
+    if (status == 404 &&
+        e.requestOptions.path == '/schedule/client/request-check') {
+      return 'O servidor ainda precisa ser atualizado para publicar solicitações com data.';
+    }
     if (status == 400) return ApiException.fromDio(e).message;
     if (status == 401) return 'Sua sessao expirou. Faca login novamente.';
     if (status == 403) return 'Apenas clientes podem criar solicitacoes.';
@@ -231,10 +388,8 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (context) => _ListaCategoriasSheet(
-        categorias: cats,
-        selecionadaId: _categoriaId,
-      ),
+      builder: (context) =>
+          _ListaCategoriasSheet(categorias: cats, selecionadaId: _categoriaId),
     );
     if (!mounted || id == null) return;
     setState(() => _categoriaId = id);
@@ -572,6 +727,9 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
               const SizedBox(height: 16),
             ],
 
+            _periodoAtendimento(),
+            const SizedBox(height: 16),
+
             // ── TÍTULO ────────────────────────────────────
             const _FieldLabel('TÍTULO'),
             const SizedBox(height: 6),
@@ -584,12 +742,11 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                 textInputAction: TextInputAction.next,
                 maxLength: 120,
                 style: const TextStyle(fontSize: 15),
-                decoration: _inputDecoration(
-                  'Instalar chuveiro elétrico',
-                ).copyWith(
-                  counterText: '',
-                  contentPadding: const EdgeInsets.fromLTRB(16, 14, 48, 14),
-                ),
+                decoration: _inputDecoration('Instalar chuveiro elétrico')
+                    .copyWith(
+                      counterText: '',
+                      contentPadding: const EdgeInsets.fromLTRB(16, 14, 48, 14),
+                    ),
                 validator: (v) =>
                     (v == null || v.isEmpty) ? 'Informe o título' : null,
               ),
@@ -716,12 +873,13 @@ class _CreateRequestScreenState extends ConsumerState<CreateRequestScreen> {
                 maxLines: 5,
                 maxLength: 500,
                 style: const TextStyle(fontSize: 14, height: 1.5),
-                decoration: _inputDecoration(
-                  'Descreva com detalhes o que precisa ser feito, materiais necessários, etc.',
-                ).copyWith(
-                  counterText: '',
-                  contentPadding: const EdgeInsets.fromLTRB(16, 14, 48, 14),
-                ),
+                decoration:
+                    _inputDecoration(
+                      'Descreva com detalhes o que precisa ser feito, materiais necessários, etc.',
+                    ).copyWith(
+                      counterText: '',
+                      contentPadding: const EdgeInsets.fromLTRB(16, 14, 48, 14),
+                    ),
                 validator: (v) => (v == null || v.length < 10)
                     ? 'Mínimo 10 caracteres'
                     : null,
@@ -1587,101 +1745,101 @@ class _ListaCategoriasSheetState extends State<_ListaCategoriasSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SizedBox(
-      height: altura,
-      child: Column(
-        children: [
-          const SizedBox(height: 10),
-          Container(
-            width: 36,
-            height: 4,
-            decoration: BoxDecoration(
-              color: AppColors.border,
-              borderRadius: BorderRadius.circular(4),
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 16, 20, 12),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Categoria',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+        height: altura,
+        child: Column(
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.border,
+                borderRadius: BorderRadius.circular(4),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: TextField(
-              controller: _busca,
-              onChanged: (v) => _filtro.value = v,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: 'Buscar categoria',
-                prefixIcon: const Icon(Icons.search, size: 20),
-                isDense: true,
-                filled: true,
-                fillColor: AppColors.background,
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 16, 20, 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Categoria',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                 ),
               ),
             ),
-          ),
-          Expanded(
-            child: ValueListenableBuilder<String>(
-              valueListenable: _filtro,
-              builder: (context, termo, _) {
-                final visiveis = _filtrar(termo);
-                if (visiveis.isEmpty) {
-                  return const Center(
-                    child: Text(
-                      'Nenhuma categoria encontrada',
-                      style: TextStyle(color: AppColors.textSecondary),
-                    ),
-                  );
-                }
-                return ListView.builder(
-                  padding: EdgeInsets.fromLTRB(8, 0, 8, inferior + 12),
-                  itemCount: visiveis.length,
-                  itemBuilder: (context, i) {
-                    final c = visiveis[i];
-                    final id = c['id']?.toString();
-                    final nome = c['nome'] as String? ?? '';
-                    final sel = id != null && id == widget.selecionadaId;
-                    return ListTile(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      leading: WorkinIcon(
-                        iconeDaCategoria(nome),
-                        size: 22,
-                        color: sel
-                            ? AppColors.primary
-                            : AppColors.textSecondary,
-                      ),
-                      title: Text(
-                        nome,
-                        style: TextStyle(
-                          fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      trailing: sel
-                          ? const Icon(Icons.check, color: AppColors.primary)
-                          : null,
-                      onTap: id == null
-                          ? null
-                          : () => Navigator.pop(context, id),
-                    );
-                  },
-                );
-              },
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: TextField(
+                controller: _busca,
+                onChanged: (v) => _filtro.value = v,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: 'Buscar categoria',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  isDense: true,
+                  filled: true,
+                  fillColor: AppColors.background,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
             ),
-          ),
-        ],
-      ),
+            Expanded(
+              child: ValueListenableBuilder<String>(
+                valueListenable: _filtro,
+                builder: (context, termo, _) {
+                  final visiveis = _filtrar(termo);
+                  if (visiveis.isEmpty) {
+                    return const Center(
+                      child: Text(
+                        'Nenhuma categoria encontrada',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
+                    );
+                  }
+                  return ListView.builder(
+                    padding: EdgeInsets.fromLTRB(8, 0, 8, inferior + 12),
+                    itemCount: visiveis.length,
+                    itemBuilder: (context, i) {
+                      final c = visiveis[i];
+                      final id = c['id']?.toString();
+                      final nome = c['nome'] as String? ?? '';
+                      final sel = id != null && id == widget.selecionadaId;
+                      return ListTile(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        leading: WorkinIcon(
+                          iconeDaCategoria(nome),
+                          size: 22,
+                          color: sel
+                              ? AppColors.primary
+                              : AppColors.textSecondary,
+                        ),
+                        title: Text(
+                          nome,
+                          style: TextStyle(
+                            fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        trailing: sel
+                            ? const Icon(Icons.check, color: AppColors.primary)
+                            : null,
+                        onTap: id == null
+                            ? null
+                            : () => Navigator.pop(context, id),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

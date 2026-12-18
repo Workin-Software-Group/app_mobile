@@ -13,9 +13,8 @@ class ProviderHomeData {
   final List<RequestModel> availableRequests;
   final double avaliacao;
   final int totalAvaliacoes;
-  final int totalServicos;
-  final double taxaCancelamento;
-  final int tempoRespostaMinutos;
+  final int? servicosConcluidos;
+  final double? taxaAceite;
   final bool isAtivo;
   final String kycStatus;
   final bool semEndereco;
@@ -24,9 +23,8 @@ class ProviderHomeData {
     required this.availableRequests,
     required this.avaliacao,
     required this.totalAvaliacoes,
-    required this.totalServicos,
-    required this.taxaCancelamento,
-    required this.tempoRespostaMinutos,
+    required this.servicosConcluidos,
+    required this.taxaAceite,
     required this.isAtivo,
     required this.kycStatus,
     this.semEndereco = false,
@@ -96,6 +94,7 @@ final homeProposalsProvider = FutureProvider.autoDispose<List<ProposalModel>>((
 });
 
 final providerHomeProvider = FutureProvider<ProviderHomeData>((ref) async {
+  ref.watch(currentUserProvider.select((user) => user?.id));
   final dio = ApiClient.dio;
   final local = await ref.watch(localCadastroProvider.future);
   final pedidos = local == null
@@ -115,6 +114,11 @@ final providerHomeProvider = FutureProvider<ProviderHomeData>((ref) async {
   ).wait;
 
   final providerData = homeMapFromPayload(providerRes.data);
+  final desempenho = providerData['desempenho'];
+  final concluidos = desempenho is Map
+      ? desempenho['servicos_concluidos']
+      : null;
+  final taxaAceite = desempenho is Map ? desempenho['taxa_aceite'] : null;
   final kycData = homeMapFromPayload(kycRes.data);
 
   return ProviderHomeData(
@@ -127,11 +131,8 @@ final providerHomeProvider = FutureProvider<ProviderHomeData>((ref) async {
           ).map(RequestModel.fromJson).toList(growable: false),
     avaliacao: homeDoubleFromValue(providerData['avaliacao']),
     totalAvaliacoes: homeIntFromValue(providerData['total_avaliacoes']),
-    totalServicos: homeIntFromValue(providerData['total_servicos']),
-    taxaCancelamento: homeDoubleFromValue(providerData['taxa_cancelamento']),
-    tempoRespostaMinutos: homeIntFromValue(
-      providerData['tempo_resposta_minutos'],
-    ),
+    servicosConcluidos: concluidos is num ? concluidos.toInt() : null,
+    taxaAceite: taxaAceite is num ? taxaAceite.toDouble() : null,
     isAtivo: homeBoolFromValue(providerData['is_ativo'], fallback: true),
     kycStatus: homeStringFromValue(kycData['status'], fallback: 'NAO_ENVIADO'),
   );

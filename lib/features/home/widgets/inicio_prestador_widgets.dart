@@ -62,60 +62,59 @@ class PilulaSaldo extends StatelessWidget {
   }
 }
 
-/// Atalho em card branco: ícone em cima, rótulo embaixo.
+/// Atalho com ícone centralizado e rótulo abaixo.
 class AtalhoBloco extends StatelessWidget {
   const AtalhoBloco({
     super.key,
     required this.icone,
     required this.rotulo,
     required this.onTap,
-    this.destaque = false,
   });
 
   final WorkinIcons icone;
   final String rotulo;
   final VoidCallback onTap;
 
-  /// Se true, o ícone e rótulo ficam em roxo (ex: Perfil profissional).
-  final bool destaque;
-
   @override
   Widget build(BuildContext context) {
-    final iconColor = destaque ? AppColors.primary : AppColors.textSecondary;
-    final labelColor = destaque ? AppColors.primary : AppColors.textPrimary;
-
     return Material(
-      color: AppColors.surfaceVariant,
-      borderRadius: BorderRadius.circular(16),
+      type: MaterialType.transparency,
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
-        child: Ink(
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(16)),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 88),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  WorkinIcon(icone, size: 24, color: iconColor),
-                  const SizedBox(height: 14),
-                  Text(
-                    rotulo,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: labelColor,
-                      height: 1.2,
-                    ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Ink(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceVariant,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Center(
+                  child: WorkinIcon(
+                    icone,
+                    size: 30,
+                    color: AppColors.textPrimary,
+                    maskColor: AppColors.surfaceVariant,
                   ),
-                ],
+                ),
               ),
-            ),
+              const SizedBox(height: 6),
+              Text(
+                rotulo,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                  height: 1.2,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -214,6 +213,7 @@ class CardExplorar extends StatelessWidget {
     required this.onTap,
     this.avatar,
     this.urgente = false,
+    this.destaque,
   });
 
   final WorkinIcons icone;
@@ -222,6 +222,7 @@ class CardExplorar extends StatelessWidget {
   final String subtitulo;
   final Widget? avatar;
   final bool urgente;
+  final Widget? destaque;
   final String acao;
   final VoidCallback onAcao;
   final VoidCallback onTap;
@@ -266,6 +267,10 @@ class CardExplorar extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (destaque != null) ...[
+                      const SizedBox(width: 8),
+                      Flexible(child: destaque!),
+                    ],
                     if (urgente) ...[
                       const SizedBox(width: 8),
                       Container(

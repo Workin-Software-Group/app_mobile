@@ -51,6 +51,111 @@ void main() {
     expect(evento.durationHours, 1.5);
   });
 
+  test('eventsOverlap detecta cruzamento de intervalos', () {
+    final a0 = DateTime(2026, 9, 29, 10);
+    final a1 = DateTime(2026, 9, 29, 11);
+    final b0 = DateTime(2026, 9, 29, 10, 30);
+    final b1 = DateTime(2026, 9, 29, 12);
+    expect(eventsOverlap(a0, a1, b0, b1), isTrue);
+    expect(
+      eventsOverlap(a0, a1, a1, b1),
+      isFalse,
+    );
+  });
+
+  test('overlappingScheduleEvents ignora excludeId', () {
+    final eventos = [
+      ScheduleEvent(
+        id: 'a',
+        titulo: 'A',
+        inicio: DateTime(2026, 9, 29, 9),
+        fim: DateTime(2026, 9, 29, 10),
+        status: ScheduleStatus.agendado,
+      ),
+      ScheduleEvent.bloqueio(
+        id: 'b',
+        inicio: DateTime(2026, 9, 29, 9, 30),
+        fim: DateTime(2026, 9, 29, 11),
+      ),
+    ];
+  final hits = overlappingScheduleEvents(
+      eventos,
+      DateTime(2026, 9, 29, 9, 45),
+      DateTime(2026, 9, 29, 10, 15),
+      excludeId: 'a',
+    );
+    expect(hits.map((e) => e.id), ['b']);
+  });
+
+  test('nextUpcomingScheduleEvent ignora bloqueios e passado', () {
+    final agora = DateTime(2026, 9, 29, 12);
+    final eventos = [
+      ScheduleEvent(
+        id: 'passado',
+        titulo: 'P',
+        inicio: DateTime(2026, 9, 29, 8),
+        fim: DateTime(2026, 9, 29, 9),
+        status: ScheduleStatus.agendado,
+      ),
+      ScheduleEvent.bloqueio(
+        id: 'blk',
+        inicio: DateTime(2026, 9, 29, 14),
+        fim: DateTime(2026, 9, 29, 15),
+      ),
+      ScheduleEvent(
+        id: 'depois',
+        titulo: 'D',
+        inicio: DateTime(2026, 9, 29, 16),
+        fim: DateTime(2026, 9, 29, 17),
+        status: ScheduleStatus.agendado,
+      ),
+      ScheduleEvent(
+        id: 'antes',
+        titulo: 'A',
+        inicio: DateTime(2026, 9, 29, 13),
+        fim: DateTime(2026, 9, 29, 14),
+        status: ScheduleStatus.agendado,
+      ),
+    ];
+    expect(nextUpcomingScheduleEvent(eventos, agora)?.id, 'antes');
+  });
+
+  test('filtrarAgendaPorTipo mantém só o tipo escolhido', () {
+    final dia = DateTime(2026, 9, 29);
+    final porDia = {
+      dia: [
+        ScheduleEvent(
+          id: 'os',
+          titulo: 'OS',
+          inicio: DateTime(2026, 9, 29, 9),
+          fim: DateTime(2026, 9, 29, 10),
+          status: ScheduleStatus.agendado,
+        ),
+        ScheduleEvent.bloqueio(
+          id: 'blk',
+          inicio: DateTime(2026, 9, 29, 11),
+          fim: DateTime(2026, 9, 29, 12),
+        ),
+        ScheduleEvent(
+          id: 'p',
+          titulo: 'Pessoal',
+          inicio: DateTime(2026, 9, 29, 13),
+          fim: DateTime(2026, 9, 29, 14),
+          status: ScheduleStatus.pessoal,
+        ),
+      ],
+    };
+    expect(
+      filtrarAgendaPorTipo(porDia, TipoAgenda.servico)[dia]!.map((e) => e.id),
+      ['os'],
+    );
+    expect(
+      filtrarAgendaPorTipo(porDia, TipoAgenda.bloqueio)[dia]!.map((e) => e.id),
+      ['blk'],
+    );
+    expect(filtrarAgendaPorTipo(porDia, TipoAgenda.todos)[dia]!.length, 3);
+  });
+
   test('rejeita OS sem data agendada', () {
     expect(
       () => ScheduleEvent.fromOrder(

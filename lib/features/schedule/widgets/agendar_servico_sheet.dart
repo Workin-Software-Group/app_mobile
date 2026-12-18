@@ -5,6 +5,8 @@ import '../../../core/constants/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../../orders/services/order_schedule_service.dart';
+import '../../notifications/widgets/lembrete_agenda_sheet.dart';
+import '../../notifications/providers/lembretes_agenda_provider.dart';
 import '../models/schedule_event.dart';
 import '../providers/schedule_provider.dart';
 import 'schedule_sheet.dart';
@@ -35,7 +37,14 @@ class _AgendarServicoSheetState extends ConsumerState<AgendarServicoSheet> {
   late DateTime _date;
   TimeOfDay _time = const TimeOfDay(hour: 9, minute: 0);
   String? _selectedId;
+  final _minutosLembrete = ValueNotifier(30);
   bool _saving = false;
+
+  @override
+  void dispose() {
+    _minutosLembrete.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -154,6 +163,14 @@ class _AgendarServicoSheetState extends ConsumerState<AgendarServicoSheet> {
               subtitle: Text(_time.format(context)),
               onTap: _saving ? null : _pickTime,
             ),
+            ValueListenableBuilder<int>(
+              valueListenable: _minutosLembrete,
+              builder: (_, minutos, _) => AgendaLembretePicker(
+                minutos: minutos,
+                enabled: !_saving,
+                onChanged: (valor) => _minutosLembrete.value = valor,
+              ),
+            ),
             const SizedBox(height: 8),
             ElevatedButton(
               onPressed: _saving ? null : _save,
@@ -166,22 +183,24 @@ class _AgendarServicoSheetState extends ConsumerState<AgendarServicoSheet> {
   }
 
   Future<void> _pickDate() async {
-    final now = DateTime.now();
+    final hoje = startOfDay(DateTime.now());
+    final ultimoDia = addCalendarDays(hoje, 365);
     final picked = await showDatePicker(
       context: context,
-      initialDate: _date.isBefore(startOfDay(now)) ? startOfDay(now) : _date,
-      firstDate: startOfDay(now),
-      lastDate: now.add(const Duration(days: 365)),
+      initialDate: _date.isBefore(hoje) ? hoje : _date,
+      firstDate: hoje,
+      lastDate: _date.isAfter(ultimoDia) ? _date : ultimoDia,
     );
-    if (picked != null) setState(() => _date = startOfDay(picked));
+    if (mounted && picked != null) setState(() => _date = startOfDay(picked));
   }
 
   Future<void> _pickTime() async {
     final picked = await showTimePicker(context: context, initialTime: _time);
-    if (picked != null) setState(() => _time = picked);
+    if (mounted && picked != null) setState(() => _time = picked);
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final orderId = _selectedId;
     if (orderId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -202,9 +221,14 @@ class _AgendarServicoSheetState extends ConsumerState<AgendarServicoSheet> {
       );
       return;
     }
+
     setState(() => _saving = true);
     try {
       await patchOrderSchedule(orderId: orderId, scheduledAt: scheduledAt);
+      if (!mounted) return;
+      await ref
+          .read(lembretesAgendaProvider.notifier)
+          .definir(orderId, _minutosLembrete.value);
       if (!mounted) return;
       invalidateSchedule(ref);
       Navigator.of(context).pop(true);

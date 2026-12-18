@@ -12,6 +12,7 @@ import '../../../core/widgets/workin_icon.dart';
 import '../../profile/local_cadastro.dart';
 import '../../profile/screens/addresses_screen.dart';
 import '../../proposals/models/proposal_model.dart';
+import '../widgets/data_atendimento_badge.dart';
 import '../filtro_solicitacoes.dart';
 import '../models/request_model.dart';
 import '../services/request_response_parser.dart';
@@ -132,129 +133,131 @@ class _ProviderRequestsScreenState
       backgroundColor: AppColors.surface,
       body: SafeArea(
         bottom: false,
-        child: ref.watch(localCadastroProvider).when(
-          loading: () => const Center(
-            child: CircularProgressIndicator(color: AppColors.primary),
-          ),
-          error: (error, _) => Center(
-            child: ErrorState(
-              subtitle: 'Não conseguimos carregar sua localização.',
-              errorCode: _providerRequestsErrorCode(error),
-              onRetry: () => ref.invalidate(addressesProvider),
-            ),
-          ),
-          data: (local) {
-            if (local == null) {
-              return EmptyState(
-                type: EmptyStateType.proposals,
-                title: 'Complete seu endereço',
-                subtitle:
-                    'As solicitações aparecem só no estado do seu cadastro.',
-                buttonLabel: 'Cadastrar endereço',
-                onButton: () => context.push('/profile/addresses'),
-              );
-            }
-            _aplicarCadastro(local);
-            final estadoPadrao = _estadoPadrao ?? local.estado;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
-                  child: Row(
-                    children: [
-                      const Expanded(
-                        child: Text(
-                          'Solicitações',
-                          style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textPrimary,
+        child: ref
+            .watch(localCadastroProvider)
+            .when(
+              loading: () => const Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              ),
+              error: (error, _) => Center(
+                child: ErrorState(
+                  subtitle: 'Não conseguimos carregar sua localização.',
+                  errorCode: _providerRequestsErrorCode(error),
+                  onRetry: () => ref.invalidate(addressesProvider),
+                ),
+              ),
+              data: (local) {
+                if (local == null) {
+                  return EmptyState(
+                    type: EmptyStateType.proposals,
+                    title: 'Complete seu endereço',
+                    subtitle:
+                        'As solicitações aparecem só no estado do seu cadastro.',
+                    buttonLabel: 'Cadastrar endereço',
+                    onButton: () => context.push('/profile/addresses'),
+                  );
+                }
+                _aplicarCadastro(local);
+                final estadoPadrao = _estadoPadrao ?? local.estado;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Solicitações',
+                              style: TextStyle(
+                                fontSize: 28,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
                           ),
+                          ListenableBuilder(
+                            listenable: Listenable.merge([
+                              _urgenciaFilter,
+                              _estado,
+                              _cidade,
+                            ]),
+                            builder: (context, _) {
+                              final ativo = FiltroSolicitacoes(
+                                urgencia: _urgenciaFilter.value,
+                                estado: _estado.value,
+                                cidade: _cidade.value,
+                              ).restringe(estadoPadrao);
+                              return BotaoFiltroRedondo(
+                                ativo: ativo,
+                                tooltip: 'Filtrar solicitações',
+                                onPressed: _openFilters,
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Consumer(
+                          builder: (context, ref, _) {
+                            final propostas =
+                                ref
+                                    .watch(providerMyProposalsProvider)
+                                    .valueOrNull
+                                    ?.length ??
+                                0;
+                            return ValueListenableBuilder<int>(
+                              valueListenable: _tab,
+                              builder: (context, tab, _) => PilulasFiltro<int>(
+                                opcoes: [
+                                  (0, 'Disponíveis'),
+                                  (
+                                    1,
+                                    propostas > 0
+                                        ? 'Minhas propostas ($propostas)'
+                                        : 'Minhas propostas',
+                                  ),
+                                ],
+                                selecionada: tab,
+                                onSelecionar: _selectTab,
+                              ),
+                            );
+                          },
                         ),
                       ),
-                      ListenableBuilder(
-                        listenable: Listenable.merge([
-                          _urgenciaFilter,
-                          _estado,
-                          _cidade,
-                        ]),
-                        builder: (context, _) {
-                          final ativo = FiltroSolicitacoes(
-                            urgencia: _urgenciaFilter.value,
-                            estado: _estado.value,
-                            cidade: _cidade.value,
-                          ).restringe(estadoPadrao);
-                          return BotaoFiltroRedondo(
-                            ativo: ativo,
-                            tooltip: 'Filtrar solicitações',
-                            onPressed: _openFilters,
+                    ),
+                    Expanded(
+                      child: ValueListenableBuilder<int>(
+                        valueListenable: _tab,
+                        builder: (context, tab, _) {
+                          if (tab == 1) return const _MyProposalsPane();
+                          return ListenableBuilder(
+                            listenable: Listenable.merge([
+                              _urgenciaFilter,
+                              _estado,
+                              _cidade,
+                            ]),
+                            builder: (context, _) => _AvailableRequestsPane(
+                              filtro: FiltroSolicitacoes(
+                                urgencia: _urgenciaFilter.value,
+                                estado: _estado.value,
+                                cidade: _cidade.value,
+                              ),
+                              estadoPadrao: estadoPadrao,
+                              onClear: _limparFiltros,
+                            ),
                           );
                         },
                       ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Consumer(
-                      builder: (context, ref, _) {
-                        final propostas =
-                            ref
-                                .watch(providerMyProposalsProvider)
-                                .valueOrNull
-                                ?.length ??
-                            0;
-                        return ValueListenableBuilder<int>(
-                          valueListenable: _tab,
-                          builder: (context, tab, _) => PilulasFiltro<int>(
-                            opcoes: [
-                              (0, 'Disponíveis'),
-                              (
-                                1,
-                                propostas > 0
-                                    ? 'Minhas propostas ($propostas)'
-                                    : 'Minhas propostas',
-                              ),
-                            ],
-                            selecionada: tab,
-                            onSelecionar: _selectTab,
-                          ),
-                        );
-                      },
                     ),
-                  ),
-                ),
-                Expanded(
-                  child: ValueListenableBuilder<int>(
-                    valueListenable: _tab,
-                    builder: (context, tab, _) {
-                      if (tab == 1) return const _MyProposalsPane();
-                      return ListenableBuilder(
-                        listenable: Listenable.merge([
-                          _urgenciaFilter,
-                          _estado,
-                          _cidade,
-                        ]),
-                        builder: (context, _) => _AvailableRequestsPane(
-                          filtro: FiltroSolicitacoes(
-                            urgencia: _urgenciaFilter.value,
-                            estado: _estado.value,
-                            cidade: _cidade.value,
-                          ),
-                          estadoPadrao: estadoPadrao,
-                          onClear: _limparFiltros,
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
+                  ],
+                );
+              },
+            ),
       ),
     );
   }
@@ -302,7 +305,10 @@ class _AvailableRequestsPane extends ConsumerWidget {
           onRefresh: () =>
               ref.refresh(providerAvailableRequestsProvider(filtro).future),
           child: _ListaPorDia(
-            grupos: agruparPorDia(requests, (r) => r.criadoEm),
+            grupos: agruparPorDia(
+              requests,
+              (r) => r.dataAtendimento ?? r.criadoEm,
+            ),
             chave: (r) => r.id,
             card: (r) => _cardDisponivel(context, r),
           ),
@@ -465,6 +471,14 @@ Widget _cardDisponivel(BuildContext context, RequestModel request) {
     descricao: request.descricao.isEmpty ? null : request.descricao,
     local: local.isEmpty ? null : local,
     urgencia: request.urgencia,
+    destaque: switch (request.dataAtendimento) {
+      final data? => DataAtendimentoBadge(
+        data: data,
+        hora: request.horaAtendimento,
+        compacto: true,
+      ),
+      null => null,
+    },
     onTap: abrir,
     acoes: [
       AcaoCard('Ver detalhes', abrir),
@@ -499,6 +513,14 @@ Widget _cardProposta(BuildContext context, ProposalModel proposal) {
         '${AppFormatters.currency(proposal.valor)} · prazo ${proposal.prazoLabel}'
         '${proposal.clienteNome == null ? '' : ' · ${proposal.clienteNome}'}',
     urgencia: proposal.solicitacaoUrgencia,
+    destaque: switch (proposal.dataAtendimento) {
+      final data? => DataAtendimentoBadge(
+        data: data,
+        hora: proposal.horaAtendimento,
+        compacto: true,
+      ),
+      null => null,
+    },
     onTap: negociar,
     acoes: [
       AcaoCard('Ver detalhes', detalhes),

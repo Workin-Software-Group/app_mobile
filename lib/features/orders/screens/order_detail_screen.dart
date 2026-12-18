@@ -8,6 +8,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/navegacao.dart';
 import '../../../core/widgets/app_avatar.dart';
+import '../../home/providers/home_provider.dart';
 import '../models/order_model.dart';
 import '../providers/order_detail_provider.dart';
 import '../services/order_schedule_service.dart';
@@ -1010,6 +1011,7 @@ class _ActionButtonState extends ConsumerState<_ActionButton> {
       container.invalidate(orderDetailProvider(widget.orderId));
       container.invalidate(ordersProvider);
       invalidateScheduleContainer(container);
+      if (endpoint == 'complete') container.invalidate(providerHomeProvider);
       if (!mounted) return;
       if (endpoint == 'approve') {
         final providerId = Uri.encodeQueryComponent(
@@ -1049,7 +1051,43 @@ class _ActionButtonState extends ConsumerState<_ActionButton> {
     }
   }
 
-  Future<void> _schedule() async {
+  Future<DateTime?> _chooseScheduleTime() async {
+    final ordem = widget.order;
+    final data = ordem.dataAtendimento;
+    final inicio = ordem.inicioAtendimento;
+    if (data != null && inicio != null) {
+      if (ordem.horaAtendimento case final hora?) {
+        final confirmar = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Confirmar horário solicitado?'),
+            content: Text(
+              '${AppFormatters.date(data)} às $hora (horário de Brasília).',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Voltar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Confirmar'),
+              ),
+            ],
+          ),
+        );
+        return confirmar == true ? inicio : null;
+      }
+      final hora = await showTimePicker(
+        context: context,
+        initialTime: const TimeOfDay(hour: 9, minute: 0),
+        helpText: '${AppFormatters.date(data)} · Horário de Brasília',
+      );
+      return hora == null
+          ? null
+          : inicio.add(Duration(hours: hora.hour, minutes: hora.minute));
+    }
+
     final now = DateTime.now();
     final date = await showDatePicker(
       context: context,
@@ -1057,22 +1095,22 @@ class _ActionButtonState extends ConsumerState<_ActionButton> {
       firstDate: DateTime(now.year, now.month, now.day),
       lastDate: now.add(const Duration(days: 365)),
     );
-    if (date == null || !mounted) return;
+    if (date == null || !mounted) return null;
 
     final time = await showTimePicker(
       context: context,
       initialTime: const TimeOfDay(hour: 9, minute: 0),
     );
-    if (time == null || !mounted) return;
+    if (time == null || !mounted) return null;
 
-    final scheduledAt = DateTime(
-      date.year,
-      date.month,
-      date.day,
-      time.hour,
-      time.minute,
-    );
-    if (!scheduledAt.isAfter(now)) {
+    return DateTime(date.year, date.month, date.day, time.hour, time.minute);
+  }
+
+  Future<void> _schedule() async {
+    if (_loading) return;
+    final scheduledAt = await _chooseScheduleTime();
+    if (scheduledAt == null || !mounted) return;
+    if (!scheduledAt.isAfter(DateTime.now())) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Escolha uma data e um horário futuros.'),

@@ -53,11 +53,13 @@ import '../../features/discovery/screens/search_screen.dart';
 import '../debug/icon_gallery_screen.dart';
 import '_kyc_screen_placeholder.dart';
 import '../../features/schedule/screens/schedule_screen.dart' as sched;
+import 'route_observers.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     initialLocation: '/',
     debugLogDiagnostics: kDebugMode,
+    observers: [appRouteObserver],
     routes: [
       GoRoute(path: '/', builder: (_, _) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
@@ -125,10 +127,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, _) => const ChatsListScreen(),
           ),
           GoRoute(
-            path: '/client/schedule',
-            builder: (_, _) => const sched.ScheduleScreen(isProvider: false),
-          ),
-          GoRoute(
             path: '/profile',
             builder: (_, _) => const ProfileScreen(isProvider: false),
           ),
@@ -166,10 +164,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/create-request',
         builder: (_, state) => CreateRequestScreen(
-          categoriasNomes: state.uri.queryParametersAll['categoriaNome'] ?? const [],
+          categoriasNomes:
+              state.uri.queryParametersAll['categoriaNome'] ?? const [],
           prestadorId: state.uri.queryParameters['prestadorId'],
           prestadorNome: state.uri.queryParameters['prestadorNome'],
           servicoTitulo: state.uri.queryParameters['servicoTitulo'],
+          dataAtendimento: DateTime.tryParse(
+            state.uri.queryParameters['dataAtendimento'] ?? '',
+          ),
+          horaAtendimento: state.uri.queryParameters['horaAtendimento'],
         ),
       ),
       GoRoute(
@@ -280,8 +283,21 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const SentReviewsScreen(),
       ),
       GoRoute(
+        path: '/client/schedule',
+        builder: (_, state) => sched.ScheduleScreen(
+          isProvider: false,
+          initialDate: DateTime.tryParse(
+            state.uri.queryParameters['data'] ?? '',
+          ),
+        ),
+      ),
+      GoRoute(
         path: '/provider/schedule',
-        builder: (_, _) => const sched.ScheduleScreen(),
+        builder: (_, state) => sched.ScheduleScreen(
+          initialDate: DateTime.tryParse(
+            state.uri.queryParameters['data'] ?? '',
+          ),
+        ),
       ),
       GoRoute(
         path: '/disputes/:id',

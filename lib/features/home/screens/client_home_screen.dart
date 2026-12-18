@@ -233,6 +233,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                   linha2: location.isEmpty ? 'Definir endereço' : location,
                   onPerfil: () => context.push('/profile'),
                   onLinha2: () => context.push('/profile/addresses'),
+                  onAgenda: () => context.push('/client/schedule'),
                   onNotificacoes: () => context.push('/notifications'),
                   sino: const NotificationBellIcon(
                     color: AppColors.textPrimary,

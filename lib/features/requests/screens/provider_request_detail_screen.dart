@@ -1,5 +1,6 @@
 // ignore_for_file: curly_braces_in_flow_control_structures
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,8 @@ import '../../../core/widgets/solicitante_info.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../models/request_model.dart';
 import '../services/request_response_parser.dart';
+import '../services/request_schedule_check.dart';
+import '../widgets/data_atendimento_badge.dart';
 import '../widgets/fotos_solicitacao.dart';
 import '../../../core/widgets/voice_input_button.dart';
 import '../../../core/widgets/workin_icon.dart';
@@ -125,6 +128,16 @@ class _DetailBody extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 10),
+                if (request.dataAtendimento case final data?) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: DataAtendimentoBadge(
+                      data: data,
+                      hora: request.horaAtendimento,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
 
                 // ── Descrição ─────────────────────────────
                 Text(
@@ -398,6 +411,14 @@ class _ProposalSheetState extends ConsumerState<_ProposalSheet> {
 
   Future<void> _submit() async {
     if (_submitting) return;
+    if (widget.request.dataAtendimento != null &&
+        ref
+                .read(requestScheduleCheckProvider(widget.request.id))
+                .valueOrNull
+                ?.disponivel !=
+            true) {
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
     setState(() => _submitting = true);
     try {
@@ -414,24 +435,38 @@ class _ProposalSheetState extends ConsumerState<_ProposalSheet> {
           res.data['data']?['id']?.toString() ?? res.data['id']?.toString();
       ref.invalidate(_providerRequestDetailProvider(widget.request.id));
       if (mounted) {
+        final router = GoRouter.of(context);
+        final messenger = ScaffoldMessenger.of(context);
         Navigator.of(context).pop();
         if (proposalId != null) {
-          context.push(
+          router.push(
             '/proposals/$proposalId/negotiate?title=${Uri.encodeComponent(widget.request.titulo)}&role=provider',
           );
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
+          messenger.showSnackBar(
             const SnackBar(content: Text('Proposta enviada com sucesso!')),
           );
         }
       }
-    } catch (e) {
-      if (e.toString().contains('KYC_REQUIRED')) {
+    } on DioException catch (e) {
+      final erro = ApiException.fromDio(e);
+      if (isKycRequiredError(erro)) {
         if (mounted) await showKycRequiredDialog(context);
       } else if (mounted) {
-        final msg = _parseError(e.toString());
+        if (widget.request.dataAtendimento != null) {
+          ref.invalidate(requestScheduleCheckProvider(widget.request.id));
+        }
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg), backgroundColor: AppColors.error),
+          SnackBar(
+            content: Text(erro.message),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível enviar a proposta.')),
         );
       }
     } finally {
@@ -439,164 +474,216 @@ class _ProposalSheetState extends ConsumerState<_ProposalSheet> {
     }
   }
 
-  String _parseError(String e) {
-    if (e.contains('KYC_REQUIRED')) {
-      return 'Verificação de identidade necessária para enviar propostas.';
-    }
-    if (e.contains('403'))
-      return 'Você não tem permissão para enviar propostas.';
-    if (e.contains('400')) return 'Esta solicitação não aceita mais propostas.';
-    return 'Não foi possível enviar a proposta. Tente novamente.';
-  }
-
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.of(context).viewInsets.bottom;
+    final data = widget.request.dataAtendimento;
+    final checkProvider = requestScheduleCheckProvider(widget.request.id);
+    final statusAgenda = data == null ? null : ref.watch(checkProvider);
+    final podeEnviar =
+        data == null ||
+        (statusAgenda?.isLoading == false &&
+            statusAgenda?.hasError == false &&
+            statusAgenda?.valueOrNull?.disponivel == true);
 
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      padding: EdgeInsets.fromLTRB(20, 20, 20, bottom + 20),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Handle
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.border,
-                  borderRadius: BorderRadius.circular(2),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(20, 20, 20, bottom + 20),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Handle
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.border,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 16),
+              const SizedBox(height: 16),
 
-            const Text(
-              'Enviar proposta',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-            Text(
-              widget.request.titulo,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.textSecondary,
+              const Text(
+                'Enviar proposta',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
-            ),
-            const SizedBox(height: 20),
-
-            // ── Valor ─────────────────────────────────────
-            TextFormField(
-              controller: _valorCtrl,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+              Text(
+                widget.request.titulo,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                ),
               ),
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[\d,.]')),
+              const SizedBox(height: 20),
+              if (data != null && statusAgenda != null) ...[
+                DataAtendimentoBadge(
+                  data: data,
+                  hora: widget.request.horaAtendimento,
+                ),
+                const SizedBox(height: 6),
+                Semantics(
+                  liveRegion: true,
+                  child: statusAgenda.when(
+                    skipLoadingOnRefresh: false,
+                    loading: () => const Text('Verificando disponibilidade…'),
+                    error: (_, _) => TextButton(
+                      onPressed: () => ref.invalidate(checkProvider),
+                      child: const Text('Tentar verificar a agenda novamente'),
+                    ),
+                    data: (status) => Text(
+                      status.disponivel
+                          ? 'Disponibilidade verificada para esta solicitação.'
+                          : status.mensagem ??
+                                'Há um conflito na data solicitada.',
+                      style: TextStyle(
+                        color: status.disponivel
+                            ? AppColors.success
+                            : AppColors.error,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: _submitting
+                      ? null
+                      : () async {
+                          await context.push(
+                            Uri(
+                              path: '/provider/schedule',
+                              queryParameters: {
+                                'data': data.toIso8601String().split('T').first,
+                              },
+                            ).toString(),
+                          );
+                          if (mounted) ref.invalidate(checkProvider);
+                        },
+                  icon: const WorkinIcon(WorkinIcons.agenda, size: 18),
+                  label: const Text('Ver dia na agenda'),
+                ),
+                const SizedBox(height: 4),
               ],
-              decoration: InputDecoration(
-                labelText: 'Valor (R\$)',
-                prefixIcon: const WorkinIcon(WorkinIcons.dinheiro),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) return 'Informe o valor';
-                final n = double.tryParse(v.replaceAll(',', '.'));
-                if (n == null || n <= 0) return 'Valor inválido';
-                return null;
-              },
-            ),
-            const SizedBox(height: 14),
 
-            // ── Prazo ─────────────────────────────────────
-            DropdownButtonFormField<int>(
-              initialValue: _prazoDias,
-              decoration: InputDecoration(
-                labelText: 'Prazo',
-                prefixIcon: const WorkinIcon(WorkinIcons.agenda),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+              // ── Valor ─────────────────────────────────────
+              TextFormField(
+                controller: _valorCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-              ),
-              items: _prazos
-                  .map((p) => DropdownMenuItem(value: p.$1, child: Text(p.$2)))
-                  .toList(),
-              onChanged: (v) => setState(() => _prazoDias = v ?? 1),
-            ),
-            const SizedBox(height: 14),
-
-            // ── Mensagem ──────────────────────────────────
-            VoiceInputCorner(
-              controller: _mensagemCtrl,
-              maxLength: 500,
-              child: TextFormField(
-                controller: _mensagemCtrl,
-                maxLines: 3,
-                maxLength: 500,
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[\d,.]')),
+                ],
                 decoration: InputDecoration(
-                  labelText: 'Mensagem para o cliente',
-                  hintText:
-                      'Explique como você pode ajudar, sua experiência...',
-                  alignLabelWithHint: true,
-                  counterText: '',
-                  contentPadding: const EdgeInsets.fromLTRB(12, 16, 48, 12),
+                  labelText: 'Valor (R\$)',
+                  prefixIcon: const WorkinIcon(WorkinIcons.dinheiro),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
                 validator: (v) {
-                  if (v == null || v.trim().isEmpty) {
-                    return 'Escreva uma mensagem para o cliente';
-                  }
-                  if (v.trim().length < 10) {
-                    return 'Mensagem muito curta (mínimo 10 caracteres)';
-                  }
+                  if (v == null || v.trim().isEmpty) return 'Informe o valor';
+                  final n = double.tryParse(v.replaceAll(',', '.'));
+                  if (n == null || n <= 0) return 'Valor inválido';
                   return null;
                 },
               ),
-            ),
-            const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
-            // ── Submit ────────────────────────────────────
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _submitting ? null : _submit,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+              // ── Prazo ─────────────────────────────────────
+              if (data == null) ...[
+                DropdownButtonFormField<int>(
+                  initialValue: _prazoDias,
+                  decoration: InputDecoration(
+                    labelText: 'Prazo',
+                    prefixIcon: const WorkinIcon(WorkinIcons.agenda),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                ),
-                child: _submitting
-                    ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: AppColors.dark,
-                        ),
+                  items: _prazos
+                      .map(
+                        (p) => DropdownMenuItem(value: p.$1, child: Text(p.$2)),
                       )
-                    : const Text(
-                        'Confirmar proposta',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      .toList(),
+                  onChanged: (v) => setState(() => _prazoDias = v ?? 1),
+                ),
+                const SizedBox(height: 14),
+              ],
+
+              // ── Mensagem ──────────────────────────────────
+              VoiceInputCorner(
+                controller: _mensagemCtrl,
+                maxLength: 500,
+                child: TextFormField(
+                  controller: _mensagemCtrl,
+                  maxLines: 3,
+                  maxLength: 500,
+                  decoration: InputDecoration(
+                    labelText: 'Mensagem para o cliente',
+                    hintText:
+                        'Explique como você pode ajudar, sua experiência...',
+                    alignLabelWithHint: true,
+                    counterText: '',
+                    contentPadding: const EdgeInsets.fromLTRB(12, 16, 48, 12),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  validator: (v) {
+                    if (v == null || v.trim().isEmpty) {
+                      return 'Escreva uma mensagem para o cliente';
+                    }
+                    if (v.trim().length < 10) {
+                      return 'Mensagem muito curta (mínimo 10 caracteres)';
+                    }
+                    return null;
+                  },
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 16),
+
+              // ── Submit ────────────────────────────────────
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _submitting || !podeEnviar ? null : _submit,
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: _submitting
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.dark,
+                          ),
+                        )
+                      : const Text(
+                          'Confirmar proposta',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -34,5 +34,10 @@ void listenScheduleRefreshErrors(
   }
 
   ref.listen(scheduleOrdersProvider(isProvider), onChange);
-  if (isProvider) ref.listen(blocksProvider, onChange);
+  ref.listen(personalEventsFor(isProvider), onChange);
+  if (isProvider) {
+    ref.listen(blocksProvider, onChange);
+  } else {
+    ref.listen(clientRequestedEventsProvider, onChange);
+  }
 }
